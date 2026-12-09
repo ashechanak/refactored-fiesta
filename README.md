@@ -4,6 +4,10 @@
 
 VEDZORA Academy has a public course catalogue and online admission form connected to a private institute-management application. Staff manage admissions, batches, attendance, fees and learning activities. Students take timed examinations and submit assignments. Parents see linked students’ work and results.
 
+## Transformation review branch
+
+See [the transformation checklist](TRANSFORMATION.md) for the local preview, website editor, learning tools, release status and the Railway review procedure. [Verification and security findings](REVIEW-TESTS.md) cover the tested workflows and remaining checks.
+
 ## Find a syllabus
 
 Under **Find your class**, select a class and board, then open **Syllabus** on the subject card. Read the topics directly on the academy website. Choose another board in the reader to compare its course. A newly configured academy shows the syllabus library for Classes VI–XII and accepts applications before it schedules its first batch.

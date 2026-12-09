@@ -426,3 +426,4 @@ dialog::backdrop { background: #14203c7d; }
   .print-document .table-wrap { overflow: visible; }
   .print-document thead { display: table-header-group; }
 }
+.app-update{position:fixed;inset:auto 1rem 1rem;z-index:90;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.6rem;background:#14233b;color:white;border-radius:.6rem;padding:.75rem;box-shadow:0 5px 22px #07112044}.app-update button{color:#102039;background:#f5e7c5;padding:.4rem .8rem;border:0;border-radius:.35rem}

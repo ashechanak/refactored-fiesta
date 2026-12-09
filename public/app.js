@@ -1,3 +1,7 @@
+import {classroomView,classroomAction} from './classroom.js';
+import {projectsView,projectAction} from './projects.js';
+import {passportView,passportAction} from './passport.js';
+import {editorView,editorAction} from './editor.js';
 import { button, cap, currency, dt, empty, esc, field, icon, monthLabel, options, status, table } from './ui.js';
 import { bindAdmissionForm, offersBatchForBoard } from './admission-form.js';
 import { admissionsView, attendanceView, batchesView, dashboardView, feesView, loginView, notificationsView,
@@ -127,7 +131,11 @@ async function render() {
     if (page === 'fees') data = await api(endpoint('/api/fees', { month: state.month }));
     if (page === 'notices') data = await api('/api/notices');
     if (page === 'portal') data = await api('/api/portal');
-    if (page === 'learning') data = await api('/api/learning');
+    if (page === 'learning'||page==='arena') data = await api('/api/learning');
+    if(page==='classroom')data=await api('/api/classroom');
+    if(page==='projects')data=await api('/api/projects');
+    if (page === 'passport') data=await api('/api/passport');
+    if (page === 'editorial') data=await api('/api/editorial');
     if (page === 'settings') data = await api('/api/syllabuses');
     if(page==='reports' && ['owner','administrator','accountant'].includes(state.session.user.role)) data=await api('/api/finance-archives');
     if (page === 'timetable' || page === 'attendance') {
@@ -140,7 +148,7 @@ async function render() {
     state.data = data;
     const views = { dashboard: dashboardView, admissions: admissionsView, students: studentsView, batches: batchesView,
       timetable: timetableView, attendance: attendanceView, fees: feesView, reports: reportsView,
-      notices: notificationsView, settings: settingsView, portal: portalView, learning:learningView };
+      notices: notificationsView, settings: settingsView, portal: portalView, learning:learningView,arena:challengeView,projects:projectsView,classroom:classroomView,editorial:editorView,passport:passportView };
     content = views[page](state, data, auxiliary, roster);
   } catch (error) {
     if (sequence !== renderId) return;
@@ -349,11 +357,10 @@ function confirmAction(title, copy, label, run) {
   showDialog(title, copy, '', { label, submit: run });
 }
 
-function bindSyllabusUpload(form) {
+function bindSyllabusUpload(form,path='/api/syllabuses/import',content=form.elements.content) {
   const picker = form.querySelector('[data-syllabus-upload]');
   const status = form.querySelector('#syllabus-import-status');
   const publish = form.querySelector('button[type=submit]');
-  const content = form.elements.content;
   const types = {pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
   picker.addEventListener('change',async () => {
     const file = picker.files[0];
@@ -368,14 +375,15 @@ function bindSyllabusUpload(form) {
       form.dataset.importing = 'true';
       picker.disabled = publish.disabled = true;
       status.textContent = 'Reading the document…';
-      const response = await fetch('/api/syllabuses/import',{method:'POST',headers:{'Content-Type':types[extension]},body:file,signal:controller.signal});
+      const response = await fetch(path,{method:'POST',headers:{'Content-Type':types[extension]},body:file,signal:controller.signal});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Document import failed.');
       if (!form.isConnected) return;
       const draft = content.value ? content.value.trimEnd() + '\n\n' + result.text : result.text;
-      if (draft.length > content.maxLength) throw new Error('The combined draft exceeds 30,000 characters. Shorten it and upload again.');
+      if (draft.length > content.maxLength) throw new Error('The combined draft exceeds the field limit. Shorten it and upload again.');
       content.value = draft;
-      status.textContent = 'Text imported. Review the full syllabus below, then publish.';
+      content.dispatchEvent(new Event('input',{bubbles:true}));
+      status.textContent = 'Text imported. Review your draft before publishing.';
     } catch (error) {
       if (!controller.signal.aborted) status.textContent = error.message;
     } finally {
@@ -388,6 +396,10 @@ function bindSyllabusUpload(form) {
 }
 
 async function handle(action, id) {
+  if(action==='classnote-new')return classroomAction(id,{state,api,showDialog,notice});
+  if(action.startsWith('project-'))return projectAction(action,id,{state,api,showDialog,notice});
+  if(action.startsWith('passport-')) return passportAction(action,id,{state,api,showDialog,notice,render,bindSyllabusUpload});
+  if(action.startsWith('editor-')) return editorAction(action,id,{state,api,showDialog,notice,render,bindSyllabusUpload});
   if(action.startsWith('learn-')) return learningAction(action,id,{state,api,showDialog,notice,render});
   if(action==='account-access') {
     const row=state.directory.accounts.find(user=>user.id===id);
@@ -653,5 +665,5 @@ window.addEventListener('offline', () => notice('Offline. Reconnect to open inst
 render().catch(error => {
   app.innerHTML = `<main class="splash"><img src="/icon.svg" width="56" height="56" alt=""><h1>VEDZORA AI</h1><p>${esc(error.message)}</p><a class="button primary" href="/">Try again</a></main>`;
 });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-import {learningView,learningAction} from './learning.js';
+import './pwa.js';
+import {learningView,learningAction,challengeView} from './learning.js';

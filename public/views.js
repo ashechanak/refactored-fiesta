@@ -11,7 +11,12 @@ const definitions = [
   ['fees', 'Fees & receipts', 'wallet', 'owner accountant', 'Operations'],
   ['reports', 'Reports', 'report', 'owner accountant faculty receptionist', 'Institute'],
   ['notices', 'Notifications', 'bell', 'owner student parent faculty receptionist accountant', 'Institute'],
+  ['editorial','Website editor','report','owner administrator','Institute'],
   ['settings', 'Settings', 'settings', 'owner', 'Institute'],
+  ['classroom','Classroom notes','report','owner administrator faculty parent','Academic'],
+  ['projects','Innovation Showcase','layers','owner administrator faculty student','Academic'],
+  ['arena','Challenge Arena','school','owner administrator faculty student parent','Academic'],
+  ['passport','Learning Passport','school','student','Academic'],
   ['learning','Learning','school','owner administrator faculty student parent','Academic'],
 ];
 export const pagesFor = role => definitions.filter(row => row[3].split(' ').includes(role) || (role==='administrator' && row[0]!=='settings' && row[3].split(' ').includes('owner')));

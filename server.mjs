@@ -13,6 +13,16 @@ import { report } from './src/reports.mjs';
 import { briefing } from './src/briefing.mjs';
 import { renderWebsite } from './src/website.mjs';
 import { syllabusForCourse, savePublication, withdrawPublication } from './src/published-syllabuses.mjs';
+import {collectionKind,collectionPath} from './src/collections.mjs';
+import {classroom,addNote} from './src/classroom-notes.mjs';
+import {acceptFeedback,feedbackDesk,moderate} from './src/feedback.mjs';
+import {scholarships,applyScholarship,awardDesk,decide} from './src/scholarships.mjs';
+import {layout,changeLayout} from './src/home-layout.mjs';
+import {projects,sendProject,reviewProject} from './src/contributions.mjs';
+import {mentorDesk,tutor} from './src/mentor.mjs';
+import {passport,plan,finish} from './src/passport.mjs';
+import {uploadImage} from './src/editorial-media.mjs';
+import {library as websiteLibrary,savePage,history,enquire,kinds} from './src/editorial.mjs';
 import { syllabusLibrary } from './src/syllabuses.mjs';
 import { importSyllabus } from './src/syllabus-import.mjs';
 import * as learning from './src/learning.mjs';
@@ -29,6 +39,17 @@ const assets = {
   '/portal': ['index.html', 'text/html; charset=utf-8'],
   ...Object.fromEntries(['owner','administrator','teacher','student','parent'].map(role=>['/login/'+role,['index.html','text/html; charset=utf-8']])),
   '/academy.css':['academy.css','text/css; charset=utf-8'],
+  '/observatory.jpg':['observatory.jpg','image/jpeg'],
+  '/reading-format.js':['reading-format.js','text/javascript; charset=utf-8'],
+  '/pwa.js':['pwa.js','text/javascript; charset=utf-8'],
+  '/offline.html':['offline.html','text/html; charset=utf-8'],
+  '/logic-playground.js':['logic-playground.js','text/javascript; charset=utf-8'],
+  '/universe.js':['universe.js','text/javascript; charset=utf-8'],
+  '/classroom.js':['classroom.js','text/javascript; charset=utf-8'],
+  '/projects.js':['projects.js','text/javascript; charset=utf-8'],
+  '/passport.js':['passport.js','text/javascript; charset=utf-8'],
+  '/editor.js':['editor.js','text/javascript; charset=utf-8'],
+  '/discovery.js':['discovery.js','text/javascript; charset=utf-8'],
   '/study-desk.webp':['study-desk.webp','image/webp'],
   '/workspace-watermarks.webp':['workspace-watermarks.webp','image/webp'],
   '/academy.js':['academy.js','text/javascript; charset=utf-8'],
@@ -57,9 +78,8 @@ function download(res, type, name, content) {
   res.end(content);
 }
 
-async function body(req) {
+async function body(req,limit=128*1024) {
   check(/^application\/json(?:;|$)/i.test(req.headers['content-type'] || ''), 'Expected a JSON request.', 415);
-  const limit = 128 * 1024;
   check(Number(req.headers['content-length'] || 0)<=limit,'Request is too large.',413);
   const chunks = [];
   let bytes = 0;
@@ -77,6 +97,23 @@ async function body(req) {
 
 const route = (method, path, roles, operate) => ({ method, path, roles, operate });
 const routes = [
+  route('GET', /^\/api\/classroom$/, [...academic,'parent'],({s,a})=>classroom(s,a)),
+  route('POST', /^\/api\/classroom$/, [...academic,'parent'],({s,a,b})=>addNote(s,a,b)),
+  route('POST', /^\/api\/scholarships$/,['student'],({s,a,b})=>applyScholarship(s,a,b)),
+  route('POST', /^\/api\/scholarships\/review$/,owner,({s,a,b})=>decide(s,a,b)),
+  route('GET', /^\/api\/projects$/, [...academic,'student'],({s,a})=>projects(s,a)),
+  route('POST', /^\/api\/projects$/, ['student'],({s,a,b})=>sendProject(s,a,b)),
+  route('POST', /^\/api\/projects\/([\w-]+)$/, academic,({s,a,id,b})=>reviewProject(s,a,id,b)),
+  route('POST', /^\/api\/mentor$/,['student'],({s,a,b})=>tutor(s,a,b)),
+  route('GET', /^\/api\/passport$/,['student'],({s,a})=>({...passport(s,a),mentor:mentorDesk(s,a),scholarships:scholarships(s,a)})),
+  route('POST', /^\/api\/passport$/,['student'],({s,a,b})=>plan(s,a,b)),
+  route('POST', /^\/api\/passport\/([\w-]+)$/,['student'],({s,a,id})=>finish(s,a,id)),
+  route('GET', /^\/api\/editorial$/,owner,({s,a})=>({pages:websiteLibrary(s,a.tenant,true),layout:layout(s,a.tenant),awards:awardDesk(s,a),feedback:feedbackDesk(s,a),kinds,enquiries:s.all('SELECT id,name,email,phone,purpose,message,status FROM website_enquiries WHERE tenant=? ORDER BY created_at DESC',a.tenant)})),
+  route('POST', /^\/api\/feedback\/([\w-]+)$/,owner,({s,a,id,b})=>moderate(s,a,id,b)),
+  route('POST', /^\/api\/homepage-layout$/,owner,({s,a,b})=>changeLayout(s,a,b)),
+  route('POST', /^\/api\/editorial$/,owner,({s,a,b})=>savePage(s,a,b)),
+  route('GET', /^\/api\/editorial\/([a-z0-9-]+)$/,owner,({s,a,id})=>history(s,a,id)),
+  route('POST', /^\/api\/enquiries\/([\w-]+)$/,owner,({s,a,id,b})=>{check(['New','In progress','Closed'].includes(b.status),'Invalid enquiry status');check(s.run('UPDATE website_enquiries SET status=? WHERE tenant=? AND id=?',b.status,a.tenant,id).changes,'Enquiry unavailable',404);return {ok:true};}),
   route('GET', /^\/api\/syllabuses$/, ['owner'], ({s,a}) => s.all(`SELECT p.id,p.state_name,p.content,b.name AS batch,c.name AS board FROM public_syllabuses p
     JOIN batches b ON (p.tenant,p.batch_id)=(b.tenant,b.id) JOIN catalogue c ON (p.tenant,p.board_id)=(c.tenant,c.id)
     WHERE p.tenant=? ORDER BY b.name,c.name,p.state_name`,a.tenant)),
@@ -90,6 +127,7 @@ const routes = [
   route('POST', /^\/api\/briefing$/, ['owner'], ({ s, a, b }) => briefing(s, a, b)),
   route('GET', /^\/api\/learning$/, [...academic,...family], ({s,a})=>learning.learningBoard(s,a)),
   route('POST', /^\/api\/learning\/items$/, academic, ({s,a,b})=>learning.publishLearning(s,a,b)),
+  route('POST', /^\/api\/learning\/items\/([\w-]+)\/shelf$/, ['student'], ({s,a,id,b})=>learning.recordResource(s,a,id,b)),
   route('POST', /^\/api\/learning\/items\/([\w-]+)\/submit$/, ['student'], ({s,a,id,b})=>learning.submitAssignment(s,a,id,b)),
   route('POST', /^\/api\/learning\/items\/([\w-]+)\/grade$/, academic, ({s,a,id,b})=>learning.gradeAssignment(s,a,id,b)),
   route('POST', /^\/api\/learning\/items\/([\w-]+)\/start$/, ['student'], ({s,a,id})=>learning.startExam(s,a,id)),
@@ -166,14 +204,15 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       const path = url.pathname;
       const forwarded=String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim();
       const client=trustedProxy && isIP(forwarded) ? forwarded : req.socket.remoteAddress;
-      if (['/','/admissions','/syllabus','/robots.txt','/sitemap.xml'].includes(path) && ['GET','HEAD'].includes(req.method)) {
+      if ((['/','/admissions','/syllabus','/robots.txt','/sitemap.xml','/library','/contact','/explore','/universe','/courses','/studio','/portals'].includes(path)||collectionKind(path)||/^\/read\/[a-z0-9-]+$/.test(path)) && ['GET','HEAD'].includes(req.method)) {
         const siteOrigin=origin || 'http://'+req.headers.host;
         const demo=isDemo(store);
         let data, type;
         if(path==='/robots.txt') {
           type='text/plain';data=demo?'User-agent: *\nDisallow: /\n':`User-agent: *\nDisallow: /portal\nDisallow: /api/\nDisallow: /login/\nSitemap: ${siteOrigin}/sitemap.xml\n`;
         } else if(path==='/sitemap.xml') {
-          type='application/xml';data=`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/admissions'].map(p=>`<url><loc>${siteOrigin}${p}</loc></url>`).join('')}</urlset>`;
+          const livePages=websiteLibrary(store,store.one('SELECT id FROM institutes LIMIT 1')?.id||'').filter(p=>p.slug!=='hero');
+          type='application/xml';data=`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/admissions','/library','/explore','/universe','/contact','/courses','/studio','/portals',...new Set(livePages.map(p=>collectionPath(p.kind))),...livePages.map(p=>'/read/'+p.slug)].map(p=>`<url><loc>${siteOrigin}${p}</loc></url>`).join('')}</urlset>`;
         } else {
           const institute=store.one('SELECT id,name,tagline,contact,address,logo_url,timezone FROM institutes LIMIT 1');
           const catalogue=institute?core.listCatalogue(store,institute.id,true):[];
@@ -182,15 +221,24 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
             JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.branch_id) LEFT JOIN standard_catalogue d ON d.kind='class' AND c.name=d.name
             WHERE b.tenant=? AND b.active=1 AND b.ends_on>=? ORDER BY COALESCE(d.sort_order,999),c.name,b.name`,institute.id,core.localDate(store,{tenant:institute.id})): [];
           const params = url.searchParams;
-          const library = institute && ((path === '/' && !courses.length) || (path === '/syllabus' && !params.has('batch'))) ? syllabusLibrary(store,institute.id) : [];
+          const library = institute && ((['/', '/courses'].includes(path) && !courses.length) || (path === '/syllabus' && !params.has('batch'))) ? syllabusLibrary(store,institute.id) : [];
           const course = path === '/syllabus' && (params.has('batch') ? courses.find(c => c.id === params.get('batch')) :
             library.find(c => c.class_id === params.get('class') && c.subject_id === params.get('subject')));
           const syllabus = path === '/syllabus' ? syllabusForCourse(store,institute?.id,course,catalogue,params) : null;
-          const directory = path === '/' && !courses.length ? library : courses;
-          type='text/html'; data=renderWebsite({institute,catalogue,courses:directory,demo,origin:siteOrigin,path,syllabus});
+          const directory = ['/', '/courses'].includes(path) && !courses.length ? library : courses;
+          const pages=institute?websiteLibrary(store,institute.id):[];
+          if(collectionKind(path))check(pages.some(p=>p.kind===collectionKind(path)),'Collection unavailable.',404);
+          if(path.startsWith('/read/'))check(pages.some(p=>p.slug===path.slice(6)),'Page unavailable.',404);
+          type='text/html'; data=renderWebsite({month:params.get('month'),blocks:institute?layout(store,institute.id).blocks:undefined,language:params.get('lang'),pages,institute,catalogue,courses:directory,demo,origin:siteOrigin,path,syllabus});
         }
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});
         return res.end(req.method==='HEAD'?undefined:data);
+      }
+      if(/^\/published-image\/[\w-]+$/.test(path)&&req.method==='GET'){
+        const tenant=store.one('SELECT id FROM institutes LIMIT 1')?.id,id=path.split('/').at(-1);
+        check(tenant&&websiteLibrary(store,tenant).some(p=>p.extras?.image===id||p.extras?.signature===id),'Image unavailable.',404);
+        const img=store.one('SELECT content FROM editorial_images WHERE tenant=? AND id=?',tenant,id);check(img,'Image unavailable.',404);
+        res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store'});return res.end(img.content);
       }
       if (Object.hasOwn(assets, path) && ['GET', 'HEAD'].includes(req.method)) {
         const [file, type] = assets[path];
@@ -224,6 +272,11 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       }
       const token = req.headers.cookie?.match(cookiePattern)?.[1];
       const a = getUser(store, token);
+      if(path==='/api/public/feedback'&&req.method==='POST'){throttle(applicationAttempts,'feedback:'+client,6,3600000);const tenant=store.one('SELECT id FROM institutes LIMIT 1')?.id;check(tenant,'Academy unavailable.',503);return json(res,acceptFeedback(store,tenant,await body(req)),202);}
+      if(path==='/api/public/enquiries' && req.method==='POST'){
+        throttle(applicationAttempts,'enquiry:'+client,6,3600000);const org=store.one('SELECT id FROM institutes LIMIT 1');check(org,'Academy unavailable',503);
+        return json(res,enquire(store,org.id,await body(req)),202);
+      }
       if(path==='/api/public/applications' && req.method==='POST') {
         throttle(applicationAttempts,client,8,3600000);
         const input=await body(req);
@@ -256,6 +309,9 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       }
       check(path.startsWith('/api/'), 'Page not found.', 404);
       check(a, 'Sign in to continue.', 401);
+      if(path==='/api/mentor-document'&&req.method==='POST'){check(a.role==='student'&&mentorDesk(store,a).enabled,'Mentor document import unavailable.',403);throttle(applicationAttempts,'mentor-document:'+a.id,5,3600000);return json(res,await importSyllabus(req));}
+      if(path==='/api/editorial-document'&&req.method==='POST'){check(owner.includes(a.role),'Editor access required.',403);return json(res,await importSyllabus(req));}
+      if(path==='/api/editorial-image' && req.method==='POST')return json(res,await uploadImage(store,a,req,url),201);
       if (path === '/api/syllabuses/import' && req.method === 'POST') {
         check(a.role === 'owner', 'Only the educator owner can import a syllabus.', 403);
         return json(res, await importSyllabus(req));
@@ -274,7 +330,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       };
       const result = await item.operate({
         s: store, a, res, q, id, extra, dates, archiveDir, month: q.get('month') || day.slice(0, 7),
-        b: ['POST', 'PATCH'].includes(req.method) ? await body(req) : {},
+        b: ['POST', 'PATCH'].includes(req.method) ? await body(req,path==='/api/editorial'?512*1024:128*1024) : {},
       });
       if (!res.writableEnded) return json(res, result);
     } catch (error) {

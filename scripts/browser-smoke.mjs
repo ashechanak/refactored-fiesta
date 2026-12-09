@@ -77,6 +77,13 @@ try {
     await checkSectionArt();
   };
   await cdp('Runtime.enable');
+  await cdp('Page.enable');
+  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`window.reviewPerf={lcp:0,cls:0};
+    for(const type of ['largest-contentful-paint','layout-shift']){
+      if(PerformanceObserver.supportedEntryTypes.includes(type))new PerformanceObserver(list=>{for(const e of list.getEntries()){
+       if(type==='layout-shift'){if(!e.hadRecentInput)window.reviewPerf.cls+=e.value;}else window.reviewPerf.lcp=e.startTime;
+      }}).observe({type,buffered:true});
+    }`});
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 950, deviceScaleFactor: 1, mobile: false });
   const navigation = await cdp('Page.navigate', { url: origin });
   assert.ok(!navigation.errorText, navigation.errorText);
@@ -95,6 +102,7 @@ try {
   assert.ok(await evaluate(headerIsAligned), 'Desktop header alignment');
   assert.ok(await evaluate(atStudio('maths')));
   await screenshot('academy-home');
+  console.log('Local Chromium homepage sample',await evaluate('JSON.stringify({...window.reviewPerf,loadMs:Math.round(performance.getEntriesByType("navigation")[0].loadEventEnd)})'));
   await wait(atStudio('physics'), 60);
   await click('.rotation-toggle');
   await delay(4300);
@@ -372,6 +380,37 @@ try {
   assert.match(await evaluate('document.querySelector(".portal-hero .eyebrow")?.textContent'),/Class VI · VZ-/);
   await navigate('learning','Learning');
   assert.ok(await evaluate('!document.body.innerText.includes("Browser practice exam")'));
+  await evaluate("location.hash='passport'");
+  await wait('document.querySelector(".page-heading h1")?.textContent === "Learning Passport"');
+  await click('[data-action="passport-new"]');
+  await evaluate(`{const f=document.querySelector('[data-modal-form]');f.elements.title.value='Review fractions';f.elements.target.value='2027-01-15';f.requestSubmit()}`);
+  await click('[data-action="passport-finish"]');
+  await wait('document.body.innerText.includes("1 goal completed")');
+  await click('.header-signout');
+  await wait(select('#login-form')+' != null');
+  await cdp('Page.navigate',{url:origin+'/login/owner'});
+  await click('[data-action="demo"][data-id="owner"]');
+  await wait(select('.chart')+' != null');
+  await evaluate("location.hash='editorial'");
+  await wait('document.querySelector(".page-heading h1")?.textContent === "Website editor"');
+  await click('[data-action="editor-page"]');
+  await evaluate(`{const f=document.querySelector('[data-modal-form]');f.elements.title.value='Fictional editorial lesson';f.elements.slug.value='fixture-lesson';f.elements.body.value='Read, reflect and practise.';f.elements.mode.value='publish';f.elements.body.dispatchEvent(new Event('input',{bubbles:true}));if(!f.querySelector('[data-preview]').textContent.includes('Read, reflect'))throw Error('Missing preview');f.requestSubmit()}`);
+  await wait('!document.querySelector("dialog").open && document.body.textContent.includes("Fictional editorial lesson")');
+  await cdp('Page.navigate',{url:origin+'/read/fixture-lesson'});
+  await wait("document.querySelector('main h1')?.textContent === 'Fictional editorial lesson'");
+  await cdp('Page.navigate',{url:origin+'/explore'});
+  await wait("document.querySelector('output')?.textContent.includes('2.01 s')");
+  await evaluate("document.querySelector('#experiment-name').value='binary'; document.querySelector('#experiment-name').dispatchEvent(new Event('change'))");
+  await wait("document.querySelector('output')?.textContent.includes('00101010')");
+  await click('#run-practice');await wait("document.querySelector('#practice-result').textContent === '12'");
+  await cdp('Page.navigate',{url:origin+'/universe'});
+  await wait("document.querySelector('output')?.textContent.includes('Mercury')");
+  await evaluate("const planets=document.querySelector('#orbit-lab select');planets.value='Neptune';planets.dispatchEvent(new Event('change',{bubbles:true}))");
+  await wait("document.querySelector('output')?.textContent.includes('30.07 AU')");
+  await cdp('Page.navigate',{url:origin+'/contact'});
+  await wait("document.querySelector('#enquiry-form button')?.disabled===false");
+  await evaluate(`{const f=document.querySelector('#enquiry-form');f.elements.name.value='Fictional family';f.elements.email.value='sample@example.test';f.elements.message.value='Please share class details.';f.elements.consent.checked=true;f.requestSubmit()}`);
+  await wait("document.querySelector('#enquiry-form [role=status]')?.textContent.includes('received')");
   const intakeStore=openStore(':memory:');
   const intakeApp=createApp(intakeStore);
   try {
@@ -397,8 +436,19 @@ try {
     if(intakeApp.listening) await new Promise(done=>intakeApp.close(done));
     intakeStore.db.close();
   }
+  await cdp('Page.navigate',{url:origin+'/universe'});
+  await wait("document.querySelector('#orbit-motion output')?.textContent.includes('Day 0')");
+  await evaluate("const time=document.querySelector('#orbit-motion input');time.value=365;time.dispatchEvent(new Event('input',{bubbles:true}))");
+  await wait("document.querySelector('#orbit-motion output')?.textContent.includes('Earth 1.00')");
+  await cdp('Page.navigate',{url:origin+'/contact?lang=hi'});
+  await wait("document.querySelector('#enquiry-form button')?.disabled===false");
+  assert.equal(await evaluate("document.querySelector('main').lang"),'hi');
+  await evaluate("navigator.serviceWorker.ready.then(()=>true)");
+  const cached=await evaluate("(async()=>{const all=[];for(const key of await caches.keys()){const cache=await caches.open(key);all.push(...(await cache.keys()).map(r=>new URL(r.url).pathname));}return all;})()");
+  assert.ok(cached.includes('/offline.html'));
+  assert.ok(!cached.some(path=>path.startsWith('/api/')||path.startsWith('/published-image/')));
   assert.deepEqual(exceptions, []);
-  console.log('Browser smoke passed. Board and class syllabus navigation, studios, mobile navigation, public admissions, role portals, exams, family results and fee receipts verified.');
+  console.log('Browser smoke passed. Board and class syllabus navigation, studios, mobile navigation, public admissions, role portals, exams, family results, fee receipts, publishing, private goals, experiments, astronomy and enquiries verified.');
 } finally {
   socket?.close();
   browser.kill();

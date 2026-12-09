@@ -6,7 +6,7 @@ const educators = ['owner','administrator','faculty'];
 const iso = () => new Date().toISOString();
 const isStaff = a => educators.includes(a.role);
 
-function batchScope(s, a) {
+export function batchScope(s, a) {
   if (isStaff(a)) return s.all(`SELECT id,name FROM batches WHERE tenant=? ${a.role === 'faculty' ? 'AND teacher_id=?' : ''} ORDER BY name`,
     a.tenant,...(a.role === 'faculty' ? [a.id] : []));
   check(['student','parent'].includes(a.role),'Learning access is unavailable.',403);
@@ -23,7 +23,7 @@ function scopedItem(s,a,id,kind) {
   return row;
 }
 
-function learnerId(s,a) {
+export function learnerId(s,a) {
   check(a.role==='student','A student login is required.',403);
   const student=s.one("SELECT id FROM students WHERE tenant=? AND user_id=? AND status='active'",a.tenant,a.id);
   check(student,'No active student linked to this account.',403);
@@ -35,7 +35,7 @@ export function learningBoard(s,a) {
   const ids=JSON.stringify(batches.map(b=>b.id));
   const familyScope = isStaff(a) ? '' : 'AND EXISTS (SELECT 1 FROM student_access x WHERE x.tenant=r.tenant AND x.student_id=r.student_id AND x.user_id=?)';
   const args=[a.tenant,ids,...(isStaff(a)?[]:[a.id])];
-  const items=s.all(`SELECT i.id,i.batch_id,b.name AS batch,i.kind,i.title,i.body,i.due_at,i.max_marks,i.minutes FROM learning_items i
+  const items=s.all(`SELECT i.id,i.batch_id,b.name AS batch,i.kind,i.title,i.body,i.due_at,i.max_marks,i.minutes,ch.category AS challenge,ch.opens_at,ch.closes_at FROM learning_items i LEFT JOIN academic_challenges ch ON (ch.tenant,ch.item_id)=(i.tenant,i.id)
     JOIN batches b ON (b.tenant,b.id)=(i.tenant,i.batch_id) WHERE i.tenant=? AND b.id IN (SELECT value FROM json_each(?)) ORDER BY i.created_at DESC,i.id`,a.tenant,ids);
   const related=`JOIN learning_items i ON (i.tenant,i.id)=(r.tenant,r.item_id)
     JOIN students st ON (st.tenant,st.id)=(r.tenant,r.student_id)
@@ -46,7 +46,23 @@ export function learningBoard(s,a) {
     FROM learning_submissions r ${related} ORDER BY r.submitted_at DESC`,...args);
   const attempts=s.all(`SELECT r.item_id,r.student_id,st.name AS student,CASE WHEN r.submitted_at IS NOT NULL THEN r.score END AS score,
     r.max_marks,r.expires_at,r.submitted_at FROM exam_attempts r ${related} ORDER BY r.started_at DESC`,...args);
-  return {batches,items,submissions,attempts};
+  const resources=a.role==='student'?s.all(`SELECT r.item_id,r.last_seen,r.saved FROM learner_resources r
+   JOIN learning_items i ON (i.tenant,i.id)=(r.tenant,r.item_id)
+   WHERE r.tenant=? AND r.student_id=(SELECT id FROM students WHERE tenant=? AND user_id=? AND status='active')
+     AND i.batch_id IN (SELECT value FROM json_each(?)) ORDER BY r.last_seen DESC`,a.tenant,a.tenant,a.id,ids):[];
+  return {batches,items,submissions,attempts,resources};
+}
+
+export function recordResource(s,a,id,input) {
+  const student=learnerId(s,a);scopedItem(s,a,id,'material');
+  if(input.action==='read')s.run(`INSERT INTO learner_resources(tenant,student_id,item_id,last_seen) VALUES(?,?,?,?)
+    ON CONFLICT(tenant,student_id,item_id) DO UPDATE SET last_seen=excluded.last_seen`,a.tenant,student,id,iso());
+  else {
+    check(input.action==='bookmark'&&typeof input.saved==='boolean','Choose a bookmark action.');
+    s.run(`INSERT INTO learner_resources(tenant,student_id,item_id,saved) VALUES(?,?,?,?)
+      ON CONFLICT(tenant,student_id,item_id) DO UPDATE SET saved=excluded.saved`,a.tenant,student,id,input.saved?1:0);
+  }
+  return {ok:true};
 }
 
 function validateQuestions(raw) {
@@ -75,6 +91,13 @@ export function publishLearning(s,a,input) {
   const id=randomUUID();
   return s.transaction(()=>{
     s.run('INSERT INTO learning_items VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',a.tenant,id,input.batchId,a.id,kind,title,body,due,marks,minutes,JSON.stringify(questions),iso());
+    if(input.challenge){
+      check(kind==='exam','Challenges require assessment questions.');
+      const category=choice(input.challenge,['Daily quiz','Weekly challenge','Monthly competition'],'Challenge type');
+      const opens=Date.parse(input.opensAt),closes=Date.parse(input.closesAt);
+      check(Number.isFinite(opens)&&Number.isFinite(closes)&&closes>opens&&closes>Date.now(),'Choose a valid challenge window.');
+      s.run('INSERT INTO academic_challenges VALUES(?,?,?,?,?)',a.tenant,id,category,new Date(opens).toISOString(),new Date(closes).toISOString());
+    }
     audit(s,a,'published','learning',id,title,{kind,batchId:input.batchId});
     return {id};
   });
@@ -110,8 +133,11 @@ export function startExam(s,a,id) {
   const questions=JSON.parse(item.questions);
   return s.transaction(()=>{
     const now=iso();
+    const window=s.one('SELECT opens_at,closes_at FROM academic_challenges WHERE tenant=? AND item_id=?',a.tenant,id);
+    if(window)check(now>=window.opens_at&&now<window.closes_at,'This challenge is outside its scheduled window.',409);
+    const expiry=new Date(Math.min(Date.parse(now)+item.minutes*60000,window?Date.parse(window.closes_at):Infinity)).toISOString();
     s.run(`INSERT INTO exam_attempts(tenant,item_id,student_id,started_at,expires_at,answers,max_marks) VALUES (?,?,?,?,?,?,?)
-      ON CONFLICT(tenant,item_id,student_id) DO NOTHING`,a.tenant,id,student,now,new Date(Date.parse(now)+item.minutes*60000).toISOString(),
+      ON CONFLICT(tenant,item_id,student_id) DO NOTHING`,a.tenant,id,student,now,expiry,
     JSON.stringify(questions.map(()=>null)),item.max_marks);
     s.run('UPDATE exam_attempts SET submitted_at=expires_at WHERE tenant=? AND item_id=? AND student_id=? AND submitted_at IS NULL AND expires_at<=?',a.tenant,id,student,now);
     const row=s.one('SELECT expires_at,submitted_at,answers FROM exam_attempts WHERE tenant=? AND item_id=? AND student_id=?',a.tenant,id,student);

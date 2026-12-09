@@ -5,11 +5,12 @@ const legacyPages = ['dashboard','portal','admissions','students','batches','tim
 if (location.pathname==='/' && legacyPages.includes(location.hash.slice(1))) location.replace('/portal'+location.hash);
 const filter=document.querySelector('#course-filter');
 const boardFilter=document.querySelector('#board-filter');
+const courseFacets=[...document.querySelectorAll('[data-course-filter]')];
 function filterCourses() {
   const board = boardFilter?.value;
   const cards = [...document.querySelectorAll('.course[data-boards]')];
   for (const card of cards) {
-    card.hidden = Boolean((filter?.value && card.dataset.class !== filter.value) || (board && !JSON.parse(card.dataset.boards).includes(board)));
+    card.hidden = courseFacets.some(f=>f.value&&card.dataset[f.dataset.courseFilter]!==f.value)||Boolean((filter?.value && card.dataset.class !== filter.value) || (board && !JSON.parse(card.dataset.boards).includes(board)));
     const link = card.querySelector('.syllabus-link');
     const url = new URL(link.href);
     if (board) url.searchParams.set('board',board);
@@ -19,7 +20,7 @@ function filterCourses() {
   const empty = document.querySelector('#courses-empty');
   if (empty) empty.hidden = cards.some(card => !card.hidden);
 }
-for (const control of [filter,boardFilter]) control?.addEventListener('change',filterCourses);
+for (const control of [filter,boardFilter,...courseFacets]) control?.addEventListener('change',filterCourses);
 if (filter || boardFilter) window.addEventListener('pageshow',filterCourses);
 const form=document.querySelector('#application-form');
 if(form) {
@@ -130,3 +131,36 @@ if (card) {
   card.querySelector('.studio-nav').hidden = false;
   setPlaying(playing);
 }
+
+import './pwa.js';
+const copyPage=document.querySelector('[data-copy-page]');
+if(copyPage)copyPage.onclick=async()=>{const status=document.querySelector('[data-copy-status]');try{await navigator.clipboard.writeText(location.href);status.textContent='Link copied.';}catch{status.textContent=location.href;}};
+const fontSize=document.querySelector('#reading-size');
+if(fontSize){const allowed=['100','112','125'];const saved=localStorage.getItem('vedzora-reading-size');fontSize.value=allowed.includes(saved)?saved:'100';const applySize=()=>{document.documentElement.style.fontSize=fontSize.value+'%';};fontSize.onchange=()=>{localStorage.setItem('vedzora-reading-size',fontSize.value);applySize();};applySize();}
+const appearance=document.querySelector('#site-theme');
+if(appearance){const preference=matchMedia('(prefers-color-scheme: dark)');appearance.value=localStorage.getItem('vedzora-public-theme')||'system';const paint=()=>{document.documentElement.dataset.siteTheme=appearance.value==='system'?(preference.matches?'dark':'light'):appearance.value;};appearance.onchange=()=>{localStorage.setItem('vedzora-public-theme',appearance.value);paint();};preference.addEventListener('change',paint);paint();}
+const finder=document.querySelector('[data-library-search]');
+if(finder){
+ const filters=[...document.querySelectorAll('[data-library-filter]')];
+ const entries=[...document.querySelectorAll('[data-searchable]')];
+ function filter(){const term=finder.value.trim().toLowerCase();for(const el of entries){
+   const text=[el.textContent,el.dataset.tags,el.dataset.subject,el.dataset.class].join(' ').toLowerCase();
+   el.hidden=!text.includes(term)||filters.some(f=>f.value&&f.value!==el.dataset[f.dataset.libraryFilter]);}
+   document.querySelector('[data-search-empty]').hidden=entries.some(el=>!el.hidden);
+ }
+ finder.addEventListener('input',filter);for(const f of filters)f.addEventListener('change',filter);
+}
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){const panel=document.activeElement?.closest('details[open]');if(panel){panel.open=false;panel.querySelector('summary')?.focus();}}});
+for(const group of document.querySelectorAll('.nav-group'))group.addEventListener('toggle',()=>{if(group.open)for(const peer of group.parentNode.querySelectorAll('.nav-group'))if(peer!==group)peer.open=false;});
+document.addEventListener('click',event=>{for(const group of document.querySelectorAll('.nav-group[open]'))if(!group.contains(event.target))group.open=false;});
+const readerFeedback=document.querySelector('#reader-feedback');
+if(readerFeedback){
+ const submit=readerFeedback.querySelector('button'),status=readerFeedback.querySelector('[role=status]');submit.disabled=false;
+ readerFeedback.onsubmit=async event=>{event.preventDefault();if(submit.disabled)return;submit.disabled=true;try{
+  const response=await fetch(readerFeedback.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(new FormData(readerFeedback)),consent:readerFeedback.elements.consent.checked})});
+  const data=await response.json();if(!response.ok)throw Error(data.error);readerFeedback.reset();status.textContent='Your feedback was received.';
+ }catch(error){status.textContent=error.message;}finally{submit.disabled=false;}};
+}
+const enquiry=document.querySelector('#enquiry-form');
+if(enquiry)enquiry.querySelector('button').disabled=false;
+if(enquiry)enquiry.onsubmit=async event=>{event.preventDefault();const send=enquiry.querySelector('button'),status=enquiry.querySelector('[role=status]');if(send.disabled)return;send.disabled=true;try{const res=await fetch('/api/public/enquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(new FormData(enquiry)),consent:enquiry.elements.consent.checked})});const data=await res.json();if(!res.ok)throw Error(data.error);enquiry.reset();status.textContent=enquiry.dataset.ok;}catch(error){status.textContent=enquiry.closest('[lang]')?.lang==='en'?error.message:enquiry.dataset.error;}finally{send.disabled=false;}};
