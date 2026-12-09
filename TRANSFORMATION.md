@@ -1,6 +1,6 @@
 # VEDZORA Academy transformation review
 
-Review branch `feature/academy-transformation`. Baseline `64eaa18`. Review date 9 December 2026. The branch uses the existing Node.js 24 application, SQLite database, Railway container and role portals. The production site is on its existing release.
+Review branch `feature/academy-transformation`. Baseline `64eaa18`. Review date 9 December 2026. The branch uses the existing Node.js 24 application, SQLite database, Railway container and role portals. The owner approved this release on 9 December 2026. Railway is serving the mobile release from commit 4755602 at https://refactored-fiesta-production-74e294ab.up.railway.app/. See the production verification entry in REVIEW-TESTS.md.
 
 ## Try the review build
 

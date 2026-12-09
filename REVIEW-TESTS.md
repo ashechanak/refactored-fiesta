@@ -2,7 +2,13 @@
 
 9 December 2026. All application writes in these checks used fictional records in isolated local databases. This review covers the transformation branch. It does not certify Railway, an external provider, or legal compliance.
 
-## Results
+## Mobile production release on 9 December 2026
+
+The owner approved publishing to the existing Railway service. Revision 4755602 was uploaded directly from the reviewed source using the authenticated Railway CLI. Deployment 1d0c47a7-d910-4bfc-9042-e3cfa309e01f reached SUCCESS. GitHub master was not updated. Before a future GitHub-triggered release, reconcile the mobile release branch into the connected branch by a reviewed merge.
+
+Fifty automated tests and the local browser smoke suite passed. A synthetic migration from version 10 to 21 verified matching data fingerprints across all 27 pre-existing application tables. The Railway startup logs confirmed the mount at /app/data and a fresh verified pre-upgrade SQLite snapshot before migration. Public HTTPS health, homepage, admission form, educator and student sign-in, library, Discovery Lab, and Universe Explorer were checked. A 390-pixel Chromium session loaded these pages without horizontal overflow and validated the install manifest. Anonymous editorial and passport API requests returned 401. Live checks did not submit applications or use real credentials.
+
+## Results from the pre-release review
 
 | Check | Result | Evidence |
 |---|---|---|
