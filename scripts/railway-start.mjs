@@ -1,10 +1,11 @@
-import { chownSync, mkdirSync, statSync } from 'node:fs';
+import { chownSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openStore } from '../src/db.mjs';
 import { createInstitute, demoPassword } from '../src/seed.mjs';
 import { validateProduction } from '../src/operations.mjs';
 import { startServer } from '../server.mjs';
+import { recoverOwner } from '../src/auth.mjs';
 
 export function railwayConfig(env) {
   const mount = env.RAILWAY_VOLUME_MOUNT_PATH;
@@ -28,6 +29,11 @@ export function initialiseOwner(env) {
         createInstitute(store,{name:env.VEDZORA_OWNER_NAME || 'Academy owner',email:env.VEDZORA_OWNER_EMAIL,password:env.VEDZORA_OWNER_PASSWORD});
       }
       validateProduction(store,env);
+      if (env.VEDZORA_OWNER_RESET_ID) {
+        if (env.VEDZORA_OWNER_PASSWORD === demoPassword) throw new Error('Use a private owner password.');
+        const institute = store.one('SELECT id FROM institutes LIMIT 1');
+        recoverOwner(store,institute.id,env.VEDZORA_OWNER_EMAIL,env.VEDZORA_OWNER_PASSWORD,env.VEDZORA_OWNER_RESET_ID);
+      }
     });
   } finally {
     store.db.close();
@@ -37,6 +43,12 @@ export function initialiseOwner(env) {
 function startRailway() {
   const env = process.env;
   Object.assign(env,railwayConfig(env));
+  if (process.platform === 'linux') {
+    const paths = readFileSync('/proc/self/mountinfo','utf8').split('\n').map(line =>
+      line.split(' ')[4]?.replace(/\\([0-7]{3})/g,(_,octal)=>String.fromCharCode(parseInt(octal,8))));
+    if (!paths.includes(env.RAILWAY_VOLUME_MOUNT_PATH)) throw new Error('The configured database directory must be a mounted Railway volume.');
+    console.log('Verified persistent volume mount at ' + env.RAILWAY_VOLUME_MOUNT_PATH);
+  }
   const directory = join(env.RAILWAY_VOLUME_MOUNT_PATH,'academy');
   process.umask(0o077);
   mkdirSync(directory,{recursive:true,mode:0o700});

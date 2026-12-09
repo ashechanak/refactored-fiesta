@@ -77,12 +77,26 @@ function calendarRange() {
 }
 
 async function refreshSession() {
-  state.session = await api('/api/session');
+  const next = await api('/api/session');
+  if (state.session?.user && state.session.user.id !== next.user?.id) clearWorkspace();
+  state.session = next;
   document.documentElement.style.setProperty('--accent', state.session.institute?.accent || '#3759d7');
   if (state.session.user) {
     state.month ||= state.session.today.slice(0, 7);
     state.calendarDate ||= state.session.today;
   }
+}
+
+function clearWorkspace() {
+  ++renderId;
+  Object.assign(state,{session:null,directory:null,data:null,page:'',month:'',filters:{},calendarDate:'',rosterId:'',childId:''});
+  if (modal.open) modal.close();
+  modal.replaceChildren();
+  modalHandler = undefined;
+  delete modal.dataset.printable;
+  printArea.replaceChildren();
+  toast.replaceChildren();
+  toast.hidden = true;
 }
 
 async function render() {
@@ -310,7 +324,7 @@ async function handle(action, id) {
   if (action === 'retry') return render();
   if (action === 'logout') {
     await api('/api/logout', 'POST');
-    Object.assign(state, { session: null, directory: null, data: null, page: '', month: '', filters: {}, rosterId: '', childId: '' });
+    clearWorkspace();
     history.replaceState(null, '', '/portal');
     document.title = 'VEDZORA AI';
     return render();
@@ -549,7 +563,12 @@ document.addEventListener('input', event => {
   for (const row of rows) row.hidden = !row.textContent.toLocaleLowerCase().includes(keyword);
   if (rows.length) panel.querySelector('.search-empty').hidden = rows.some(row => !row.hidden);
 });
-modal.addEventListener('close', () => { if (!modal.open) delete modal.dataset.printable; });
+modal.addEventListener('close', () => {
+  if (modal.open) return;
+  delete modal.dataset.printable;
+  modal.replaceChildren();
+  modalHandler = undefined;
+});
 window.addEventListener('afterprint', () => { printArea.replaceChildren(); });
 window.addEventListener('hashchange', render);
 window.addEventListener('offline', () => notice('Offline. Reconnect to open institute records.', true));

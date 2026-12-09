@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openStore} from '../src/db.mjs';
 import {seedDemo,createInstitute,demoPassword} from '../src/seed.mjs';
-import {authenticate,getUser,changeAccess} from '../src/auth.mjs';
+import {authenticate,getUser,changeAccess,createIdentity} from '../src/auth.mjs';
 import {publishLearning,learningBoard,submitAssignment,gradeAssignment,startExam,saveExam} from '../src/learning.mjs';
 import {isDemo,maintenance,validateProduction,archivedReports,archivedReportPath} from '../src/operations.mjs';
 import {createApp} from '../server.mjs';
@@ -136,6 +136,50 @@ test('Cloud startup requires durable storage and privately bootstraps the owner 
   assert.equal(await status('/health'),200);
   assert.equal(await status('/'),403);
 });
+test('Private recovery rotates only the existing owner and consumes the request exactly once',t=>{
+  const mount=mkdtempSync(join(tmpdir(),'vedzora-recovery-'));
+  const env={...railwayConfig({RAILWAY_VOLUME_MOUNT_PATH:mount,RAILWAY_PUBLIC_DOMAIN:'test.example.org'}),
+    VEDZORA_OWNER_EMAIL:'owner@example.test',VEDZORA_OWNER_PASSWORD:'Synthetic-Original-Password'};
+  initialiseOwner(env);
+  const store=openStore(env.VEDZORA_DB);
+  t.after(()=>store.db.close());
+  const signedIn=email=>authenticate(store,{email,password:'Synthetic-Original-Password'});
+  const prior=signedIn(env.VEDZORA_OWNER_EMAIL);
+  createIdentity(store,getUser(store,prior).tenant,{name:'Test teacher',email:'teacher@example.test',role:'faculty',password:env.VEDZORA_OWNER_PASSWORD});
+  const teacher=signedIn('teacher@example.test');
+  const reset={...env,VEDZORA_OWNER_RESET_ID:'4467333a-de6e-43dd-9259-234599c90f04',VEDZORA_OWNER_PASSWORD:'Synthetic-Replacement-Password'};
+  assert.throws(()=>initialiseOwner({...reset,VEDZORA_OWNER_EMAIL:'teacher@example.test'}),/existing active owner/);
+  assert.throws(()=>initialiseOwner({...reset,VEDZORA_OWNER_PASSWORD:'short'}),/12 and 128/);
+  assert.equal(getUser(store,prior).role,'owner');
+  initialiseOwner(reset);
+  assert.equal(getUser(store,prior),undefined);
+  assert.equal(getUser(store,teacher).role,'faculty');
+  assert.throws(()=>signedIn(env.VEDZORA_OWNER_EMAIL),/Invalid email or password/);
+  const renewed=authenticate(store,{email:env.VEDZORA_OWNER_EMAIL,password:reset.VEDZORA_OWNER_PASSWORD});
+  initialiseOwner({...reset,VEDZORA_OWNER_PASSWORD:undefined});
+  assert.equal(getUser(store,renewed).role,'owner');
+  assert.equal(store.one("SELECT COUNT(*) AS n FROM audit WHERE action='recovered'").n,1);
+});
+
+test('Public assets revalidate while private pages and session responses remain uncached',async t=>{
+  const {s}=setup(t), app=createApp(s,{secure:true});
+  await new Promise(done=>app.listen(0,'127.0.0.1',done));
+  t.after(async()=>{app.closeAllConnections();await new Promise(done=>app.close(done));});
+  const origin='http://127.0.0.1:'+app.address().port;
+  const asset=await fetch(origin+'/app.js'), tag=asset.headers.get('etag');
+  assert.ok(tag);
+  assert.match(asset.headers.get('cache-control'),/public/);
+  const cached=await fetch(origin+'/app.js',{headers:{'If-None-Match':'W/'+tag}});
+  assert.equal(cached.status,304);
+  assert.equal(await cached.text(),'');
+  for (const path of ['/portal','/login/owner','/api/session']) {
+    const response=await fetch(origin+path,{headers:{'If-None-Match':tag}});
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.equal(response.headers.get('etag'),null);
+  }
+});
+
 test('CBSE uses combined Science in VI–X for admission, approval and later enrolment',t=>{
   const {s,owner}=setup(t);
   const batchId = name => s.one('SELECT id FROM batches WHERE tenant=? AND name=?',owner.tenant,name).id;

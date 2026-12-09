@@ -249,6 +249,7 @@ try {
   assert.ok(pdfBytes.subarray(0,5).toString() === '%PDF-' && pdfBytes.length > 7000);
   writeFileSync(join(work, 'receipt-smoke.pdf'), pdfBytes);
   await click('[data-action="close"]');
+  await wait('document.querySelector("#modal").childElementCount === 0');
   await navigate('reports', 'Reports');
   await navigate('learning','Learning');
   await click('[data-action="learn-create"][data-id="exam"]');
@@ -276,6 +277,7 @@ try {
   await wait('document.querySelector(".layout").classList.contains("menu-open")');
   await click('[data-action="logout"]');
   await wait(select('#login-form') + ' != null');
+  assert.ok(await evaluate('!document.querySelector("#modal").childElementCount && !document.querySelector("#print-area").childElementCount'));
   await cdp('Page.navigate',{url:origin+'/login/student'});
   await click('[data-action="demo"][data-id="student"]');
   await wait('document.querySelector(".page-heading h1")?.textContent === "Learning portal"');
@@ -297,6 +299,21 @@ try {
   await navigate('learning','Learning');
   await wait('document.body.innerText.includes("Browser practice exam")');
   assert.ok(await evaluate('document.querySelector(".learning-progress").textContent.includes("100%")'));
+  await cdp('Emulation.setDeviceMetricsOverride',{width:768,height:1024,deviceScaleFactor:1,mobile:false});
+  for (const [portal,account,landing] of [['teacher','faculty','Students'],['administrator','admin','Command centre'],['administrator','reception','Admissions'],['administrator','accounts','Fees & receipts']]) {
+    await click('[data-action="logout"]');
+    await wait(select('#login-form')+' != null');
+    await cdp('Page.navigate',{url:origin+'/login/'+portal});
+    await click('[data-action="demo"][data-id="'+account+'"]');
+    await wait('document.querySelector(".page-heading h1")?.textContent === '+JSON.stringify(landing));
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'),'Tablet workspace width for '+account);
+    if (account === 'faculty') {
+      await navigate('timetable','Timetable');
+      await navigate('attendance','Attendance');
+      await navigate('learning','Learning');
+      assert.ok(await evaluate(`![...document.querySelectorAll('.nav-link')].some(a=>a.hash==='#fees')`));
+    }
+  }
   assert.deepEqual(exceptions, []);
   console.log('Browser smoke passed. Board and class syllabus navigation, studios, mobile navigation, public admissions, role portals, exams, family results and fee receipts verified.');
 } finally {

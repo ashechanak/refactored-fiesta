@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { isIP } from 'node:net';
@@ -133,6 +134,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
   const cookiePattern=new RegExp('(?:^|; *)'+cookieName+'=([\\w-]{43})(?:;|$)');
   const loginAttempts = new Map();
   const applicationAttempts = new Map();
+  const publicAssets = new Map();
   function throttle(map,key,limit,ms) {
     const now=Date.now();
     if(map.size>=1024) for(const [ip,row] of map) if(row.until<=now) map.delete(ip);
@@ -190,8 +192,26 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       }
       if (Object.hasOwn(assets, path) && ['GET', 'HEAD'].includes(req.method)) {
         const [file, type] = assets[path];
-        if(path.startsWith('/login/') || path==='/portal') res.setHeader('X-Robots-Tag','noindex, nofollow');
-        const bytes = readFileSync(new URL(`./public/${file}`, import.meta.url));
+        const portal = path.startsWith('/login/') || path === '/portal';
+        if (portal) res.setHeader('X-Robots-Tag','noindex, nofollow');
+        let bytes;
+        if (secure && !portal) {
+          let asset = publicAssets.get(file);
+          if (!asset) {
+            const content = readFileSync(new URL(`./public/${file}`,import.meta.url));
+            const etag = '"' + createHash('sha256').update(content).digest('base64url') + '"';
+            asset = {content,etag};
+            publicAssets.set(file,asset);
+          }
+          res.setHeader('Cache-Control','public, no-cache');
+          res.setHeader('ETag',asset.etag);
+          const tags = (req.headers['if-none-match'] || '').split(',').map(tag => tag.trim().replace(/^W\//,''));
+          if (tags.includes('*') || tags.includes(asset.etag)) {
+            res.writeHead(304);
+            return res.end();
+          }
+          bytes = asset.content;
+        } else bytes = readFileSync(new URL(`./public/${file}`, import.meta.url));
         res.writeHead(200, { 'Content-Type': type, 'Content-Length': bytes.length });
         return res.end(req.method === 'HEAD' ? undefined : bytes);
       }

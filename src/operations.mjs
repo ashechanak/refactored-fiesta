@@ -49,15 +49,23 @@ export async function maintenance(store, database, folder, instant=new Date()) {
       [[period,day,net.gross/100,net.reversed/100,(net.gross-net.reversed)/100,expenses/100,(net.gross-net.reversed-expenses)/100,invoices.due/100]]),{mode:0o600,flag:'wx'});
     renameSync(temp,report);
   }
+  return day;
 }
 
 export function startMaintenance(store, env) {
   if(!env.VEDZORA_BACKUP_DIR) return () => {};
   let busy=false;
+  let lastReportedDay;
   async function run() {
     if(busy) return;
     busy=true;
-    try { await maintenance(store,env.VEDZORA_DB || 'data/vedzora.sqlite',env.VEDZORA_BACKUP_DIR); }
+    try {
+      const day=await maintenance(store,env.VEDZORA_DB || 'data/vedzora.sqlite',env.VEDZORA_BACKUP_DIR);
+      if (day && day !== lastReportedDay) {
+        console.log('Daily SQLite snapshot present for ' + day);
+        lastReportedDay=day;
+      }
+    }
     catch(error) { console.error('Backup or report generation failed:',error.message); }
     finally {busy=false;}
   }

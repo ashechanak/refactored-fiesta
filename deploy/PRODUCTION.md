@@ -20,6 +20,10 @@ The existing service uses the repository root and the `master` branch. Railway b
 
 The Railway health probe can reach `/health` on its own hostname. Academy and account requests use the configured public hostname. [Volume permissions](https://docs.railway.com/volumes/reference) and [health probes](https://docs.railway.com/deployments/healthchecks).
 
+### Recover an existing owner account
+
+An authorised hosting administrator can set `VEDZORA_OWNER_EMAIL` to the existing owner's sign-in address and `VEDZORA_OWNER_PASSWORD` to a private password of 12–128 characters. Set `VEDZORA_OWNER_RESET_ID` to a fresh UUID and deploy. Startup records the request once, hashes the new password and revokes that owner's sessions in one database transaction. Verify sign-in, save the credentials privately and remove the reset ID. Ordinary restarts preserve credentials. The active owner email must already match the database record.
+
 ## First deployment on a Linux host with Caddy
 
 1. Set up operating-system updates, approved SSH keys, host disk encryption or provider-managed encryption, and a firewall. Allow HTTP and HTTPS to Caddy. Limit SSH to administrator access.
