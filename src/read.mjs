@@ -25,8 +25,10 @@ export function directory(store, actor) {
     JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.subject_id) JOIN catalogue r ON (r.tenant,r.id)=(b.tenant,b.branch_id)
     JOIN catalogue q ON (q.tenant,q.id)=(b.tenant,b.session_id) LEFT JOIN users u ON (u.tenant,u.id)=(b.tenant,b.teacher_id)
     WHERE b.tenant=? ${batchScope} ORDER BY b.name`, actor.tenant, ...(batchScope ? [actor.id] : []));
-  const applications = staff ? store.all(`SELECT a.*, c.name AS class_name,b.name AS batch FROM admissions a
+  const applications = staff ? store.all(`SELECT a.*, c.name AS class_name,b.name AS batch,q.name AS subject,v.name AS board FROM admissions a
     JOIN catalogue c ON (c.tenant,c.id)=(a.tenant,a.class_id)
+    JOIN catalogue v ON (v.tenant,v.id)=(a.tenant,a.board_id)
+    LEFT JOIN catalogue q ON (q.tenant,q.id)=(a.tenant,a.subject_id)
     LEFT JOIN batches b ON (b.tenant,b.id)=(a.tenant,a.batch_id)
     WHERE a.tenant=? ORDER BY a.created_at DESC,a.id`, actor.tenant) : [];
   const enrolments = staff ? store.all('SELECT student_id,batch_id FROM enrolments WHERE tenant=? AND ends_on IS NULL', actor.tenant) : [];

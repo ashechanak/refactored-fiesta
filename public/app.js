@@ -179,29 +179,31 @@ const selected = (list, id) => list.find(row => row.id === id);
 async function admissionDialog(id) {
   const records = await dir();
   const row = selected(records.applications, id);
-  showDialog(row ? 'Edit application' : 'New admission', 'Enter the student’s school and parent details, then choose their subject batch.',
+  showDialog(row ? 'Edit application' : 'New admission', 'Enter the school and parent details, then choose a subject or a scheduled batch.',
     formGrid(field('Student name', 'name', { value: row?.name, maxlength: 150 }), field('School name', 'schoolName', { value: row?.school_name, maxlength: 150 }),
       field('Date of birth (optional)', 'dob', { type: 'date', value: row?.dob ?? '', required: false }),
       field('Student email (optional)', 'email', { type: 'email', value: row?.email ?? '', required: false }), field('Student phone (optional)', 'phone', { type: 'tel', value: row?.phone, required: false }),
       field('Parent’s name', 'guardian', { value: row?.guardian, maxlength: 150 }), field('Parent’s phone number', 'guardianPhone', { type: 'tel', value: row?.guardian_phone, maxlength: 25 }),
       field('Class', 'classId', { rows: catalogue('class'), value: row?.class_id, placeholder: 'Select class' }),
       field('Educational board', 'boardId', { rows: catalogue('board'), value: row?.board_id, placeholder: 'Select board' }),
-      field('Academic session', 'sessionId', { rows: catalogue('session'), value: row?.session_id, placeholder: 'Select session' }),
-      field('Initial subject batch', 'batchId', { rows: [], placeholder: 'Select subject batch' }),
+      field('Academic session', 'sessionId', { rows: catalogue('session'), value: row?.session_id, required:false, placeholder: 'To be confirmed' }),
+      field('Subject batch', 'batchId', { rows: [], required:false, placeholder: 'Choose a scheduled batch' }),
+      field('Requested subject','subjectId',{rows:catalogue('subject'),value:row?.subject_id,placeholder:'Select subject'}),
       field('Parent consent recorded', 'consent', { type: 'checkbox', value: row?.consent, wide: true })),
     { label: row ? 'Save application' : 'Submit application', submit: async (data, form) => {
       await api('/api/admissions' + (row ? '/' + row.id : ''), row ? 'PATCH' : 'POST', { ...data, consent: form.elements.consent.checked });
       notice(row ? 'Application updated.' : 'Admission application recorded.');
     } });
   const batches = records.batches.filter(batch => batch.active && batch.ends_on >= state.session.today);
-  bindAdmissionForm(modal.querySelector('form'), batches, row?.batch_id);
+  bindAdmissionForm(modal.querySelector('form'), batches, row?.batch_id, row?.subject_id);
 }
 
 function admissionDetail(id) {
   const row = selected(state.directory.applications, id);
   const detail = `<dl class="detail-grid"><div><dt>School name</dt><dd>${esc(row.school_name || 'Not recorded')}</dd></div>
     <div><dt>Parent’s name</dt><dd>${esc(row.guardian)}</dd></div><div><dt>Parent’s phone number</dt><dd>${esc(row.guardian_phone)}</dd></div>
-    <div><dt>Class</dt><dd>${esc(row.class_name)}</dd></div><div><dt>Batch</dt><dd>${esc(row.batch || 'Unassigned')}</dd></div>
+    <div><dt>Class and board</dt><dd>${esc(row.class_name)} · ${esc(row.board)}</dd></div><div><dt>Requested subject</dt><dd>${esc(row.subject || 'Unspecified')}</dd></div>
+    <div><dt>Batch</dt><dd>${esc(row.batch || 'Awaiting assignment')}</dd></div>
     <div><dt>Consent</dt><dd>${row.consent ? 'Recorded' : 'Pending'}</dd></div><div><dt>Status</dt><dd>${status(row.status)}</dd></div></dl>
     ${row.note ? `<p class="info-line">${esc(row.note)}</p>` : ''}`;
   if (!office() || !['pending', 'correction'].includes(row.status)) {
@@ -215,7 +217,13 @@ function admissionDetail(id) {
     showDialog(row.name, 'Admission application', detail + identity + access,{footer});
     return;
   }
-  showDialog(row.name, 'Review admission application', detail + formGrid(
+  const eligible = state.directory.batches.filter(batch => batch.active && batch.ends_on >= state.session.today && batch.enrolled < batch.capacity
+    && batch.class_id === row.class_id && (!row.session_id || batch.session_id === row.session_id)
+    && (!row.subject_id || batch.subject_id === row.subject_id) && offersBatchForBoard(row.board,batch));
+  const assignment = row.batch_id ? '' : eligible.length
+    ? field('Assign a batch for enrolment','batchId',{rows:eligible.map(batch => [batch.id,batch.name + ' · ' + batch.session]),placeholder:'Choose a matching batch',required:false,wide:true})
+    : '<p class="info-line">Create a matching batch with an available seat under Batches before approving this application.</p>';
+  showDialog(row.name, 'Review admission application', detail + formGrid(assignment,
     field('Decision', 'status', { rows: [['approved','Approve and enrol'], ['correction','Request correction'], ['rejected','Reject']], wide: true }),
     field('Review note', 'note', { type: 'textarea', required: false, wide: true, placeholder: 'Required for corrections or rejection' })),
   { label: 'Save decision', submit: async data => {

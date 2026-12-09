@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Local persistence, migration and backup | Tested | File-backed SQLite, incremental SQL migrations, consistent snapshot, restore into a new file and session invalidation. |
 | Identity and permissions | Tested | Owner, faculty, student, parent, receptionist and accountant. Session cookies, role checks, tenant keys and family-scoped reads. |
-| Admissions | Tested | Public and staff applications require a school name, parent contact, class, board, session, subject batch and consent. Staff can review, correct and approve applications and print registers, profiles and identity cards. |
+| Admissions | Tested | Families can apply before batches are scheduled. Applications require school, parent contact, class, board, a subject or subject batch, and consent. Staff can review, assign a matching batch before approval, request corrections and print registers, profiles and identity cards. |
 | Batches and enrolment | Tested | Owner-managed catalogue, capacity, multiple enrolments, dated transfer and rollback. |
 | Timetable | Tested | Day, week and month lists, weekly series, reschedule, cancel, substitute, clash checks and ICS. |
 | Attendance | Tested | Dated roster, bulk marks, corrections with audit history, family history and monthly Excel/CSV/print registers. |

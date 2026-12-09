@@ -28,7 +28,10 @@ function navigation(institute, syllabus) {
   const registration = new URLSearchParams();
   if (syllabus) {
     if (syllabus.course.id) registration.set('batch', syllabus.course.id);
-    else registration.set('class', syllabus.course.class_name);
+    else {
+      registration.set('class', syllabus.course.class_name);
+      registration.set('subject', syllabus.course.subject_id);
+    }
     if (syllabus.board) registration.set('board', syllabus.board.id);
   }
   const links = '<a href="/#courses">Courses</a><a href="/admissions">Admissions</a><a href="/#portals">Portals</a>';
@@ -85,7 +88,7 @@ function portalSection() {
 function admissionsGuide() {
   return `<section class="guide wrap"><div><p class="eyebrow">Admissions</p><h2>Joining the academy.</h2><a href="/admissions" class="btn ink">Start an application</a></div>
     <ol class="steps"><li><strong>Choose your class</strong><p>Browse the classes and subjects offered at your branch.</p></li>
-      <li><strong>Apply online</strong><p>Choose your class and subject batch, then enter your school and your parent’s contact details.</p></li>
+      <li><strong>Apply online</strong><p>Choose your class and subject, then enter your school and your parent’s contact details.</p></li>
       <li><strong>Get your enrolment confirmed</strong><p>The admissions team reviews the application before creating a student record.</p></li></ol>
   </section>`;
 }
@@ -98,16 +101,16 @@ function home(institute, courses, demo, catalogue) {
   </div>${lesson()}</div></section>${courseList(courses, demo, catalogue)}${admissionsGuide()}${portalSection()}</main>`;
 }
 
-function select(label, name, rows) {
-  return `<label>${label}<select name="${name}" required><option value="">Select ${label.toLowerCase()}</option>${rows.map(row => `<option value="${html(row.id)}">${html(row.name)}</option>`).join('')}</select></label>`;
+function select(label, name, rows, required = true) {
+  return `<label${rows.length ? '' : ' hidden'}>${label}<select name="${name}"${required ? ' required' : ''}><option value="">${required ? 'Select ' + label.toLowerCase() : 'To be confirmed'}</option>${rows.map(row => `<option value="${html(row.id)}">${html(row.name)}</option>`).join('')}</select></label>`;
 }
 
 function admissions(institute, catalogue, demo, courses) {
   const byKind = kind => catalogue.filter(row => row.kind === kind);
-  const ready = courses.length > 0 && ['class','board','session'].every(kind => byKind(kind).length);
+  const ready = ['class','board','subject'].every(kind => byKind(kind).length);
   return `<main id="main" class="application-page"><div class="wrap application-layout">
     <div class="application-intro"><a class="back" href="/">Academy home</a><p class="eyebrow">Admissions</p>
-    <h1>Apply to the <em>academy.</em></h1><p>Tell us about the student and their academic plans. The admissions team reviews each application before enrolment.</p>
+    <h1>Apply to the <em>academy.</em></h1><p>Choose the student’s class, board and subject. You can apply before a batch is scheduled. The academy will review your application before enrolment.</p>
     ${institute.contact || institute.address ? `<aside><h2>Admissions contact</h2>${institute.contact ? `<p>${html(institute.contact)}</p>` : ''}${institute.address ? `<p>${html(institute.address)}</p>` : ''}</aside>` : ''}
     </div><section class="form-card" id="registration" aria-labelledby="form-title"><h2 id="form-title">Admission application</h2>
     ${ready ? `${demo ? '<p class="demo-note">Demo academy. Use fictional names and contact details.</p>' : ''}
@@ -115,9 +118,10 @@ function admissions(institute, catalogue, demo, courses) {
       <fieldset><legend>Student details</legend><div class="form-grid">
         <label>Student name<input name="name" maxlength="150" required autocomplete="off"></label>
         <label>School name<input name="schoolName" maxlength="150" required></label>
-        ${select('Class','classId',byKind('class'))}${select('Board','boardId',byKind('board'))}${select('Academic session','sessionId',byKind('session'))}
-        <label>Subject batch<select name="batchId" required><option value="">Select subject batch</option>${courses.map(b =>
+        ${select('Class','classId',byKind('class'))}${select('Board','boardId',byKind('board'))}${select('Academic session','sessionId',byKind('session'),false)}
+        <label${courses.length ? '' : ' hidden'}>Subject batch<select name="batchId"><option value="">Request a subject without choosing a batch</option>${courses.map(b =>
           `<option value="${html(b.id)}" data-class="${html(b.class_id)}" data-class-name="${html(b.class_name)}" data-subject="${html(b.subject)}" data-session="${html(b.session_id)}">${html(b.name)}</option>`).join('')}</select></label>
+        ${select('Requested subject','subjectId',byKind('subject'))}
       </div></fieldset>
       <fieldset><legend>Parent details</legend><div class="form-grid">
         <label>Parent’s name<input name="guardian" maxlength="150" required autocomplete="name"></label>
@@ -128,7 +132,7 @@ function admissions(institute, catalogue, demo, courses) {
       <button class="btn ink" type="submit">Submit application</button>
       <p id="application-feedback" role="status" tabindex="-1" hidden></p>
       <noscript><p>Enable JavaScript to submit the online application.</p></noscript>
-      </form>` : '<p class="no-courses">Online applications open when a subject batch is available for enrolment. Contact the academy for admission details.</p>'}
+      </form>` : '<p class="no-courses">Contact the academy for registration details.</p>'}
     </section></div></main>`;
 }
 

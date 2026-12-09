@@ -9,7 +9,7 @@ import {authenticate,getUser,changeAccess,createIdentity} from '../src/auth.mjs'
 import {publishLearning,learningBoard,submitAssignment,gradeAssignment,startExam,saveExam} from '../src/learning.mjs';
 import {isDemo,maintenance,validateProduction,archivedReports,archivedReportPath} from '../src/operations.mjs';
 import {createApp} from '../server.mjs';
-import {enrol,reviewAdmission,saveAdmission} from '../src/core.mjs';
+import {enrol,reviewAdmission,saveAdmission,saveBatch,saveCatalogue,localDate} from '../src/core.mjs';
 import {boardReading,syllabusBoards} from '../src/syllabuses.mjs';
 import {savePublication,withdrawPublication} from '../src/published-syllabuses.mjs';
 import {railwayConfig,initialiseOwner} from '../scripts/railway-start.mjs';
@@ -74,7 +74,7 @@ test('Public syllabus resolves the active course, board, class and academic sess
 test('A fresh private academy publishes the syllabus library without opening fictional enrolments',async t=>{
   const store=openStore(':memory:');
   t.after(()=>store.db.close());
-  createInstitute(store,{name:'Library Fixture',email:'fixture@example.test',password:'Local-Fixture-Password-012'});
+  const owner=createInstitute(store,{name:'Library Fixture',email:'fixture@example.test',password:'Local-Fixture-Password-012'});
   const app=createApp(store);
   await new Promise(done=>app.listen(0,'127.0.0.1',done));
   t.after(async()=>{app.closeAllConnections();await new Promise(done=>app.close(done));});
@@ -86,8 +86,35 @@ test('A fresh private academy publishes the syllabus library without opening fic
   assert.equal(response.status,200);
   assert.match(await response.text(),/Life science, light and electricity/);
   assert.equal((await fetch(root+'/syllabus?class=xii&subject=science&board=cbse')).status,404);
-  assert.match(await (await fetch(root+'/admissions')).text(),/Online applications open when a subject batch is available/);
+  assert.match(await (await fetch(root+'/admissions')).text(),/id="application-form"/);
   assert.equal(store.one('SELECT COUNT(*) AS n FROM batches').n,0);
+  const fields={name:'Fictional applicant',schoolName:'Fictional school',guardian:'Fictional parent',
+    guardianPhone:'0000001234',classId:'vi',boardId:'cbse',subjectId:'science',consent:true};
+  const submit=overrides=>fetch(root+'/api/public/applications',{method:'POST',headers:{Origin:root,'Content-Type':'application/json'},
+    body:JSON.stringify({...fields,...overrides})});
+  assert.equal((await submit({subjectId:'physics'})).status,400);
+  assert.equal((await submit({classId:'xii'})).status,400);
+  assert.equal((await submit({subjectId:''})).status,400);
+  assert.equal((await submit({})).status,202);
+  assert.equal((await submit({})).status,202);
+  const applications=store.all('SELECT id,subject_id,batch_id,session_id,status FROM admissions WHERE tenant=?',owner.tenant);
+  assert.equal(applications.length,1);
+  const [pending]=applications;
+  assert.deepEqual([pending.subject_id,pending.batch_id,pending.session_id,pending.status],['science',null,null,'pending']);
+  const approve=batchId=>reviewAdmission(store,owner,pending.id,{status:'approved',batchId});
+  assert.throws(()=>approve(),/matching batch/);
+  const branchId=saveCatalogue(store,owner,{kind:'branch',name:'Fictional branch'}).id;
+  const sessionId=saveCatalogue(store,owner,{kind:'session',name:'Fictional session'}).id;
+  const day=localDate(store,owner);
+  const batch=subjectId=>saveBatch(store,owner,{name:'Fictional '+subjectId,classId:'vi',subjectId,branchId,sessionId,
+    startsOn:day,endsOn:day,capacity:3,fee:'10'}).id;
+  assert.throws(()=>approve(batch('math')),/matching the application/);
+  assert.equal(store.one('SELECT COUNT(*) AS n FROM students').n,0);
+  const science=batch('science');
+  const {studentId}=approve(science);
+  assert.deepEqual({...store.one('SELECT batch_id,session_id,status FROM admissions WHERE tenant=? AND student_id=?',owner.tenant,studentId)},
+    {batch_id:science,session_id:sessionId,status:'approved'});
+  assert.equal(store.one('SELECT batch_id FROM enrolments WHERE tenant=? AND student_id=?',owner.tenant,studentId).batch_id,science);
 });
 
 test('Public website and online admission work without leaking records or permitting privileged fields',async t=>{

@@ -6,7 +6,7 @@ VEDZORA Academy has a public course catalogue and online admission form connecte
 
 ## Find a syllabus
 
-Under **Find your class**, select a class and board, then open **Syllabus** on the subject card. Read the topics directly on the academy website. Choose another board in the reader to compare its course. A newly configured academy shows the syllabus library for Classes VI–XII even before it schedules batches. Registration opens when an active batch is available.
+Under **Find your class**, select a class and board, then open **Syllabus** on the subject card. Read the topics directly on the academy website. Choose another board in the reader to compare its course. A newly configured academy shows the syllabus library for Classes VI–XII and accepts applications before it schedules its first batch.
 
 From **Educator login → Settings → Public course syllabuses**, publish or edit the full academy syllabus for a batch. For **Other state boards**, enter the exact state board name. Published text appears on the public course page immediately. **Withdraw** removes the academy text from public view.
 
@@ -24,9 +24,9 @@ Open [private Educator login](http://127.0.0.1:3001/login/owner) after starting 
 
 ## Approve a student and give them access
 
-1. Sign in through **Educator login**. To open online registration, create a teaching group under **Batches → New batch**. If the branch or academic session is missing, add it first under **Settings → Academic catalogue → Add item**. A current or upcoming batch appears on the public application.
+1. Families can apply immediately by choosing a class, board and requested subject. Sign in through **Educator login** to see the applications. To enrol a student, create a matching teaching group under **Batches → New batch**. If the branch or academic session is missing, add it first under **Settings → Academic catalogue → Add item**.
 2. Ask the family to use **Student registration** on the public homepage. Once submitted, the application appears as **Pending** under **Admissions**. Submission reserves no seat and creates no login.
-3. In **Admissions**, select **Review** beside the applicant. Check the school, parent contact, class, batch and consent. Select **Approve and enrol → Save decision**. Approval creates the student record, assigns its admission number and enrols it in the chosen batch. An administrator may also approve applications.
+3. In **Admissions**, select **Review** beside the applicant. Check the school, parent contact, class, subject and consent. If the application is awaiting a batch, choose a matching batch with an available seat. Select **Approve and enrol → Save decision**. Approval creates the student record, assigns its admission number and enrols it in the chosen batch. An administrator may also approve applications.
 4. As owner, select **Create student login** in the approved application. To return here later, use **Admissions → Details**. Check the child's admission number and class. Enter the student's unique sign-in email and a unique password of at least 12 characters, then select **Create student login**. The account is linked to the child shown in the dialog. The admission number identifies the record; the email is the login ID.
 5. Give the family the **Student login** link and sign-in email privately. Give the password directly through a private channel. The academy does not send credentials by email, SMS or WhatsApp. Parents who need independent access can have a separate **Parent** account linked to their own child or children through **Settings → User accounts → Create account**.
 

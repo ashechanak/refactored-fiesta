@@ -36,7 +36,7 @@ if(form) {
   } else if (level) form.elements.classId.value = level.value;
   const board = [...form.elements.boardId.options].find(option => option.value === params.get('board'));
   if (board) form.elements.boardId.value = board.value;
-  bindAdmissionForm(form, batches, preferred?.id);
+  bindAdmissionForm(form, batches, preferred?.id, params.get('subject'));
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     const feedback=document.querySelector('#application-feedback');

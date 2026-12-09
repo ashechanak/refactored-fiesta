@@ -228,8 +228,8 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
         check(input.consent===true,'Parent consent is required.');
         const academy=store.one('SELECT id FROM institutes LIMIT 1');
         check(academy,'Admissions are unavailable.',503);
-        const {name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,email}=input;
-        try {core.saveAdmission(store,{tenant:academy.id},{name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,email,consent:true});}
+        const {name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,subjectId,email}=input;
+        try {core.saveAdmission(store,{tenant:academy.id},{name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,subjectId,email,consent:true});}
         catch(error) {if(!(error instanceof HttpError && error.status===409)) throw error;}
         return json(res,{received:true},202);
       }

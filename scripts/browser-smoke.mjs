@@ -5,7 +5,7 @@ import { resolve, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createApp } from '../server.mjs';
 import { openStore } from '../src/db.mjs';
-import { seedDemo } from '../src/seed.mjs';
+import { createInstitute, seedDemo } from '../src/seed.mjs';
 
 const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const work = resolve('work');
@@ -126,7 +126,7 @@ try {
   await wait('document.querySelector("#login-form") && document.querySelector(".login-form-inner h2").textContent === "Student login"');
   await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
   await cdp('Page.navigate',{url:origin});
-  await wait(select('.syllabus-link')+' != null');
+  await wait('document.readyState === "complete" && '+select('.syllabus-link')+' != null');
   assert.equal(await evaluate(select('header .owner-link') + '.textContent'), 'Educator login');
   assert.ok(await evaluate(`[...document.querySelectorAll('.course-footer')].every(footer =>
     footer.querySelector('.syllabus-link').textContent === 'Syllabus' && footer.querySelectorAll('a').length === 1)`));
@@ -190,7 +190,7 @@ try {
       change(fields.boardId, 'other-state');
       const batch = [...fields.batchId.options].find(option => option.text === ${JSON.stringify(batchName)});
       if (!batch) return false;
-      fields.batchId.value = batch.value;
+      change(fields.batchId,batch.value);
       fields.consent.checked = true;
       for (const [key, value] of [['schoolName','Fictional School'],['guardian','Fictional Parent'],['guardianPhone','0000011111']]) {
         if (fields[key].checkValidity()) return false;
@@ -339,6 +339,31 @@ try {
   assert.match(await evaluate('document.querySelector(".portal-hero .eyebrow")?.textContent'),/Class VI · VZ-/);
   await navigate('learning','Learning');
   assert.ok(await evaluate('!document.body.innerText.includes("Browser practice exam")'));
+  const intakeStore=openStore(':memory:');
+  const intakeApp=createApp(intakeStore);
+  try {
+    createInstitute(intakeStore,{name:'Fictional owner',email:'intake-owner@example.test',password:'Fictional-Intake-Password'});
+    await new Promise(done=>intakeApp.listen(0,'127.0.0.1',done));
+    const intakeOrigin='http://127.0.0.1:'+intakeApp.address().port;
+    await cdp('Page.navigate',{url:intakeOrigin+'/admissions?class=Class%20VI&board=cbse&subject=science#registration'});
+    await wait('document.querySelector("#application-form")?.elements.subjectId.value === "science"');
+    assert.ok(await evaluate(`(() => {
+      const f=document.querySelector('#application-form'), e=f.elements;
+      if(!e.batchId.closest('label').hidden || !e.sessionId.closest('label').hidden || !e.subjectId.required) return false;
+      if([...e.subjectId.options].some(option=>option.text==='Physics')) return false;
+      e.name.value='Intake Applicant'; e.schoolName.value='Fictional School'; e.guardian.value='Fictional Parent';
+      e.guardianPhone.value='0000012345'; e.consent.checked=true;
+      if(!f.checkValidity()) return false;
+      f.requestSubmit(); return true;
+    })()`));
+    await wait('document.querySelector("#application-feedback").textContent.includes("Thank you")');
+    assert.deepEqual({...intakeStore.one('SELECT subject_id,batch_id,session_id,status FROM admissions')},
+      {subject_id:'science',batch_id:null,session_id:null,status:'pending'});
+  } finally {
+    intakeApp.closeAllConnections();
+    if(intakeApp.listening) await new Promise(done=>intakeApp.close(done));
+    intakeStore.db.close();
+  }
   assert.deepEqual(exceptions, []);
   console.log('Browser smoke passed. Board and class syllabus navigation, studios, mobile navigation, public admissions, role portals, exams, family results and fee receipts verified.');
 } finally {
