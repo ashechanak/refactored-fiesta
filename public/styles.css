@@ -77,6 +77,8 @@ h1, h2, h3, p { margin: 0; }
 .icon-button { width: 34px; height: 34px; border: 0; display: inline-grid; place-items: center; color: var(--muted); background: transparent; border-radius: 8px; padding: 0; }
 .icon-button:hover { color: var(--ink); background: var(--surface-muted); }
 .top-avatar { width: 30px; height: 30px; margin-left: 3px; background: #ecedf9; color: #354d95; }
+.header-signout { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 36px; padding: 0 9px; font: inherit; font-weight: 650; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.header-signout:hover { background: var(--surface-muted); }
 .mobile-menu, .mobile-bottom, .mobile-scrim { display: none; }
 .main-content { max-width: 1480px; margin: auto; padding: 25px 29px 38px; display: grid; gap: 19px; }
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; min-width: 0; }
@@ -339,6 +341,9 @@ dialog::backdrop { background: #14203c7d; }
   .mobile-bottom .nav-link.active::before { inset: 0 15px auto; width: auto; height: 2px; background: var(--accent); }
   .main-content { padding: 13px 13px calc(71px + env(safe-area-inset-bottom)); gap: 13px; }
   .topbar { min-height: 52px; padding-inline: 9px; }
+  .top-actions { gap: 3px; }
+  .crumb { min-width: 0; }
+  .crumb strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .top-date, .top-divider, .crumb > span, .crumb > svg { display: none; }
   .page-heading { align-items: flex-start; flex-wrap: wrap; }
   .page-actions { justify-content: flex-start; }

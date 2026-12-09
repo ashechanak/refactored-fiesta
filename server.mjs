@@ -14,6 +14,7 @@ import { briefing } from './src/briefing.mjs';
 import { renderWebsite } from './src/website.mjs';
 import { syllabusForCourse, savePublication, withdrawPublication } from './src/published-syllabuses.mjs';
 import { syllabusLibrary } from './src/syllabuses.mjs';
+import { importSyllabus } from './src/syllabus-import.mjs';
 import * as learning from './src/learning.mjs';
 import { isDemo, startMaintenance, validateProduction,archivedReports,archivedReportPath } from './src/operations.mjs';
 import { addDays, check, date, HttpError } from './src/validation.mjs';
@@ -254,6 +255,10 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       }
       check(path.startsWith('/api/'), 'Page not found.', 404);
       check(a, 'Sign in to continue.', 401);
+      if (path === '/api/syllabuses/import' && req.method === 'POST') {
+        check(a.role === 'owner', 'Only the educator owner can import a syllabus.', 403);
+        return json(res, await importSyllabus(req));
+      }
       const item = routes.find(row => row.method === req.method && row.path.test(path));
       check(item, 'Page not found.', 404);
       check(!item.roles || item.roles.includes(a.role), 'You do not have access to this operation.', 403);

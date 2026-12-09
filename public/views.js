@@ -67,6 +67,7 @@ export function shell(state, content) {
     <div class="top-actions"><span class="top-date">${icon('calendar', 16)} ${dt(session.today, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
       <span class="top-divider"></span><button class="icon-button" data-action="theme" aria-label="Toggle light or dark theme" title="Toggle theme">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 18)}</button>
       <a href="#notices" class="icon-button bell" aria-label="Notifications" title="Notifications">${icon('bell', 18)}</a><span class="top-avatar" title="${esc(user.name)}">${esc(initials(user.name))}</span>
+      <button type="button" class="header-signout" data-action="logout">${icon('logout',16)}Sign out</button>
     </div></header>
     <main class="main-content" id="main-content">${content}</main></div>
     <nav class="mobile-bottom" aria-label="Quick navigation">${mobile.map(navigate).join('')}<button type="button" class="nav-link" data-action="menu">${icon('menu', 19)}<span>Menu</span></button></nav>

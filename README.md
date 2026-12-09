@@ -10,6 +10,8 @@ Under **Find your class**, select a class and board, then open **Syllabus** on t
 
 From **Educator login → Settings → Public course syllabuses**, publish or edit the full academy syllabus for a batch. For **Other state boards**, enter the exact state board name. Published text appears on the public course page immediately. **Withdraw** removes the academy text from public view.
 
+Use **Upload syllabus document** to import a text-based PDF, Word DOC or DOCX up to 5 MB into the draft. Review the text, including formulas, lists and tables, and select **Publish syllabus**. The reader shows the published text. Original files are discarded. Image-only scans need OCR before import. Use **Sign out** next to your initials in the dashboard header to end your session.
+
 ## Owner sign-in
 
 Open [the academy homepage](http://127.0.0.1:3000/) and select **Educator login** at the top right. In the local fictional academy choose **Educator** under **Fictional demo academy**. Alternatively enter `owner@vedzora.example` and `VedzoraDemo!2026`, then choose **Sign in**. The **Command centre** is the owner dashboard. [Direct Educator login](http://127.0.0.1:3000/login/owner)
@@ -32,10 +34,11 @@ Open [private Educator login](http://127.0.0.1:3001/login/owner) after starting 
 
 ## Run the fictional academy on Windows
 
-Extract the source archive and open PowerShell in the folder containing `server.mjs`. Install Node.js 24.15 or newer within the 24.x line. This release was tested with 24.22.3 on Windows. The application uses the built-in SQLite driver and has zero package-install steps. [Node.js downloads](https://nodejs.org/en/download)
+Extract the source archive and open PowerShell in the folder containing `server.mjs`. Install Node.js 24.15 or newer within the 24.x line. The application uses built-in SQLite and document readers installed with npm. [Node.js downloads](https://nodejs.org/en/download)
 
 ```powershell
 node --version
+npm ci --omit=dev --ignore-scripts
 node scripts/bootstrap.mjs demo
 node server.mjs
 ```

@@ -10,7 +10,7 @@ A possible small-institute starting point is a DigitalOcean Basic VM with one vC
 
 ## Railway deployment of the complete academy
 
-The existing service uses the repository root and the `master` branch. Railway builds the Dockerfile when a new commit arrives. The same dependency-free build runs locally with `node --run build`. It packages the runtime files, checks JavaScript syntax and imports, and applies the migrations to an empty database. The Docker image starts the Railway launcher automatically in a Railway environment. The healthcheck path is `/health`.
+The existing service uses the repository root and the `master` branch. Railway builds the Dockerfile when a new commit arrives. For a local build, run `npm ci --omit=dev --ignore-scripts` and `node --run build`. The build packages the runtime and locked document readers, checks JavaScript syntax and imports, and applies migrations to an empty database. The Docker image starts the Railway launcher automatically in a Railway environment. The healthcheck path is `/health`.
 
 1. Open the connected service in the production environment. Verify the GitHub source and branch. Attach one persistent volume at `/app/data`. SQLite lives at `/app/data/academy/vedzora.sqlite` and the application applies its migrations on startup.
 2. Generate the service's public HTTPS domain. Railway supplies the public hostname, volume mount path and listening port. If a custom domain replaces the Railway hostname, set `VEDZORA_ORIGIN` to its exact HTTPS origin.

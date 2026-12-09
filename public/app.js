@@ -349,6 +349,44 @@ function confirmAction(title, copy, label, run) {
   showDialog(title, copy, '', { label, submit: run });
 }
 
+function bindSyllabusUpload(form) {
+  const picker = form.querySelector('[data-syllabus-upload]');
+  const status = form.querySelector('#syllabus-import-status');
+  const publish = form.querySelector('button[type=submit]');
+  const content = form.elements.content;
+  const types = {pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
+  picker.addEventListener('change',async () => {
+    const file = picker.files[0];
+    if (!file) return;
+    const extension = file.name.split('.').pop().toLowerCase();
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    modal.addEventListener('close',abort,{once:true});
+    try {
+      if (!Object.hasOwn(types,extension)) throw new Error('Choose a PDF, DOC or DOCX file.');
+      if (!file.size || file.size > 5 * 1024 * 1024) throw new Error('Choose a non-empty document of 5 MB or less.');
+      form.dataset.importing = 'true';
+      picker.disabled = publish.disabled = true;
+      status.textContent = 'Reading the document…';
+      const response = await fetch('/api/syllabuses/import',{method:'POST',headers:{'Content-Type':types[extension]},body:file,signal:controller.signal});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Document import failed.');
+      if (!form.isConnected) return;
+      const draft = content.value ? content.value.trimEnd() + '\n\n' + result.text : result.text;
+      if (draft.length > content.maxLength) throw new Error('The combined draft exceeds 30,000 characters. Shorten it and upload again.');
+      content.value = draft;
+      status.textContent = 'Text imported. Review the full syllabus below, then publish.';
+    } catch (error) {
+      if (!controller.signal.aborted) status.textContent = error.message;
+    } finally {
+      modal.removeEventListener('close',abort);
+      delete form.dataset.importing;
+      picker.value = '';
+      picker.disabled = publish.disabled = false;
+    }
+  });
+}
+
 async function handle(action, id) {
   if(action.startsWith('learn-')) return learningAction(action,id,{state,api,showDialog,notice,render});
   if(action==='account-access') {
@@ -481,11 +519,15 @@ async function handle(action, id) {
       field('State board name','stateName',{required:false,maxlength:100,wide:true}),
     ];
     showDialog(current ? 'Edit public syllabus' : 'Publish a syllabus',current ? [current.batch,current.board,current.state_name].filter(Boolean).join(' · ') : 'Students will see this syllabus in Find your class.',
-      formGrid(...selection,field('Full syllabus','content',{type:'textarea',wide:true,maxlength:30000,value:current?.content || ''})),
+      formGrid(...selection,
+        '<label class="field wide"><span>Upload syllabus document</span><input type="file" data-syllabus-upload accept=".pdf,.doc,.docx" aria-describedby="syllabus-import-status"></label>',
+        '<p class="wide" id="syllabus-import-status" role="status">PDF, DOC or DOCX, up to 5 MB. Imported text is added to your draft for review.</p>',
+        field('Full syllabus','content',{type:'textarea',wide:true,maxlength:30000,value:current?.content || ''})),
       {wide:true,label:'Publish syllabus',submit:async data => {
         await api('/api/syllabuses' + (current ? '/' + current.id : ''),current ? 'PATCH' : 'POST',data);
         notice('Course syllabus published.');
       }});
+    bindSyllabusUpload(modal.querySelector('form'));
     if (!current) {
       const {boardId,stateName} = modal.querySelector('form').elements;
       const updateState = () => {
@@ -537,7 +579,7 @@ async function onSubmit(event) {
   const form = event.target;
   if (!form.matches('#login-form, [data-modal-form], .roster-form, [data-save-settings]')) return;
   event.preventDefault();
-  if (form.dataset.pending) return;
+  if (form.dataset.pending || form.dataset.importing) return;
   const submit = form.querySelector('button[type=submit]');
   form.dataset.pending = 'true';
   submit.disabled = true;

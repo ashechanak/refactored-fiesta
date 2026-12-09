@@ -1,6 +1,8 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /build
-COPY package.json server.mjs ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY server.mjs ./
 COPY src ./src
 COPY migrations ./migrations
 COPY public ./public

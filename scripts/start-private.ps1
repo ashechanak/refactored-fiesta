@@ -6,6 +6,10 @@ $names += 'VEDZORA_COOKIE_NAME'
 foreach ($name in $names) { $previous[$name] = [Environment]::GetEnvironmentVariable($name,'Process') }
 Push-Location -LiteralPath $project
 try {
+    if (!(Test-Path -LiteralPath 'node_modules/unpdf/package.json') -or !(Test-Path -LiteralPath 'node_modules/word-extractor/package.json')) {
+        npm.cmd ci --omit=dev --ignore-scripts
+        if ($LASTEXITCODE) { throw 'Document reader installation failed.' }
+    }
     $env:VEDZORA_DB = Join-Path $project 'data/private/academy.sqlite'
     $env:VEDZORA_BACKUP_DIR = Join-Path $project 'data/private/backups'
     $env:VEDZORA_HOST = '127.0.0.1'

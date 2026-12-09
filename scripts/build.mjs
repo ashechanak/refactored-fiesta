@@ -16,7 +16,7 @@ if (process.argv[2]) {
   output = mkdtempSync(join(work,'release-'));
 }
 
-const entries = ['package.json','server.mjs','src','migrations','public','scripts'];
+const entries = ['package.json','package-lock.json','server.mjs','src','migrations','public','scripts'];
 for (const entry of entries) cpSync(join(root,entry),join(output,entry),{recursive:true});
 for (const entry of readdirSync(output,{recursive:true})) {
   if (!/\.(mjs|js)$/.test(entry)) continue;
@@ -24,6 +24,7 @@ for (const entry of readdirSync(output,{recursive:true})) {
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error('Syntax check failed in ' + entry);
 }
+cpSync(join(root,'node_modules'),join(output,'node_modules'),{recursive:true});
 // Resolve runtime imports and apply all migrations using the packaged files.
 await import(pathToFileURL(join(output,'server.mjs')).href);
 const { openStore } = await import(pathToFileURL(join(output,'src','db.mjs')).href);
