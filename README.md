@@ -22,6 +22,14 @@ For a private academy with your own email and password, open PowerShell in the e
 
 Open [private Educator login](http://127.0.0.1:3001/login/owner) after starting the launcher. The homepage is at [private academy](http://127.0.0.1:3001/). Configure your classes, boards, academic sessions and batches under **Settings** and **Batches**. Your password belongs in the local prompt. The private database contains only the records you enter.
 
+## Approve a student and give them access
+
+1. Sign in through **Educator login**. To open online registration, create a teaching group under **Batches → New batch**. If the branch or academic session is missing, add it first under **Settings → Academic catalogue → Add item**. A current or upcoming batch appears on the public application.
+2. Ask the family to use **Student registration** on the public homepage. Once submitted, the application appears as **Pending** under **Admissions**. Submission reserves no seat and creates no login.
+3. In **Admissions**, select **Review** beside the applicant. Check the school, parent contact, class, batch and consent. Select **Approve and enrol → Save decision**. Approval creates the student record, assigns its admission number and enrols it in the chosen batch. An administrator may also approve applications.
+4. As owner, select **Create student login** in the approved application. To return here later, use **Admissions → Details**. Check the child's admission number and class. Enter the student's unique sign-in email and a unique password of at least 12 characters, then select **Create student login**. The account is linked to the child shown in the dialog. The admission number identifies the record; the email is the login ID.
+5. Give the family the **Student login** link and sign-in email privately. Give the password directly through a private channel. The academy does not send credentials by email, SMS or WhatsApp. Parents who need independent access can have a separate **Parent** account linked to their own child or children through **Settings → User accounts → Create account**.
+
 ## Run the fictional academy on Windows
 
 Extract the source archive and open PowerShell in the folder containing `server.mjs`. Install Node.js 24.15 or newer within the 24.x line. This release was tested with 24.22.3 on Windows. The application uses the built-in SQLite driver and has zero package-install steps. [Node.js downloads](https://nodejs.org/en/download)

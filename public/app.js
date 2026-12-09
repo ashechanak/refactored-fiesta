@@ -205,7 +205,14 @@ function admissionDetail(id) {
     <div><dt>Consent</dt><dd>${row.consent ? 'Recorded' : 'Pending'}</dd></div><div><dt>Status</dt><dd>${status(row.status)}</dd></div></dl>
     ${row.note ? `<p class="info-line">${esc(row.note)}</p>` : ''}`;
   if (!office() || !['pending', 'correction'].includes(row.status)) {
-    showDialog(row.name, 'Admission application', detail);
+    const student = row.status === 'approved' && selected(state.directory.students,row.student_id);
+    const canProvision = student && state.session.user.role === 'owner';
+    const identity = student ? `<p>Admission number: <strong>${esc(student.number)}</strong></p>` : '';
+    const access = canProvision && student.has_login ? '<p>A student login has been created.</p>' : '';
+    const footer = canProvision && !student.has_login
+      ? button('Close','close') + button('Create student login','student-login',{id:student.id,type:'primary'})
+      : button('Close','close');
+    showDialog(row.name, 'Admission application', detail + identity + access,{footer});
     return;
   }
   showDialog(row.name, 'Review admission application', detail + formGrid(
@@ -214,7 +221,31 @@ function admissionDetail(id) {
   { label: 'Save decision', submit: async data => {
     await api('/api/admissions/' + id + '/review', 'POST', data);
     notice(data.status === 'approved' ? 'Application approved. Student record created.' : 'Application decision saved.');
+    if (data.status === 'approved') return () => admissionDetail(id);
   } });
+}
+
+function accountDialog(student) {
+  const identity = student
+    ? `<p><strong>${esc(student.name)}</strong> · ${esc(student.number)} · ${esc(student.class_name)}</p>`
+    : field('Full name','name');
+  const role = student ? '' : field('Role','role',{rows:['administrator','faculty','student','parent','accountant','receptionist'],placeholder:'Select role'});
+  const links = student ? '' : field('Linked students for parent or student account','studentIds',{
+    rows:state.directory.students.map(row=>[row.id,`${row.name} · ${row.number} · ${row.class_name}`]),
+    multiple:true,required:false,wide:true,
+  });
+  showDialog(student ? 'Create student login' : 'Create user account',
+    'Use a unique sign-in email. Share the login details privately after creating the account.',
+    formGrid(identity,field('Email','email',{type:'email',value:student?.email || ''}),role,
+      field('Password (12+ characters)','password',{type:'password',maxlength:128}),links),{
+      label:student ? 'Create student login' : 'Create account',
+      submit:async (data,form) => {
+        const link = student ? {name:student.name,role:'student',studentIds:[student.id]}
+          : {studentIds:new FormData(form).getAll('studentIds')};
+        await api('/api/accounts','POST',{...data,...link});
+        notice(student ? 'Student login created. Give the email and password to the family privately.' : 'User account created.');
+      },
+    });
 }
 
 async function enrolDialog(id) {
@@ -465,15 +496,11 @@ async function handle(action, id) {
   if (action === 'catalogue') return showDialog('Add catalogue item', 'Use catalogue items in admissions, batches and schedules.', formGrid(
     field('Type', 'kind', { rows: ['class', 'board', 'subject', 'session', 'branch', 'room'] }), field('Name', 'name')),
   { label: 'Add item', submit: async data => { await api('/api/catalogue', 'POST', data); notice('Catalogue item added.'); } });
-  if (action === 'account') return showDialog('Create user account', 'Give the password to the user through an authorised channel.', formGrid(
-    field('Full name', 'name'), field('Email', 'email', { type: 'email' }),
-    field('Role', 'role', { rows: ['administrator','faculty','student','parent','accountant','receptionist'] }),
-    field('Password (12+ characters)', 'password', { type: 'password', maxlength: 128 }),
-    field('Linked students for parent or student account', 'studentIds', { rows: state.directory.students, multiple: true, required: false, wide: true })),
-  { label: 'Create account', submit: async (data, form) => {
-    await api('/api/accounts', 'POST', { ...data, studentIds: new FormData(form).getAll('studentIds') });
-    notice('User account created.');
-  } });
+  if (action === 'account') return accountDialog();
+  if (action === 'student-login') {
+    const student = selected(state.directory.students,id);
+    if (student && !student.has_login && state.session.user.role === 'owner') return accountDialog(student);
+  }
   if (action === 'filters') {
     const records = await dir();
     const filterPairs = [

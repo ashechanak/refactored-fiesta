@@ -15,6 +15,7 @@ export function directory(store, actor) {
     (SELECT group_concat(b.name,', ') FROM enrolments e JOIN batches b ON (b.tenant,b.id)=(e.tenant,e.batch_id)
       WHERE e.tenant=s.tenant AND e.student_id=s.id AND e.ends_on IS NULL ${batchScope}) AS batches
     ${staff ? ',s.email,s.guardian,s.guardian_phone,s.school_name' : ''}
+    ${actor.role === 'owner' ? ',s.user_id IS NOT NULL AS has_login' : ''}
     FROM students s JOIN catalogue c ON (c.tenant,c.id)=(s.tenant,s.class_id)
     JOIN catalogue v ON (v.tenant,v.id)=(s.tenant,s.board_id) JOIN catalogue q ON (q.tenant,q.id)=(s.tenant,s.session_id)
     WHERE s.tenant=? ${studentScope} ORDER BY s.name`, ...(batchScope ? [actor.id] : []), actor.tenant, ...(studentScope ? [actor.id] : []));

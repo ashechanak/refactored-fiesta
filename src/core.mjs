@@ -47,6 +47,7 @@ function teacher(store, tenant, id) {
 }
 
 export function saveAccount(store, actor, input) {
+  check(actor.role === 'owner', 'Only the educator owner can create accounts.',403);
   const role = choice(input.role, ['administrator', 'faculty', 'student', 'parent', 'accountant', 'receptionist'], 'Role');
   return store.transaction(() => {
     const children = input.studentIds ?? [];

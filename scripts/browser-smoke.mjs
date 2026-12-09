@@ -314,6 +314,31 @@ try {
       assert.ok(await evaluate(`![...document.querySelectorAll('.nav-link')].some(a=>a.hash==='#fees')`));
     }
   }
+  // Complete the same public application submitted by the browser earlier.
+  await click('[data-action="logout"]');
+  await wait(select('#login-form')+' != null');
+  await cdp('Page.navigate',{url:origin+'/login/owner'});
+  await click('[data-action="demo"][data-id="owner"]');
+  await wait(select('.chart')+' != null');
+  await navigate('admissions','Admissions');
+  const applicantRow='[...document.querySelectorAll("tbody tr")].find(r=>r.textContent.includes("Web Applicant"))';
+  await evaluate(applicantRow+'.querySelector("[data-action=admission-detail]").click()');
+  await wait(select('[name=status]')+'?.value === "approved"');
+  await click('[data-modal-form] button[type="submit"]');
+  await click('[data-action="student-login"]');
+  assert.ok(await evaluate('document.querySelector("#modal").innerText.includes("Web Applicant") && document.querySelector("#modal").innerText.includes("Class VI")'));
+  await evaluate(`{const f=document.querySelector('[data-modal-form]');f.elements.email.value='registered@example.test';f.elements.password.value='Synthetic-Student-018';f.requestSubmit()}`);
+  await wait('!document.querySelector("dialog").open');
+  await click('[data-action="logout"]');
+  await wait(select('#login-form')+' != null');
+  await cdp('Page.navigate',{url:origin+'/login/student'});
+  await wait(select('#login-form')+' != null');
+  await evaluate(`{const f=document.querySelector('#login-form');f.elements.email.value='registered@example.test';f.elements.password.value='Synthetic-Student-018';f.requestSubmit()}`);
+  await wait('document.querySelector(".page-heading h1")?.textContent === "Learning portal"');
+  assert.equal(await evaluate('document.querySelector(".portal-hero h2")?.textContent'),'Web Applicant');
+  assert.match(await evaluate('document.querySelector(".portal-hero .eyebrow")?.textContent'),/Class VI · VZ-/);
+  await navigate('learning','Learning');
+  assert.ok(await evaluate('!document.body.innerText.includes("Browser practice exam")'));
   assert.deepEqual(exceptions, []);
   console.log('Browser smoke passed. Board and class syllabus navigation, studios, mobile navigation, public admissions, role portals, exams, family results and fee receipts verified.');
 } finally {
