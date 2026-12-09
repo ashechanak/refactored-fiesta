@@ -1,0 +1,9 @@
+services:
+  vedzora:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - vedzora-data:/app/data
+volumes:
+  vedzora-data: {}

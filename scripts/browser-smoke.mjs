@@ -1,0 +1,308 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createApp } from '../server.mjs';
+import { openStore } from '../src/db.mjs';
+import { seedDemo } from '../src/seed.mjs';
+
+const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const work = resolve('work');
+mkdirSync(work, { recursive: true });
+const profile = mkdtempSync(join(work, 'browser-'));
+const store = openStore(':memory:');
+seedDemo(store);
+const app = createApp(store);
+await new Promise(resolveListen => app.listen(0, '127.0.0.1', resolveListen));
+const origin = 'http://127.0.0.1:' + app.address().port;
+const isolatedRunner = process.env.VEDZORA_ISOLATED_BROWSER === '1' ? ['--single-process', '--no-sandbox', '--disable-gpu', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] : [];
+const browser = spawn(chrome, [...isolatedRunner, '--headless=new', '--disable-background-networking', '--disable-sync', '--no-first-run',
+  '--no-default-browser-check', '--disable-extensions', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'],
+{ windowsHide: true, stdio: ['ignore','ignore','pipe'] });
+let browserError = '';
+browser.stderr.on('data', data => { browserError = (browserError + data).slice(-1500); });
+let socket;
+try {
+  const portFile = join(profile, 'DevToolsActivePort');
+  for (let i = 0; !existsSync(portFile) && i < 150 && browser.exitCode === null; i++) await delay(100);
+  assert.ok(existsSync(portFile), 'Chrome could not start. ' + browserError);
+  const port = readFileSync(portFile, 'utf8').trim().split(/\r?\n/)[0];
+  const tabs = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+  socket = new WebSocket(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl);
+  await new Promise((res, rej) => { socket.onopen = res; socket.onerror = rej; });
+  const tasks = new Map();
+  const exceptions = [];
+  let seq = 0;
+  socket.onmessage = event => {
+    const data = JSON.parse(event.data);
+    if (data.method === 'Runtime.exceptionThrown') exceptions.push(data.params.exceptionDetails.exception?.description);
+    const task = tasks.get(data.id);
+    if (!task) return;
+    tasks.delete(data.id);
+    if (data.error) task.reject(new Error(data.error.message)); else task.resolve(data.result);
+  };
+  function cdp(method, params = {}) {
+    const id = ++seq;
+    return new Promise((resolve, reject) => { tasks.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params })); });
+  }
+  async function evaluate(expression) {
+    const result = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+    return result.result.value;
+  }
+  async function wait(expression, attempts = 85) {
+    for (let i = 0; i < attempts; i++) {
+      if (await evaluate(expression)) return;
+      await delay(100);
+    }
+    throw new Error('Timed out waiting for ' + expression + '. Page: ' + (await evaluate('document.body.innerText')).slice(0, 400));
+  }
+  const screenshot = async name => writeFileSync(join(work, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64'));
+  const select = selector => 'document.querySelector(' + JSON.stringify(selector) + ')';
+  const click = async selector => { await wait(select(selector) + ' != null'); await evaluate(select(selector) + '.click()'); };
+  const navigate = async (hash, title) => {
+    await evaluate('location.hash=' + JSON.stringify(hash));
+    await wait('document.querySelector(".page-heading h1")?.textContent === ' + JSON.stringify(title));
+  };
+  await cdp('Runtime.enable');
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 950, deviceScaleFactor: 1, mobile: false });
+  const navigation = await cdp('Page.navigate', { url: origin });
+  assert.ok(!navigation.errorText, navigation.errorText);
+  const atStudio = id => select('.lesson') + '?.dataset.studio === ' + JSON.stringify(id);
+  await wait(select('.studio-nav')+'?.hidden === false');
+  const headerIsAligned = `(() => {
+    const rect = selector => document.querySelector(selector).getBoundingClientRect();
+    const header = rect('.mast'), brand = rect('.mast .brand'), logo = rect('.mast .brand img');
+    const registration = rect('.registration-link'), owner = rect('.mast .owner-link'), student = rect('.mast .student-link');
+    const sameRow = (a, b) => Math.abs((a.top + a.bottom) - (b.top + b.bottom)) < 2;
+    return registration.width > 0 && registration.left >= brand.right && sameRow(brand, registration)
+      && student.left >= owner.right && sameRow(owner, student) && student.width > 0
+      && (registration.bottom <= owner.top || registration.right <= owner.left)
+      && logo.left > header.left && Math.abs((logo.left - header.left) - (header.right - student.right)) < 1;
+  })()`;
+  assert.ok(await evaluate(headerIsAligned), 'Desktop header alignment');
+  assert.ok(await evaluate(atStudio('maths')));
+  await screenshot('academy-home');
+  await wait(atStudio('physics'), 60);
+  await click('.rotation-toggle');
+  await delay(4300);
+  assert.ok(await evaluate(atStudio('physics')), 'Pause should hold the current studio');
+  const tryChoice = async (choice, expected) => {
+    const before = await evaluate(select('.lesson-plot') + '.innerHTML');
+    await click('[data-choice="' + choice + '"]');
+    assert.ok((await evaluate(select('#studio-result') + '.textContent')).includes(expected));
+    assert.notEqual(await evaluate(select('.lesson-plot') + '.innerHTML'), before);
+    assert.equal(await evaluate(select('.rotation-label') + '.textContent'), 'Play');
+  };
+  await tryChoice(2, '3 loops');
+  const resumedAt = performance.now();
+  await click('.rotation-toggle');
+  await wait(atStudio('chemistry'), 60);
+  assert.ok(performance.now() - resumedAt >= 3950, 'A resumed studio should remain visible for four seconds');
+  await tryChoice(1, 'Carbon dioxide');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  for (const [studio, choice, expected] of [['ai', 2, 'group B'], ['coding', 2, '3 checks'], ['maths', 0, 'sin(2t)']]) {
+    await click('[aria-label="Next studio"]');
+    assert.ok(await evaluate(atStudio(studio)));
+    await tryChoice(choice, expected);
+  }
+  await click('[aria-label="Previous studio"]');
+  assert.ok(await evaluate(atStudio('coding')));
+  assert.equal(await evaluate(select('[data-choice="2"]') + '.getAttribute("aria-pressed")'), 'true');
+  await screenshot('academy-mobile');
+  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+  for (const width of [320, 600, 601, 768, 960, 961, 1920, 390]) {
+    await cdp('Emulation.setDeviceMetricsOverride', {width,height:844,deviceScaleFactor:1,mobile:width<600});
+    assert.ok(await evaluate(headerIsAligned), 'Header alignment at ' + width + 'px');
+  }
+  await cdp('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await cdp('Page.navigate', {url:origin});
+  await wait(select('.rotation-toggle') + '?.dataset.playing === "false"');
+  await click('[aria-label="Next studio"]');
+  assert.ok(await evaluate(atStudio('physics')));
+  await cdp('Emulation.setEmulatedMedia', {features:[]});
+  await click('header a[href="/login/student"]');
+  await wait('document.querySelector("#login-form") && document.querySelector(".login-form-inner h2").textContent === "Student login"');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
+  await cdp('Page.navigate',{url:origin});
+  await wait(select('.syllabus-link')+' != null');
+  assert.equal(await evaluate(select('header .owner-link') + '.textContent'), 'Educator login');
+  assert.ok(await evaluate(`[...document.querySelectorAll('.course-footer')].every(footer =>
+    footer.querySelector('.syllabus-link').textContent === 'Syllabus' && footer.querySelectorAll('a').length === 1)`));
+  assert.doesNotMatch(await evaluate(select('#courses') + '.textContent'), /₹|\bINR\b|\/ month|fees|payment|main campus|choose class/i);
+  await evaluate(`(() => {
+    const board=document.querySelector('#board-filter'); board.value='cbse'; board.dispatchEvent(new Event('change'));
+  })()`);
+  assert.ok(await evaluate(`[...document.querySelectorAll('.course')].find(c => c.querySelector('h3').textContent === 'VI Physics').hidden`));
+  assert.ok(await evaluate(`[...document.querySelectorAll('.course:not([hidden]) .syllabus-link')].every(a => a.href.includes('board=cbse') && a.origin===location.origin)`));
+  await evaluate(`(() => {const board=document.querySelector('#board-filter'); board.value=''; board.dispatchEvent(new Event('change'));})()`);
+  const mathCourse = await evaluate(`[...document.querySelectorAll('.course')].find(c => c.querySelector('h3').textContent === 'VI Mathematics').querySelector('.syllabus-link').getAttribute('href')`);
+  await click('.syllabus-link[href="' + mathCourse + '"]');
+  await wait(select('#reading-title') + '?.textContent === "CBSE"');
+  assert.ok(await evaluate("document.querySelectorAll('.syllabus-unit li').length") >= 5);
+  const cbseText = await evaluate(select('.syllabus-reader') + '.innerText');
+  await click('.board-picker a[href$="board=icse"]');
+  await wait(select('#reading-title') + '?.textContent === "ICSE"');
+  assert.notEqual(await evaluate(select('.syllabus-reader') + '.innerText'),cbseText);
+  assert.ok(await evaluate("!document.querySelector('iframe,object,embed,a[href*=\u005c\u0022.pdf\u005c\u0022]')"));
+  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+  await screenshot('syllabus-mobile');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
+  await click('header .registration-link');
+  await wait('new URLSearchParams(location.search).has("batch") && document.querySelector("#application-form")?.elements.batchId.value === new URLSearchParams(location.search).get("batch")');
+  assert.equal(await evaluate(select('#application-form') + '.elements.boardId.value'),'icse');
+  await click('header .registration-link');
+  await wait('location.hash === "#registration" && document.querySelector(":target #application-form") != null');
+  await wait(select('#application-form')+' != null');
+  const watermarkVisible = selector => `(() => {
+    const art = getComputedStyle(${select(selector)}, '::after');
+    return art.display !== 'none' && art.backgroundImage.includes('study-desk.webp');
+  })()`;
+  await evaluate(`(async () => {const image = new Image(); image.src = '/study-desk.webp'; await image.decode();})()`);
+  assert.ok(await evaluate(watermarkVisible('.application-intro')));
+  await evaluate('scrollTo({top:0,behavior:"instant"})');
+  await screenshot('admissions-desktop');
+  await cdp('Emulation.setDeviceMetricsOverride', {width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await evaluate('document.querySelector("#registration").scrollIntoView({behavior:"instant"})');
+  assert.ok(await evaluate(watermarkVisible('.form-card h2')));
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+  await screenshot('admissions-mobile');
+  await cdp('Emulation.setDeviceMetricsOverride', {width:1440,height:950,deviceScaleFactor:1,mobile:false});
+  async function completeAdmission(selector, name, level, batchName) {
+    const levels = await evaluate(select(selector) + '.elements.classId.options.length');
+    assert.equal(levels, 8);
+    const ready = await evaluate(`(() => {
+      const f = ${select(selector)}, fields = f.elements;
+      const change = (control, value) => { control.value = value; control.dispatchEvent(new Event('change')); };
+      const names = () => [...fields.batchId.options].filter(option => option.value).map(option => option.text);
+      change(fields.classId, 'x');
+      change(fields.boardId, 'icse');
+      if (names().length !== 7 || !['Physics','Chemistry','Biology'].every(subject => names().includes('X '+subject))) return false;
+      fields.batchId.value = [...fields.batchId.options].find(option => option.text === 'X Physics').value;
+      change(fields.boardId, 'cbse');
+      if (fields.batchId.value || names().length !== 4 || !['Science','Mathematics','English','Computer'].every(subject => names().includes('X '+subject))) return false;
+      change(fields.classId, 'xi');
+      if (!names().includes('XI Physics')) return false;
+      fields.name.value = ${JSON.stringify(name)};
+      change(fields.classId, ${JSON.stringify(level)});
+      change(fields.boardId, 'other-state');
+      const batch = [...fields.batchId.options].find(option => option.text === ${JSON.stringify(batchName)});
+      if (!batch) return false;
+      fields.batchId.value = batch.value;
+      fields.consent.checked = true;
+      for (const [key, value] of [['schoolName','Fictional School'],['guardian','Fictional Parent'],['guardianPhone','0000011111']]) {
+        if (fields[key].checkValidity()) return false;
+        fields[key].value = value;
+      }
+      if (!f.checkValidity()) return false;
+      f.requestSubmit();
+      return true;
+    })()`);
+    assert.ok(ready, 'Complete school, parent and subject details in ' + selector);
+  }
+  await completeAdmission('#application-form','Web Applicant','vi','VI Science');
+  await wait('document.querySelector("#application-feedback").innerText.includes("Thank you")');
+  await click('.owner-link');
+  await wait(select('#login-form') + ' != null');
+  assert.equal(await evaluate(select('.login-form-inner h2') + '.textContent'), 'Educator login');
+  await screenshot('login-desktop');
+  await click('[data-action="demo"][data-id="owner"]');
+  await wait(select('.chart') + ' != null');
+  await screenshot('dashboard-desktop');
+  await click('[data-action="briefing"]');
+  await click('[data-modal-form] button[type="submit"]');
+  await wait('document.querySelector("dialog").innerText.includes("Database summary")');
+  await click('[data-action="close"]');
+  await click('[data-action="admission"]');
+  await wait('document.querySelector("dialog").open');
+  await completeAdmission('[data-modal-form]','UI Test Student','xii','XII Computer');
+  await wait('!document.querySelector("dialog").open');
+  await navigate('admissions', 'Admissions');
+  await wait('document.body.innerText.includes("Web Applicant")');
+  await wait('document.body.innerText.includes("UI Test Student")');
+  await navigate('students', 'Students');
+  await click('[data-action="student-profile"]');
+  await wait('document.querySelector("dialog").open');
+  await click('[data-action="student-card"]');
+  await wait(select('.identity-card') + ' != null');
+  await click('[data-action="close"]');
+  await navigate('batches', 'Batches');
+  await navigate('timetable', 'Timetable');
+  await navigate('attendance', 'Attendance');
+  await click('[data-action="attendance-select"]');
+  await wait(select('.roster-form') + ' != null');
+  await navigate('fees', 'Fees & receipts');
+  await click('[data-action="payment"]');
+  await wait(select('[data-modal-form] select[name="studentId"]') + ' != null');
+  await evaluate(`{const f=document.querySelector('[data-modal-form]'); f.elements.studentId.selectedIndex=1; f.elements.amount.value='123.45'; f.elements.reference.value='UI-FICTIONAL'; f.requestSubmit()}`);
+  await wait(select('.receipt-document') + ' != null');
+  assert.ok(await evaluate('document.querySelector(".receipt-total").innerText.includes("123.45")'));
+  await click('[data-action="close"]');
+  await click('[data-action="fee-tab"][data-id="payments"]');
+  await click('[data-action="receipt"]');
+  await wait(select('.receipt-document') + ' != null');
+  await evaluate(`window.print=()=>{}; document.querySelector('[data-action="print"]').click()`);
+  const pdf = await cdp('Page.printToPDF', { printBackground: true, preferCSSPageSize: true });
+  const pdfBytes = Buffer.from(pdf.data, 'base64');
+  assert.ok(pdfBytes.subarray(0,5).toString() === '%PDF-' && pdfBytes.length > 7000);
+  writeFileSync(join(work, 'receipt-smoke.pdf'), pdfBytes);
+  await click('[data-action="close"]');
+  await navigate('reports', 'Reports');
+  await navigate('learning','Learning');
+  await click('[data-action="learn-create"][data-id="exam"]');
+  await wait(select('[data-modal-form] [name=prompt]')+' != null');
+  await evaluate(`{const f=document.querySelector('[data-modal-form]');for(const opt of f.elements.batchId.options) if(opt.textContent==='IX Mathematics') f.elements.batchId.value=opt.value;f.elements.title.value='Browser practice exam';f.elements.prompt.value='Two plus two?';f.elements.options.value='Four\\nFive';f.requestSubmit()}`);
+  await wait('!document.querySelector("dialog").open');
+  await wait('document.body.innerText.includes("Browser practice exam")');
+  await navigate('settings', 'Settings');
+  await click('[data-action="publish-syllabus"]');
+  const publishedBatch=await evaluate(`(() => {const f=document.querySelector('[data-modal-form]');
+    f.elements.batchId.value=[...f.elements.batchId.options].find(o=>o.textContent==='IX Mathematics').value;
+    f.elements.boardId.value='other-state';f.elements.boardId.dispatchEvent(new Event('change'));
+    if(!f.elements.stateName.required) throw Error('A state board name is required');
+    f.elements.stateName.value='Fictional Board';f.elements.content.value='Fictional syllabus for the browser check';
+    const id=f.elements.batchId.value;f.requestSubmit();return id;})()`);
+  await wait('!document.querySelector("dialog").open && document.body.textContent.includes("Fictional Board")');
+  const published=await evaluate(`fetch('/syllabus?board=other-state&batch='+encodeURIComponent(${JSON.stringify(publishedBatch)})).then(r=>r.text())`);
+  assert.match(published,/Fictional syllabus for the browser check/);
+  await navigate('notices', 'Notifications');
+  await navigate('dashboard', 'Command centre');
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await screenshot('dashboard-mobile');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth && getComputedStyle(document.querySelector(".mobile-bottom")).display !== "none"'));
+  await click('.mobile-menu');
+  await wait('document.querySelector(".layout").classList.contains("menu-open")');
+  await click('[data-action="logout"]');
+  await wait(select('#login-form') + ' != null');
+  await cdp('Page.navigate',{url:origin+'/login/student'});
+  await click('[data-action="demo"][data-id="student"]');
+  await wait('document.querySelector(".page-heading h1")?.textContent === "Learning portal"');
+  await navigate('learning','Learning');
+  await click('[data-action="learn-start"]');
+  await click('[data-modal-form] button[type="submit"]');
+  await wait(select('[name=q0]')+' != null');
+  await click('[name=q0][value="0"]');
+  await click('[name=confirmFinish]');
+  await click('[data-modal-form] button[type="submit"]');
+  await wait('!document.querySelector("dialog").open');
+  await wait('document.querySelector("[data-action=learn-result]") != null');
+  await click('.mobile-menu');
+  await click('[data-action="logout"]');
+  await wait(select('#login-form')+' != null');
+  await click('[data-action="demo"][data-id="parent"]');
+  await wait('document.querySelector(".page-heading h1")?.textContent === "Family portal"');
+  assert.equal(await evaluate('document.querySelector("[data-change=child]").options.length'), 2);
+  await navigate('learning','Learning');
+  await wait('document.body.innerText.includes("Browser practice exam")');
+  assert.ok(await evaluate('document.querySelector(".learning-progress").textContent.includes("100%")'));
+  assert.deepEqual(exceptions, []);
+  console.log('Browser smoke passed. Board and class syllabus navigation, studios, mobile navigation, public admissions, role portals, exams, family results and fee receipts verified.');
+} finally {
+  socket?.close();
+  browser.kill();
+  app.closeAllConnections();
+  await new Promise(done => app.close(done));
+  store.db.close();
+}

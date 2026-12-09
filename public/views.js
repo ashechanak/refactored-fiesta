@@ -1,0 +1,330 @@
+import { brand, button, cap, currency, dt, empty, esc, field, heroArt, icon, initials, linkButton, monthLabel, number, options, person, shortTime, status, table } from './ui.js';
+
+const definitions = [
+  ['learning','Learning','school','owner administrator faculty student parent','Academic'],
+  ['dashboard', 'Overview', 'grid', 'owner', 'Operations'],
+  ['portal', 'Overview', 'grid', 'parent student', 'Workspace'],
+  ['admissions', 'Admissions', 'admissions', 'owner receptionist', 'Operations'],
+  ['students', 'Students', 'users', 'owner faculty receptionist', 'Operations'],
+  ['batches', 'Batches', 'layers', 'owner faculty receptionist', 'Operations'],
+  ['timetable', 'Timetable', 'calendar', 'owner faculty', 'Operations'],
+  ['attendance', 'Attendance', 'attendance', 'owner faculty', 'Operations'],
+  ['fees', 'Fees & receipts', 'wallet', 'owner accountant', 'Operations'],
+  ['reports', 'Reports', 'report', 'owner accountant faculty receptionist', 'Institute'],
+  ['notices', 'Notifications', 'bell', 'owner student parent faculty receptionist accountant', 'Institute'],
+  ['settings', 'Settings', 'settings', 'owner', 'Institute'],
+];
+export const pagesFor = role => definitions.filter(row => row[3].split(' ').includes(role) || (role==='administrator' && row[0]!=='settings' && row[3].split(' ').includes('owner'))).sort((a,b)=>Number(a[0]==='learning')-Number(b[0]==='learning'));
+const roleLabel = role => role === 'owner' ? 'Institute owner' : cap(role);
+
+export function loginView(session,entry='') {
+  const entryLabel = entry === 'owner' ? 'Educator' : cap(entry);
+  const demoEntries={owner:[['Educator','owner']],teacher:[['Teacher','faculty']],parent:[['Parent','parent']],student:[['Student','student']],administrator:[['Administrator','admin'],['Reception','reception'],['Accounts','accounts']]};
+  const demoOptions=demoEntries[entry] || Object.values(demoEntries).flat();
+  const institute = session.institute;
+  return `<main class="login-layout">
+    <section class="login-story">${brand(institute, institute?.name || 'VEDZORA Academy')}${heroArt()}
+      <div class="login-headline"><span class="eyebrow"><i></i> INSTITUTE MANAGEMENT</span><h1>A clearer view of your academy.</h1>
+        <p>${esc(institute?.tagline || 'Teach Smarter. Learn Better. Achieve More.')}</p></div>
+      <div class="login-foot"><span>${icon('school', 18)} VEDZORA AI</span><span>Institute workspace</span></div>
+    </section>
+    <section class="login-form-wrap">
+      <div class="login-form-inner">${brand(institute, 'Institute workspace')}
+      <div class="login-symbol">${icon('lock', 23)}</div>
+      <h2>${entry ? esc(entryLabel)+' login' : 'Sign in to VEDZORA'}</h2><p>Use the account provided by your institute. <a class="action-link" href="/">Academy home</a></p>
+      <form id="login-form">
+        <label class="field"><span>Email address</span><input type="email" name="email" autocomplete="username" placeholder="you@example.com" required></label>
+        <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
+        <p class="form-error" role="alert" hidden></p>
+        <button class="button primary sign-in" type="submit">Sign in ${icon('arrow', 18)}</button>
+      </form>
+      ${session.demo ? `<div class="demo-login"><p>Fictional demo academy</p><div>
+        ${demoOptions.map(([label,id])=>button(label,'demo',{id})).join('')}
+      </div></div>` : !institute ? '<p class="setup-hint">Initialise the institute using the local setup commands in README.md.</p>' : ''}
+      </div>
+    </section>
+  </main>`;
+}
+
+export function shell(state, content) {
+  const { session, page } = state;
+  const { user, institute } = session;
+  const pages = pagesFor(user.role);
+  const active = pages.find(row => row[0] === page);
+  const navigate = row => `<a href="#${row[0]}" class="nav-link${row[0] === page ? ' active' : ''}"${row[0] === page ? ' aria-current="page"' : ''}>${icon(row[2], 18)}<span>${row[1]}</span></a>`;
+  const groups = [...new Set(pages.map(row => row[4]))];
+  const mobile = pages.filter(row => ['dashboard', 'portal', 'students', 'admissions', 'timetable', 'fees', 'attendance'].includes(row[0])).slice(0, 4);
+  return `<div class="layout">
+    <aside class="sidebar" id="sidebar">${brand(institute)}
+      <div class="academy"><span class="academy-icon">${icon('school', 19)}</span><div><strong>${esc(institute.name)}</strong><small>${esc(roleLabel(user.role))}</small></div></div>
+      <nav aria-label="Main navigation">${groups.map(group => `<div class="nav-group"><span>${esc(group)}</span>${pages.filter(row => row[4] === group).map(navigate).join('')}</div>`).join('')}</nav>
+      <div class="sidebar-bottom">${session.demo ? '<div class="environment"><i></i> Demo workspace</div>' : ''}<div class="profile">
+        <span class="profile-avatar">${esc(initials(user.name))}</span><span><strong>${esc(user.name)}</strong><small>${esc(roleLabel(user.role))}</small></span>
+        <button class="icon-button" data-action="logout" title="Sign out" aria-label="Sign out">${icon('logout', 17)}</button></div>
+      </div>
+    </aside><div class="mobile-scrim" data-action="menu"></div>
+    <div class="workspace"><header class="topbar"><div class="crumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Open menu" aria-expanded="false">${icon('menu')}</button><span>Workspace</span>${icon('right', 14)}<strong>${esc(active?.[1])}</strong></div>
+    <div class="top-actions"><span class="top-date">${icon('calendar', 16)} ${dt(session.today, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+      <span class="top-divider"></span><button class="icon-button" data-action="theme" aria-label="Toggle light or dark theme" title="Toggle theme">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 18)}</button>
+      <a href="#notices" class="icon-button bell" aria-label="Notifications" title="Notifications">${icon('bell', 18)}</a><span class="top-avatar" title="${esc(user.name)}">${esc(initials(user.name))}</span>
+    </div></header>
+    <main class="main-content" id="main-content">${content}</main></div>
+    <nav class="mobile-bottom" aria-label="Quick navigation">${mobile.map(navigate).join('')}<button type="button" class="nav-link" data-action="menu">${icon('menu', 19)}<span>Menu</span></button></nav>
+  </div>`;
+}
+
+const heading = (title, copy, actions = '') => `<div class="page-heading"><div><h1>${esc(title)}</h1>${copy ? `<p>${esc(copy)}</p>` : ''}</div><div class="page-actions">${actions}</div></div>`;
+const subhead = (title, copy, actions = '') => `<div class="panel-head"><div><h2>${esc(title)}</h2>${copy ? `<p>${esc(copy)}</p>` : ''}</div><div class="inline-actions">${actions}</div></div>`;
+const monthInput = value => `<label class="month-control" title="Reporting month">${icon('calendar', 17)}<span class="sr-only">Reporting month</span><input type="month" value="${esc(value)}" data-change="month"></label>`;
+const search = (name = 'Search records') => `<label class="search-control">${icon('search', 17)}<span class="sr-only">${esc(name)}</span><input type="search" data-search placeholder="${esc(name)}"></label>`;
+const actionLink = (name, href) => `<a class="action-link" href="#${href}">${name}${icon('arrow', 16)}</a>`;
+const action = (label, name, id) => button(label, name, { id, type: 'ghost' });
+const text = value => esc(value || '—');
+
+function kpi(title, value, note, symbol, tone, link) {
+  return `<article class="kpi"><div class="kpi-top"><span class="tile-icon ${tone}">${icon(symbol, 20)}</span>
+    ${link ? `<a href="#${link}" aria-label="Open ${esc(title)}">${icon('upRight', 18)}</a>` : ''}</div>
+    <div class="kpi-label">${esc(title)}</div><strong>${esc(value)}</strong><p>${esc(note)}</p></article>`;
+}
+
+function chart(series) {
+  const ceiling = Math.max(100000, ...series.flatMap(row => [row.expected, row.collected]));
+  const stepBase = 10 ** Math.floor(Math.log10(ceiling / 4));
+  const step = [1, 2, 2.5, 5, 10].map(n => n * stepBase).find(n => n >= ceiling / 4);
+  const top = step * 4;
+  const scale = value => value >= 10000000 ? `₹${Number((value / 10000000).toFixed(2))}L` : value >= 100000 ? `₹${Number((value / 100000).toFixed(2))}k` : currency(value);
+  return `<div class="chart-key"><span><i class="key-collected"></i> Collected</span><span><i class="key-expected"></i> Expected</span></div>
+    <div class="chart" aria-label="Six-month fee collection chart">
+    <div class="chart-axis">${[4, 3, 2, 1, 0].map(mark => `<span>${scale(mark * step)}</span>`).join('')}</div>
+    <div class="chart-plot"><div class="grid-lines"><i></i><i></i><i></i><i></i><i></i></div><div class="chart-columns">
+      ${series.map((row, index) => `<div class="chart-group${index === series.length - 1 ? ' current' : ''}" tabindex="0" aria-label="${esc(monthLabel(row.month))}, collected ${currency(row.collected)}, expected ${currency(row.expected)}">
+        <div class="chart-bars"><span class="collected" style="--bar:${100 * row.collected / top}%"></span><span class="expected" style="--bar:${100 * row.expected / top}%"></span></div>
+        <span class="chart-month">${monthLabel(row.month, true)}</span><span class="chart-tooltip"><strong>${monthLabel(row.month)}</strong><span>Collected ${currency(row.collected)}</span><span>Expected ${currency(row.expected)}</span><span>${number(row.admissions)} admissions</span></span></div>`).join('')}
+    </div></div></div>`;
+}
+
+function scheduleItems(sessions) {
+  if (!sessions.length) return empty('No classes scheduled for this day.', 'calendar');
+  return `<div class="schedule-list">${sessions.map((row, index) => `<div class="schedule-item">
+    <span class="schedule-time">${esc(shortTime(row.starts))}<small>${esc(shortTime(row.ends))}</small></span>
+    <div class="schedule-info shade-${index % 4}"><strong>${esc(row.batch)}</strong><span>${esc([row.label, row.room].filter(Boolean).join(' · ') || row.teacher || 'Class session')}</span></div>
+    ${row.status === 'cancelled' ? status('cancelled') : ''}</div>`).join('')}</div>`;
+}
+
+export function dashboardView(state, data) {
+  const m = data.metrics;
+  const activeFilters = Object.values(state.filters).some(Boolean);
+  const previous = data.series.at(-2).collected;
+  const delta = previous ? Math.round((m.collected - previous) * 100 / previous) : null;
+  return `${heading('Command centre', 'Admissions, classes and fees at a glance.', monthInput(state.month) + button(activeFilters ? 'Filters applied' : 'Filters', 'filters', { symbol: 'filter' }))}
+  <section class="hero">
+    <div class="hero-copy"><span class="eyebrow"><i></i> ${esc(state.session.institute.name)}</span>
+      <h2>Welcome, ${esc(state.session.user.name.split(' ')[0])}.</h2>
+      <p>${m.classes ? `${number(m.classes)} classes on the timetable today.` : 'No classes on the timetable today.'} ${m.pending ? `${number(m.pending)} applications to review.` : ''}</p>
+      <div class="hero-actions">${button('New admission', 'admission', { symbol: 'plus', type: 'gold' })}${button('Record payment', 'payment', { symbol: 'wallet', type: 'on-dark' })}</div>
+    </div>${heroArt()}
+  </section>
+  <section class="kpis" aria-label="Institute metrics">
+    ${kpi('Enrolled students', number(m.students), `${number(m.active)} active · ${number(m.admissions)} admissions this month`, 'users', 'blue', 'students')}
+    ${kpi('Fees collected', currency(m.collected), delta === null ? 'Confirmed receipts this month' : `${delta > 0 ? '+' : ''}${delta}% vs. previous month`, 'wallet', 'green', 'fees')}
+    ${kpi('Outstanding fees', currency(m.outstanding), `of ${currency(m.expected)} expected this month`, 'report', 'amber', 'fees')}
+    ${kpi('Active batches', number(m.batches), `${number(m.faculty)} faculty · ${m.attendance === null ? 'attendance pending' : m.attendance + '% attendance today'}`, 'layers', 'purple', 'batches')}
+  </section>
+  <div class="dashboard-grid">
+    <section class="panel chart-panel">${subhead('Fee collection', 'Monthly invoices and confirmed collections', '<span class="period-pill">Last 6 months</span>')}
+      ${chart(data.series)}
+      <div class="chart-footer"><div><small>Operating cash surplus</small><strong>${currency(m.surplus)}</strong></div><div><small>Monthly expenses</small><strong>${currency(m.expenses)}</strong></div><div><small>Unallocated receipts</small><strong>${currency(m.advance)}</strong></div></div>
+    </section>
+    <section class="panel schedule-panel">${subhead('Today’s timetable', dt(data.day, { weekday: 'long', day: 'numeric', month: 'long' }), `<span class="date-badge">${icon('calendar', 20)}</span>`)}
+      ${scheduleItems(data.schedule.slice(0, 4))}<div class="panel-foot">${actionLink('Open timetable', 'timetable')}</div>
+    </section>
+  </div>
+  <div class="dashboard-grid lower-grid">
+    <section class="panel">${subhead('Recent collections', '', actionLink('Fee register', 'fees'))}
+      ${table(['Student', 'Receipt', 'Method', 'Amount'], data.payments.map((row, i) => [person(row.student, dt(row.received_on), i),
+        action(row.receipt_number, 'receipt', row.id), esc(row.method), `<strong>${currency(row.filtered_paise)}</strong>`]), 'No payments recorded for this period.')}
+    </section>
+    <section class="panel">${subhead('Recent activity', 'Latest institute changes', (state.session.user.role==='owner' ? button('Daily briefing', 'briefing', { symbol: 'spark' }) : ''))}
+      ${data.recent.length ? `<div class="activity-list">${data.recent.slice(0, 5).map(row => `<div>${icon(row.entity === 'payment' ? 'wallet' : row.entity === 'notice' ? 'bell' : 'clock', 17)}<span>${esc(row.message)}<small>${esc(dt(row.created_at))}</small></span></div>`).join('')}</div>` : empty('Activity will appear here.')}
+    </section>
+  </div>`;
+}
+
+export function admissionsView(state) {
+  const rows = state.directory.applications;
+  const isOpen = row => ['pending', 'correction'].includes(row.status);
+  return `${heading('Admissions', 'Manage applications and approve new enrolments.', button('New admission', 'admission', { symbol: 'plus', type: 'primary' }))}
+    <div class="panel searchable">${subhead('Applications', `${rows.filter(isOpen).length} open · ${rows.length} total`, search('Search applications'))}
+    ${table(['Applicant', 'Class & batch', 'Parent', 'Status', 'Actions'], rows.map((row, i) => [
+      person(row.name, dt(row.created_at), i), `<strong>${esc(row.class_name)}</strong><small>${text(row.batch)}</small>`,
+      `<strong>${esc(row.guardian)}</strong><small>${esc(row.guardian_phone)}</small>`, status(row.status),
+      `<div class="row-actions">${isOpen(row) ? action('Edit', 'admission', row.id) : ''}${action(isOpen(row) && ['owner','administrator'].includes(state.session.user.role) ? 'Review' : 'Details', 'admission-detail', row.id)}</div>`,
+    ]), 'Create your first admission application.')}</div>`;
+}
+
+export function studentsView(state) {
+  const rows = state.directory.students;
+  const owner = ['owner','administrator'].includes(state.session.user.role);
+  return `${heading('Students', 'Student records, enrolments and academic sessions.', owner ? button('New admission', 'admission', { symbol: 'plus', type: 'primary' }) : '')}
+    <div class="panel searchable">${subhead('Student directory', `${rows.length} students`, search('Search students'))}
+    ${table(['Student', 'Class', 'Board', 'Batch', 'Status', 'Actions'], rows.map((row, i) => [
+      person(row.name, row.number, i), esc(row.class_name), esc(row.board), text(row.batches), status(row.status),
+      `<div class="row-actions">${action('Profile', 'student-profile', row.id)}${owner ? action('Enrol', 'enrol', row.id) + action('Status', 'student-status', row.id) : ''}</div>`,
+    ]), 'No students in this directory yet.')}</div>`;
+}
+
+export function batchesView(state) {
+  const rows = state.directory.batches;
+  return `${heading('Batches', 'Teaching groups, faculty assignments and capacity.', ['owner','administrator'].includes(state.session.user.role) ? button('New batch', 'batch', { symbol: 'plus', type: 'primary' }) : '')}
+  <div class="batch-grid">${rows.map((row, i) => `<article class="panel batch-card">
+    <div class="batch-top"><span class="tile-icon ${['blue', 'green', 'purple', 'amber'][i % 4]}">${icon('layers', 21)}</span>${status(row.active ? 'active' : 'closed')}</div>
+    <h2>${esc(row.name)}</h2><p>${esc(row.class_name)} · ${esc(row.subject)} · ${esc(row.session)}</p>
+    <div class="batch-capacity"><span>Enrolment</span><strong>${row.enrolled} / ${row.capacity}</strong></div>
+    <progress max="${row.capacity}" value="${row.enrolled}" aria-label="Batch enrolment"></progress>
+    <div class="batch-meta"><span>${icon('users', 16)}${text(row.teacher)}</span><span>${icon('school', 16)}${esc(row.branch)}</span>${row.fee_paise === undefined ? '' : `<strong>${currency(row.fee_paise)} / mo</strong>`}</div>
+  </article>`).join('') || `<section class="panel">${empty('Create a batch to begin scheduling.', 'layers')}</section>`}</div>`;
+}
+
+export function timetableView(state, rows, range) {
+  const isOwner = ['owner','administrator'].includes(state.session.user.role);
+  return `${heading('Timetable', 'Plan classes, recurring sessions and substitutions.',
+    linkButton('Export ICS', `/api/schedule.ics?start=${range.start}&end=${range.end}`) +
+    (isOwner ? button('Schedule class', 'schedule', { symbol: 'plus', type: 'primary' }) : ''))}
+  <section class="panel">
+    <div class="panel-head calendar-head"><div><h2>${esc(dt(range.start, { day: 'numeric', month: 'short' }))} – ${esc(dt(range.end))}</h2><p>${rows.length} scheduled or cancelled entries</p></div>
+    <div class="inline-actions">
+      <label class="month-control"><span class="sr-only">Calendar date</span><input type="date" data-change="calendar-date" value="${esc(state.calendarDate)}"></label>
+      <label><span class="sr-only">Calendar view</span><select data-change="calendar-mode">${options([['day','Day'],['week','Week'],['month','Month']], state.calendarMode)}</select></label>
+    </div></div>
+    ${table(['Date', 'Time', 'Batch', 'Faculty', 'Room', 'Status', 'Actions'], rows.map((row, i) => [
+      esc(dt(row.date, { weekday: 'short', day: 'numeric', month: 'short' })), `${esc(shortTime(row.starts))}<small>to ${esc(shortTime(row.ends))}</small>`,
+      person(row.batch, row.label || row.subject, i), text(row.teacher), text(row.room), status(row.status),
+      row.status === 'scheduled' ? `<div class="row-actions">${action('Roster', 'attendance-open', row.id)}${isOwner ? action('Edit', 'schedule', row.id) + action('Cancel', 'schedule-cancel', row.id) : ''}</div>` : '—',
+    ]), 'No classes in this date range.')}
+  </section>`;
+}
+
+export function attendanceView(state, rows, range, roster) {
+  return `${heading('Attendance', 'Mark and review the register for a class session.', monthInput(state.month) + actionLink('Attendance reports', 'reports'))}
+  <div class="attendance-layout"><section class="panel">${subhead('Class sessions', `Select a class from ${monthLabel(state.month)}.`)}
+    <div class="attendance-sessions">${rows.filter(row => row.status === 'scheduled').map(row => `<button data-action="attendance-select" data-id="${esc(row.id)}" class="${row.id === state.rosterId ? 'selected' : ''}"><span>${icon('calendar', 17)}</span><span><strong>${esc(row.batch)}</strong><small>${esc(dt(row.date, { day: 'numeric', month: 'short' }))} · ${esc(shortTime(row.starts))}</small></span>${icon('right', 16)}</button>`).join('') || empty('No sessions for this month.', 'calendar')}</div>
+  </section>
+  <section class="panel">${roster ? rosterView(roster, state.session.today) : empty('Choose a class to open the register.', 'attendance')}</section></div>`;
+}
+
+export function rosterView(data, today) {
+  const allowed = data.session.status === 'scheduled' && data.session.date <= today;
+  return `${subhead(data.session.batch, `${dt(data.session.date)} · ${shortTime(data.session.starts)} · ${data.roster.length} students`,
+    allowed && data.roster.length ? button('Mark all present', 'mark-all', { symbol: 'check' }) : '')}
+    ${data.roster.length ? `<form class="roster-form" data-roster="${esc(data.session.id)}">${table(['Student', 'Attendance'], data.roster.map((row, i) => [person(row.name, row.number, i),
+      `<select aria-label="Attendance for ${esc(row.name)}" data-student="${esc(row.id)}"${allowed ? '' : ' disabled'}>${options(['present', 'absent', 'late', 'excused'], row.status, 'Unmarked')}</select>`]))}
+      <p class="form-error modal-inline" role="alert" hidden></p>
+      <div class="panel-foot roster-foot">${allowed ? '<button class="button primary" type="submit">Save attendance</button>' : '<span class="muted">Attendance opens on the date of the class.</span>'}</div></form>` : empty('This class has no eligible enrolments.')}`;
+}
+
+export function feesView(state, data) {
+  const isOwner = ['owner','administrator'].includes(state.session.user.role);
+  const tabs = [['invoices','Monthly invoices'],['payments','Payments'],['annual','Year register'],['expenses','Expenses']];
+  const totals = data.invoices.reduce((sum, row) => [sum[0] + row.amount_paise - row.credit_paise, sum[1] + row.paid_paise, sum[2] + row.amount_paise - row.credit_paise - row.paid_paise], [0,0,0]);
+  const tab = state.feeTab;
+  let grid;
+  if (tab === 'invoices') grid = table(['Student', 'Batch', 'Invoiced', 'Credit', 'Allocated', 'Balance', ...(isOwner ? ['Actions'] : [])], data.invoices.map((row, i) => {
+    const balance = row.amount_paise - row.credit_paise - row.paid_paise;
+    return [person(row.student, row.number, i), esc(row.batch), currency(row.amount_paise), currency(row.credit_paise), currency(row.paid_paise),
+      `<strong>${currency(balance)}</strong>`, ...(isOwner ? [balance ? action('Apply credit', 'credit', row.id) : status('paid')] : [])];
+  }), 'No invoices for this month. Use Generate invoices to create them.');
+  if (tab === 'payments') grid = table(['Student', 'Receipt', 'Payment date', 'Method', 'Received', 'Status', ...(isOwner ? ['Actions'] : [])],
+    data.payments.map((row, i) => [person(row.student, row.number, i), action(row.receipt_number, 'receipt', row.id), esc(dt(row.received_on)), esc(row.method),
+      `<strong>${currency(row.amount_paise)}</strong>`, status(row.reversed_at ? 'reversed' : 'recorded'), ...(isOwner ? [row.reversed_at ? '—' : action('Reverse', 'reverse', row.id)] : [])]),
+    'No payments were recorded in this month.');
+  if (tab === 'annual') {
+    const lookup = new Map(data.annual.map(row => [row.student_id + row.period, row]));
+    grid = table(['Student', 'Class', ...data.months.map(key => monthLabel(key, true)), 'Outstanding', 'Advance'],
+      data.balances.map((student, i) => [person(student.name, student.number, i), esc(student.class_name),
+        ...data.months.map(key => {
+          const item = lookup.get(student.id + key);
+          return item ? `<span title="Expected ${currency(item.amount_paise)} · Credit ${currency(item.credit_paise)}">${currency(item.paid_paise)}</span>` : '—';
+        }), currency(student.outstanding), currency(student.advance)]), 'No student accounts yet.');
+  }
+  if (tab === 'expenses') grid = table(['Category', 'Description', 'Paid on', 'Amount'], data.expenses.map(row => [
+    esc(row.category), esc(row.description), esc(dt(row.paid_on)), currency(row.amount_paise),
+  ]), 'No expenses recorded in this month.');
+  return `${heading('Fees & receipts', 'Track tuition charges, collections and expenses.', monthInput(state.month) + button('Record payment', 'payment', { symbol: 'plus', type: 'primary' }))}
+    <div class="summary-strip"><div><small>Net invoiced</small><strong>${currency(totals[0])}</strong></div><div><small>Allocated to invoices</small><strong>${currency(totals[1])}</strong></div><div><small>Monthly outstanding</small><strong>${currency(totals[2])}</strong></div></div>
+    <section class="panel searchable"><div class="tab-row">${tabs.map(([id, label]) => `<button type="button" class="${id === tab ? 'active' : ''}" data-action="fee-tab" data-id="${id}" aria-pressed="${id === tab}">${label}</button>`).join('')}</div>
+      ${subhead(tabs.find(item => item[0] === tab)[1], tab === 'annual' ? 'Allocated payments by fee period, in INR' : monthLabel(state.month),
+        search('Search transactions') + (tab === 'invoices' ? button('Generate invoices', 'generate', { symbol: 'plus' }) : tab === 'expenses' ? button('Record expense', 'expense', { symbol: 'plus' }) : ''))}
+      ${grid}</section>`;
+}
+
+const reports = [
+  ['students', 'Student register', 'Admission IDs, class, board and status.', 'users'],
+  ['batches', 'Batch register', 'Faculty, subjects and capacity.', 'layers'],
+  ['attendance', 'Attendance register', 'Monthly marks by class session and student.', 'attendance'],
+  ['fees', 'Monthly fee register', 'Invoices, credits, payments applied and balances.', 'wallet'],
+  ['annual', 'Academic-year fee register', 'Twelve months of allocated payments.', 'calendar'],
+  ['outstanding', 'Outstanding and advance balances', 'Student account amounts across periods.', 'report'],
+  ['payments', 'Payment register', 'Receipts, methods and reversals.', 'wallet'],
+  ['expenses', 'Expense register', 'Monthly operating expenses.', 'report'],
+];
+
+export function reportsView(state,archives=[]) {
+  const role = state.session.user.role;
+  const available = ['owner','administrator'].includes(role) ? reports : role === 'accountant' ? reports.slice(3) : reports.slice(0, role === 'receptionist' ? 2 : 3);
+  return `${heading('Reports', 'Export registers for institute records and review.', monthInput(state.month))}
+    <div class="batch-grid report-grid">${available.map(([id, name, copy, symbol]) => `<article class="panel batch-card">
+      <div class="tile-icon blue">${icon(symbol, 20)}</div><h2>${esc(name)}</h2><p>${esc(copy)}</p>
+      <div class="inline-actions report-actions">${linkButton('Excel', `/api/reports/${id}.xlsx?month=${state.month}`)}
+      ${linkButton('CSV', `/api/reports/${id}.csv?month=${state.month}`)}${button('PDF', 'report', { symbol: 'print', id })}</div>
+    </article>`).join('')}</div>${archives?.length ? `<section class="panel">${subhead('Monthly financial snapshots','Automatically generated at the first maintenance run after month end.')}${table(['Fee month','Report'],archives.map(key=>[esc(monthLabel(key)),linkButton('Download CSV','/api/finance-archives/'+encodeURIComponent(key)+'.csv')]))}</section>` : ''}`;
+}
+
+export function notificationsView(state, rows) {
+  return `${heading('Notifications', 'Institute announcements and reminders.', ['owner','administrator'].includes(state.session.user.role) ? button('Publish notice', 'notice', { symbol: 'plus', type: 'primary' }) : '')}
+    <div class="notice-list">${rows.map(row => `<article class="panel notice"><span class="tile-icon blue">${icon('bell', 20)}</span><div>
+    <h2>${esc(row.title)}</h2><small>${esc(dt(row.created_at))} · ${row.audience === 'all' ? 'Everyone' : esc(cap(row.audience))}</small><p>${esc(row.body)}</p></div></article>`).join('') || `<section class="panel">${empty('No notifications yet.', 'bell')}</section>`}</div>`;
+}
+
+export function settingsView(state, syllabuses = []) {
+  const i = state.session.institute;
+  const accounts = state.directory.accounts;
+  return `${heading('Settings', 'Configure the institute profile, reference data and account access.')}
+  <div class="settings-grid">
+    <section class="panel">${subhead('Institute profile', 'Branding and operational defaults')}
+      <form class="inline-form" data-save-settings><div class="form-grid">
+      ${field('Institute name', 'name', { value: i.name })}${field('Tagline', 'tagline', { value: i.tagline })}
+      ${field('Email or phone', 'contact', { value: i.contact, required: false })}${field('Time zone', 'timezone', { value: i.timezone })}
+      ${field('Address', 'address', { value: i.address, required: false, wide: true })}${field('HTTPS logo URL', 'logoUrl', { value: i.logo_url, type: 'url', required: false, wide: true })}
+      ${field('Accent colour', 'accent', { type: 'color', value: i.accent })}
+      ${field('Fee year starts in', 'sessionStart', { value: i.session_start, rows: Array.from({ length: 12 }, (_, month) => [month+1, monthLabel('2026-' + String(month + 1).padStart(2, '0'), true)]) })}
+      </div><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Save settings</button></form>
+    </section>
+    <section class="panel">${subhead('Academic catalogue', 'Classes, boards, subjects, sessions, branches and rooms', button('Add item', 'catalogue', { symbol: 'plus' }))}
+    ${table(['Type', 'Name'], state.directory.catalogue.map(row => [esc(cap(row.kind)), esc(row.name)]), 'Add catalogue items before recording admissions or creating batches.')}
+    </section></div>
+    <section class="panel">${subhead('Public course syllabuses', 'Publish the full academy syllabus for a batch and board.',button('Publish syllabus','publish-syllabus',{symbol:'plus'}))}
+    ${table(['Batch','Board','Actions'],syllabuses.map(p => [esc(p.batch),esc(p.state_name || p.board),action('Edit','publish-syllabus',p.id) + action('Withdraw','withdraw-syllabus',p.id)]),'Students can read the available board syllabus on each course page. Add an academy syllabus here.')}</section>
+    <section class="panel">${subhead('User accounts', 'Manage access for faculty, students, parents and staff', button('Create account', 'account', { symbol: 'plus', type: 'primary' }))}
+    ${table(['Name', 'Email', 'Role','Access','Action'], accounts.map((row, i) => [person(row.name, '', i), esc(row.email), esc(roleLabel(row.role)), row.active?'Enabled':'Disabled',row.role==='owner'?'—':action(row.active?'Disable':'Enable','account-access',row.id)]))}</section>`;
+}
+
+export function portalView(state, data) {
+  const selected = data.children.find(row => row.id === state.childId) || data.children[0];
+  const childControl = data.children.length > 1 ? `<label class="month-control"><span class="sr-only">Student</span><select data-change="child">${options(data.children, selected.id)}</select></label>` : '';
+  if (!selected) return `${heading('Learning portal', 'Your institute manages account links.')}<section class="panel">${empty('No student profile is linked to this account.', 'users')}</section>`;
+  const due = selected.invoices.reduce((sum, row) => sum + row.amount_paise - row.paid_paise - row.credit_paise, 0);
+  return `${heading(state.session.user.role === 'parent' ? 'Family portal' : 'Learning portal', 'Your classes, attendance and fee history.', childControl)}
+  <section class="hero portal-hero"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name)} · ${esc(selected.number)}</span><h2>${esc(selected.name)}</h2>
+    <p>${esc(state.session.institute.name)}</p></div>${heroArt()}</section>
+  <div class="summary-strip"><div><small>Upcoming classes</small><strong>${selected.schedule.filter(row => row.status === 'scheduled').length}</strong></div><div><small>Recent attendance</small><strong>${selected.rate === null ? '—' : selected.rate + '%'}</strong></div><div><small>Outstanding fees</small><strong>${currency(due)}</strong></div></div>
+  <div class="dashboard-grid"><section class="panel">${subhead('Upcoming classes', 'Next 30 days')}
+    ${table(['Date', 'Class', 'Starts', 'Room', 'Status'], selected.schedule.map(row => [esc(dt(row.date)), esc(row.batch), esc(shortTime(row.starts)), text(row.room), status(row.status)]), 'No upcoming classes.')}
+  </section><section class="panel">${subhead('Latest announcements', '', actionLink('View all', 'notices'))}
+    ${data.notices.length ? `<div class="activity-list">${data.notices.slice(0, 4).map(row => `<div>${icon('bell', 17)}<span><strong>${esc(row.title)}</strong><small>${esc(row.body)}</small></span></div>`).join('')}</div>` : empty('No announcements yet.')}</section></div>
+  <section class="panel">${subhead('Attendance history', 'Current month and previous two months')}
+    ${table(['Date', 'Batch', 'Attendance'], selected.attendance.map(row => [esc(dt(row.date)), esc(row.batch), status(row.status)]), 'No attendance marks yet.')}</section>
+  <section class="panel">${subhead('Fee invoices', 'Charges and balances by fee period')}
+    ${table(['Month', 'Batch', 'Expected', 'Credit', 'Allocated', 'Outstanding'], selected.invoices.map(row => [esc(monthLabel(row.period)), esc(row.batch), currency(row.amount_paise), currency(row.credit_paise), currency(row.paid_paise), currency(row.amount_paise - row.credit_paise - row.paid_paise)]), 'No fee invoices yet.')}</section>
+  <section class="panel">${subhead('Payment receipts', 'Recorded payments and receipt copies')}
+    ${table(['Receipt', 'Date', 'Method', 'Amount', 'Status'], selected.payments.map(row => [action(row.receipt_number, 'receipt', row.id), esc(dt(row.received_on)), esc(row.method), currency(row.amount_paise), status(row.reversed_at ? 'reversed' : 'recorded')]), 'No receipts yet.')}</section>`;
+}

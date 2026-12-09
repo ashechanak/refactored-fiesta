@@ -1,0 +1,13 @@
+{
+  "name": "vedzora-ai",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.15.0 <25" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node server.mjs",
+    "test": "node --test",
+    "seed": "node scripts/bootstrap.mjs demo"
+  }
+}

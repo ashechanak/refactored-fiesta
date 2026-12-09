@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+*.sqlite*
+*.pem
+*.key
+data
+work
+outputs
+node_modules

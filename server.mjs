@@ -1,0 +1,275 @@
+import http from 'node:http';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { isIP } from 'node:net';
+import {dirname,join,resolve} from 'node:path';
+import { authenticate, getUser, logout, sessionSeconds,changeAccess } from './src/auth.mjs';
+import { openStore } from './src/db.mjs';
+import * as core from './src/core.mjs';
+import { csv, ics, xlsx } from './src/exports.mjs';
+import { dashboard, directory, familyPortal, feeRegister } from './src/read.mjs';
+import { report } from './src/reports.mjs';
+import { briefing } from './src/briefing.mjs';
+import { renderWebsite } from './src/website.mjs';
+import { syllabusForCourse, savePublication, withdrawPublication } from './src/published-syllabuses.mjs';
+import { syllabusLibrary } from './src/syllabuses.mjs';
+import * as learning from './src/learning.mjs';
+import { isDemo, startMaintenance, validateProduction,archivedReports,archivedReportPath } from './src/operations.mjs';
+import { addDays, check, date, HttpError } from './src/validation.mjs';
+
+const owner = ['owner','administrator'];
+const office = [...owner, 'receptionist'];
+const academic = [...owner, 'faculty'];
+const finance = [...owner, 'accountant'];
+const family = ['student', 'parent'];
+const staff = [...new Set([...office, ...academic, ...finance])];
+const assets = {
+  '/portal': ['index.html', 'text/html; charset=utf-8'],
+  ...Object.fromEntries(['owner','administrator','teacher','student','parent'].map(role=>['/login/'+role,['index.html','text/html; charset=utf-8']])),
+  '/academy.css':['academy.css','text/css; charset=utf-8'],
+  '/study-desk.webp':['study-desk.webp','image/webp'],
+  '/academy.js':['academy.js','text/javascript; charset=utf-8'],
+  '/admission-form.js':['admission-form.js','text/javascript; charset=utf-8'],
+  '/studios.js':['studios.js','text/javascript; charset=utf-8'],
+  '/learning.js':['learning.js','text/javascript; charset=utf-8'],
+  '/learning.css':['learning.css','text/css; charset=utf-8'],
+  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/views.js': ['views.js', 'text/javascript; charset=utf-8'],
+  '/ui.js': ['ui.js', 'text/javascript; charset=utf-8'],
+  '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
+  '/icon.svg': ['icon.svg', 'image/svg+xml'],
+  '/icon-192.png': ['icon-192.png', 'image/png'],
+  '/icon-512.png': ['icon-512.png', 'image/png'],
+  '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
+  '/sw.js': ['sw.js', 'text/javascript; charset=utf-8'],
+};
+
+function json(res, value, status = 200) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(value));
+}
+
+function download(res, type, name, content) {
+  res.writeHead(200, { 'Content-Type': type, 'Content-Disposition': `attachment; filename="${name}"` });
+  res.end(content);
+}
+
+async function body(req) {
+  check(/^application\/json(?:;|$)/i.test(req.headers['content-type'] || ''), 'Expected a JSON request.', 415);
+  const limit = 128 * 1024;
+  check(Number(req.headers['content-length'] || 0)<=limit,'Request is too large.',413);
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of req) {
+    bytes += chunk.length;
+    check(bytes<=limit,'Request is too large.',413);
+    chunks.push(chunk);
+  }
+  check(bytes <= limit, 'Request is too large.', 413);
+  let value;
+  try { value = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new HttpError(400, 'Invalid JSON.'); }
+  check(value && typeof value === 'object' && !Array.isArray(value), 'Expected a JSON object.');
+  return value;
+}
+
+const route = (method, path, roles, operate) => ({ method, path, roles, operate });
+const routes = [
+  route('GET', /^\/api\/syllabuses$/, ['owner'], ({s,a}) => s.all(`SELECT p.id,p.state_name,p.content,b.name AS batch,c.name AS board FROM public_syllabuses p
+    JOIN batches b ON (p.tenant,p.batch_id)=(b.tenant,b.id) JOIN catalogue c ON (p.tenant,p.board_id)=(c.tenant,c.id)
+    WHERE p.tenant=? ORDER BY b.name,c.name,p.state_name`,a.tenant)),
+  route('POST', /^\/api\/syllabuses$/, ['owner'], ({s,a,b}) => savePublication(s,a,b)),
+  route('PATCH', /^\/api\/syllabuses\/([\w-]+)$/, ['owner'], ({s,a,b,id}) => savePublication(s,a,b,id)),
+  route('POST', /^\/api\/syllabuses\/([\w-]+)\/withdraw$/, ['owner'], ({s,a,id}) => withdrawPublication(s,a,id)),
+  route('GET', /^\/api\/finance-archives$/,finance,({archiveDir})=>archivedReports(archiveDir)),
+  route('GET', /^\/api\/finance-archives\/(\d{4}-\d{2})\.csv$/,finance,({archiveDir,id,res})=>
+    download(res,'text/csv; charset=utf-8','finance-'+id+'.csv',readFileSync(archivedReportPath(archiveDir,id)))),
+  route('POST', /^\/api\/accounts\/([\w-]+)\/access$/, ['owner'],({s,a,id,b})=>changeAccess(s,a,id,b.active)),
+  route('POST', /^\/api\/briefing$/, ['owner'], ({ s, a, b }) => briefing(s, a, b)),
+  route('GET', /^\/api\/learning$/, [...academic,...family], ({s,a})=>learning.learningBoard(s,a)),
+  route('POST', /^\/api\/learning\/items$/, academic, ({s,a,b})=>learning.publishLearning(s,a,b)),
+  route('POST', /^\/api\/learning\/items\/([\w-]+)\/submit$/, ['student'], ({s,a,id,b})=>learning.submitAssignment(s,a,id,b)),
+  route('POST', /^\/api\/learning\/items\/([\w-]+)\/grade$/, academic, ({s,a,id,b})=>learning.gradeAssignment(s,a,id,b)),
+  route('POST', /^\/api\/learning\/items\/([\w-]+)\/start$/, ['student'], ({s,a,id})=>learning.startExam(s,a,id)),
+  route('POST', /^\/api\/learning\/items\/([\w-]+)\/answers$/, ['student'], ({s,a,id,b})=>learning.saveExam(s,a,id,b)),
+  route('GET', /^\/api\/directory$/, staff, ({ s, a }) => directory(s, a)),
+  route('GET', /^\/api\/dashboard$/, owner, ({ s, a, month, q }) => dashboard(s, a, month, Object.fromEntries(q))),
+  route('GET', /^\/api\/portal$/, family, ({ s, a }) => familyPortal(s, a)),
+  route('GET', /^\/api\/notices$/, null, ({ s, a }) => core.notices(s, a)),
+  route('POST', /^\/api\/notices$/, owner, ({ s, a, b }) => core.publishNotice(s, a, b)),
+  route('POST', /^\/api\/settings$/, ['owner'], ({ s, a, b }) => core.saveBrand(s, a, b)),
+  route('POST', /^\/api\/accounts$/, ['owner'], ({ s, a, b }) => core.saveAccount(s, a, b)),
+  route('POST', /^\/api\/catalogue$/, owner, ({ s, a, b }) => core.saveCatalogue(s, a, b)),
+  route('POST', /^\/api\/admissions$/, office, ({ s, a, b }) => core.saveAdmission(s, a, b)),
+  route('PATCH', /^\/api\/admissions\/([\w-]+)$/, office, ({ s, a, b, id }) => core.saveAdmission(s, a, b, id)),
+  route('POST', /^\/api\/admissions\/([\w-]+)\/review$/, owner, ({ s, a, b, id }) => core.reviewAdmission(s, a, id, b)),
+  route('POST', /^\/api\/students\/([\w-]+)\/enrol$/, owner, ({ s, a, b, id }) => core.enrol(s, a, id, b)),
+  route('POST', /^\/api\/students\/([\w-]+)\/status$/, owner, ({ s, a, b, id }) => core.changeStudentStatus(s, a, id, b)),
+  route('POST', /^\/api\/batches$/, owner, ({ s, a, b }) => core.saveBatch(s, a, b)),
+  route('GET', /^\/api\/schedule$/, academic, ({ s, a, dates }) => core.listSchedule(s, a, ...dates())),
+  route('GET', /^\/api\/schedule\.ics$/, academic, ({ s, a, dates, res }) =>
+    download(res, 'text/calendar; charset=utf-8', 'vedzora-timetable.ics', ics(core.listSchedule(s, a, ...dates()), core.institute(s, a.tenant).timezone))),
+  route('POST', /^\/api\/schedule$/, owner, ({ s, a, b }) => core.saveSession(s, a, b)),
+  route('PATCH', /^\/api\/schedule\/([\w-]+)$/, owner, ({ s, a, b, id }) => core.saveSession(s, a, b, id)),
+  route('POST', /^\/api\/schedule\/([\w-]+)\/cancel$/, owner, ({ s, a, id }) => core.cancelSession(s, a, id)),
+  route('GET', /^\/api\/attendance\/([\w-]+)$/, academic, ({ s, a, id }) => core.sessionRoster(s, a, id)),
+  route('POST', /^\/api\/attendance\/([\w-]+)$/, academic, ({ s, a, b, id }) => core.saveAttendance(s, a, id, b)),
+  route('GET', /^\/api\/fees$/, finance, ({ s, a, month }) => feeRegister(s, a, month)),
+  route('POST', /^\/api\/fees\/generate$/, finance, ({ s, a, b }) => core.generateFees(s, a, b.month)),
+  route('POST', /^\/api\/fees\/payments$/, finance, ({ s, a, b }) => core.recordPayment(s, a, b)),
+  route('POST', /^\/api\/fees\/expenses$/, finance, ({ s, a, b }) => core.recordExpense(s, a, b)),
+  route('POST', /^\/api\/fees\/payments\/([\w-]+)\/reverse$/, owner, ({ s, a, b, id }) => core.reversePayment(s, a, id, b)),
+  route('POST', /^\/api\/fees\/invoices\/([\w-]+)\/credit$/, owner, ({ s, a, b, id }) => core.creditInvoice(s, a, id, b)),
+  route('GET', /^\/api\/receipts\/([\w-]+)$/, [...finance, ...family], ({ s, a, id }) => core.receipt(s, a, id)),
+  route('GET', /^\/api\/reports\/([a-z]+)(?:\.(csv|xlsx))?$/, staff, ({ s, a, id, extra, month, res }) => {
+    const data = report(s, a, id, month);
+    if (extra === 'csv') return download(res, 'text/csv; charset=utf-8', `vedzora-${id}-${month}.csv`, csv(data.headers, data.rows));
+    if (extra === 'xlsx') return download(res, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `vedzora-${id}-${month}.xlsx`, xlsx(data.headers, data.rows));
+    return data;
+  }),
+];
+
+export function createApp(store, { origin, secure = false, trustedProxy = false,archiveDir,cookieName='vz_session',healthcheckHost } = {}) {
+  if(!/^[A-Za-z0-9_]{1,48}$/.test(cookieName)) throw new Error('Invalid session cookie name.');
+  const cookiePattern=new RegExp('(?:^|; *)'+cookieName+'=([\\w-]{43})(?:;|$)');
+  const loginAttempts = new Map();
+  const applicationAttempts = new Map();
+  function throttle(map,key,limit,ms) {
+    const now=Date.now();
+    if(map.size>=1024) for(const [ip,row] of map) if(row.until<=now) map.delete(ip);
+    let entry=map.get(key);
+    if(!entry || entry.until<=now) {entry={count:0,until:now+ms};map.set(key,entry);}
+    check(entry.count<limit,'Too many requests. Please try again later.',429);
+    entry.count++;
+  }
+  const cookies = (token, seconds) => `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${seconds}${secure ? '; Secure' : ''}`;
+  const securityHeaders = {
+    'Cache-Control': 'no-store',
+    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  };
+  return http.createServer({ requestTimeout: 20000, headersTimeout: 10000 }, async (req, res) => {
+    for (const [key, value] of Object.entries(securityHeaders)) res.setHeader(key, value);
+    if (secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    try {
+      const port = req.socket.localPort;
+      const origins = new Set(origin ? [origin] : [`http://127.0.0.1:${port}`, `http://localhost:${port}`, `http://[::1]:${port}`]);
+      const url = new URL(req.url, 'http://local.invalid');
+      if (healthcheckHost && req.headers.host === healthcheckHost && req.method === 'GET' && url.pathname === '/health') return json(res,{ok:true});
+      check([...origins].some(item => new URL(item).host === req.headers.host), 'Unrecognised host.', 403);
+      const path = url.pathname;
+      const forwarded=String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim();
+      const client=trustedProxy && isIP(forwarded) ? forwarded : req.socket.remoteAddress;
+      if (['/','/admissions','/syllabus','/robots.txt','/sitemap.xml'].includes(path) && ['GET','HEAD'].includes(req.method)) {
+        const siteOrigin=origin || 'http://'+req.headers.host;
+        const demo=isDemo(store);
+        let data, type;
+        if(path==='/robots.txt') {
+          type='text/plain';data=demo?'User-agent: *\nDisallow: /\n':`User-agent: *\nDisallow: /portal\nDisallow: /api/\nDisallow: /login/\nSitemap: ${siteOrigin}/sitemap.xml\n`;
+        } else if(path==='/sitemap.xml') {
+          type='application/xml';data=`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/admissions'].map(p=>`<url><loc>${siteOrigin}${p}</loc></url>`).join('')}</urlset>`;
+        } else {
+          const institute=store.one('SELECT id,name,tagline,contact,address,logo_url,timezone FROM institutes LIMIT 1');
+          const catalogue=institute?core.listCatalogue(store,institute.id,true):[];
+          const courses=institute?store.all(`SELECT b.name,b.id,b.class_id,b.session_id,c.name AS class_name,q.name AS subject,p.name AS branch FROM batches b
+            JOIN catalogue c ON (c.tenant,c.id)=(b.tenant,b.class_id) JOIN catalogue q ON (q.tenant,q.id)=(b.tenant,b.subject_id)
+            JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.branch_id) LEFT JOIN standard_catalogue d ON d.kind='class' AND c.name=d.name
+            WHERE b.tenant=? AND b.active=1 AND b.ends_on>=? ORDER BY COALESCE(d.sort_order,999),c.name,b.name`,institute.id,core.localDate(store,{tenant:institute.id})): [];
+          const params = url.searchParams;
+          const library = institute && ((path === '/' && !courses.length) || (path === '/syllabus' && !params.has('batch'))) ? syllabusLibrary(store,institute.id) : [];
+          const course = path === '/syllabus' && (params.has('batch') ? courses.find(c => c.id === params.get('batch')) :
+            library.find(c => c.class_id === params.get('class') && c.subject_id === params.get('subject')));
+          const syllabus = path === '/syllabus' ? syllabusForCourse(store,institute?.id,course,catalogue,params) : null;
+          const directory = path === '/' && !courses.length ? library : courses;
+          type='text/html'; data=renderWebsite({institute,catalogue,courses:directory,demo,origin:siteOrigin,path,syllabus});
+        }
+        res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});
+        return res.end(req.method==='HEAD'?undefined:data);
+      }
+      if (Object.hasOwn(assets, path) && ['GET', 'HEAD'].includes(req.method)) {
+        const [file, type] = assets[path];
+        if(path.startsWith('/login/') || path==='/portal') res.setHeader('X-Robots-Tag','noindex, nofollow');
+        const bytes = readFileSync(new URL(`./public/${file}`, import.meta.url));
+        res.writeHead(200, { 'Content-Type': type, 'Content-Length': bytes.length });
+        return res.end(req.method === 'HEAD' ? undefined : bytes);
+      }
+      if (path === '/health' && req.method === 'GET') return json(res, { ok: true });
+      if (!['GET', 'HEAD'].includes(req.method)) {
+        check(origins.has(req.headers.origin)
+          && new URL(req.headers.origin).host === req.headers.host, 'Invalid request origin.', 403);
+      }
+      const token = req.headers.cookie?.match(cookiePattern)?.[1];
+      const a = getUser(store, token);
+      if(path==='/api/public/applications' && req.method==='POST') {
+        throttle(applicationAttempts,client,8,3600000);
+        const input=await body(req);
+        check(input.consent===true,'Parent consent is required.');
+        const academy=store.one('SELECT id FROM institutes LIMIT 1');
+        check(academy,'Admissions are unavailable.',503);
+        const {name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,email}=input;
+        try {core.saveAdmission(store,{tenant:academy.id},{name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,email,consent:true});}
+        catch(error) {if(!(error instanceof HttpError && error.status===409)) throw error;}
+        return json(res,{received:true},202);
+      }
+      if (path === '/api/session' && req.method === 'GET') {
+        const preview = store.one('SELECT id,name,tagline,accent,logo_url FROM institutes LIMIT 1');
+        const demo = isDemo(store);
+        return json(res, a ? { user: a, institute: core.institute(store, a.tenant), today: core.localDate(store, a), demo }
+          : { user: null, institute: preview ?? null, demo });
+      }
+      if (path === '/api/login' && req.method === 'POST') {
+        throttle(loginAttempts,client,12,60000);
+        const fresh = authenticate(store, await body(req));
+        logout(store, token);
+        loginAttempts.delete(client);
+        res.setHeader('Set-Cookie', cookies(fresh, sessionSeconds));
+        return json(res, { ok: true });
+      }
+      if (path === '/api/logout' && req.method === 'POST') {
+        logout(store, token);
+        res.setHeader('Set-Cookie', cookies('', 0));
+        return json(res, { ok: true });
+      }
+      check(path.startsWith('/api/'), 'Page not found.', 404);
+      check(a, 'Sign in to continue.', 401);
+      const item = routes.find(row => row.method === req.method && row.path.test(path));
+      check(item, 'Page not found.', 404);
+      check(!item.roles || item.roles.includes(a.role), 'You do not have access to this operation.', 403);
+      const [, id, extra] = path.match(item.path);
+      const day = core.localDate(store, a);
+      const q = url.searchParams;
+      const dates = () => {
+        const start = date(q.get('start') || day);
+        const end = date(q.get('end') || addDays(start, 6));
+        check(end >= start && end <= addDays(start, 93), 'Choose a calendar range of up to 94 days.');
+        return [start, end];
+      };
+      const result = await item.operate({
+        s: store, a, res, q, id, extra, dates, archiveDir, month: q.get('month') || day.slice(0, 7),
+        b: ['POST', 'PATCH'].includes(req.method) ? await body(req) : {},
+      });
+      if (!res.writableEnded) return json(res, result);
+    } catch (error) {
+      if (res.writableEnded || res.destroyed) return;
+      if (error instanceof HttpError) return json(res, { error: error.message }, error.status);
+      console.error(error);
+      return json(res, { error: 'The operation could not be completed.' }, 500);
+    }
+  });
+}
+
+export function startServer({healthcheckHost} = {}) {
+  const host = process.env.VEDZORA_HOST || '127.0.0.1';
+  const port = Number(process.env.VEDZORA_PORT || '3000');
+  const store = openStore();
+  validateProduction(store,process.env);
+  const backupDirectory=process.env.VEDZORA_BACKUP_DIR || join(dirname(resolve(process.env.VEDZORA_DB || 'data/vedzora.sqlite')),'backups');
+  const stopMaintenance=startMaintenance(store,{...process.env,VEDZORA_BACKUP_DIR:backupDirectory});
+  const server = createApp(store, { origin: process.env.VEDZORA_ORIGIN, secure: process.env.VEDZORA_SECURE_COOKIE === '1', trustedProxy:process.env.VEDZORA_TRUST_PROXY==='1',archiveDir:backupDirectory,cookieName:process.env.VEDZORA_COOKIE_NAME,healthcheckHost });
+  server.listen(port, host, () => console.log(`VEDZORA AI listening on ${process.env.VEDZORA_ORIGIN || `http://${host}:${port}`}`));
+  for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopMaintenance();server.close(() => store.db.close());});
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) startServer();

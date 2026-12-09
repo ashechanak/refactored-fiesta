@@ -1,0 +1,49 @@
+name: vedzora
+services:
+  academy:
+    build: .
+    restart: unless-stopped
+    environment:
+      VEDZORA_PRODUCTION: "1"
+      VEDZORA_ORIGIN: https://${ACADEMY_DOMAIN:?Set ACADEMY_DOMAIN}
+      VEDZORA_SECURE_COOKIE: "1"
+      VEDZORA_TRUST_PROXY: "1"
+      VEDZORA_DB: /app/data/vedzora.sqlite
+      VEDZORA_BACKUP_DIR: /app/backups
+    volumes:
+      - academy_data:/app/data
+      - academy_backups:/app/backups
+    networks: [private]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD","node","-e","const h=require('node:http');const r=h.get({hostname:'127.0.0.1',port:3000,path:'/health',headers:{Host:new URL(process.env.VEDZORA_ORIGIN).host}},s=>process.exit(s.statusCode===200?0:1));r.on('error',()=>process.exit(1));r.setTimeout(3000,()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      ACADEMY_DOMAIN: ${ACADEMY_DOMAIN:?Set ACADEMY_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    networks: [public, private]
+    depends_on:
+      academy:
+        condition: service_healthy
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+networks:
+  public: {}
+  private:
+    internal: true
+volumes:
+  academy_data: {}
+  academy_backups: {}
+  certificates: {}
+  caddy_config: {}

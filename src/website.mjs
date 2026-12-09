@@ -1,0 +1,181 @@
+import { studios } from '../public/studios.js';
+import { courseParams, syllabusBoards } from './syllabuses.mjs';
+
+const html = (value = '') => String(value ?? '').replace(/[&<>"']/g, symbol =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[symbol]);
+
+const portals = [
+  ['student', 'Student', 'Classes, study work and results.'],
+  ['parent', 'Parent or guardian', 'Your family’s attendance, fees and progress.'],
+  ['teacher', 'Teacher', 'Class schedules and academic work.'],
+  ['administrator', 'Administrator', 'Admissions and institute operations.'],
+  ['owner', 'Educator', 'Your academy’s command centre.'],
+];
+
+function academyLogo(institute) {
+  try {
+    const url = new URL(institute.logo_url);
+    if (url.protocol === 'https:') return html(url.href);
+  } catch { /* The academy mark is the default. */ }
+  return '/icon.svg';
+}
+
+function brand(institute) {
+  return `<a class="brand" href="/" aria-label="${html(institute.name)} homepage"><img src="${academyLogo(institute)}" width="43" height="43" alt=""><span>${html(institute.name)}</span></a>`;
+}
+
+function navigation(institute, syllabus) {
+  const registration = new URLSearchParams();
+  if (syllabus) {
+    if (syllabus.course.id) registration.set('batch', syllabus.course.id);
+    else registration.set('class', syllabus.course.class_name);
+    if (syllabus.board) registration.set('board', syllabus.board.id);
+  }
+  const links = '<a href="/#courses">Courses</a><a href="/admissions">Admissions</a><a href="/#portals">Portals</a>';
+  return `<header class="mast"><div class="mast-inner"><div class="mast-identity">${brand(institute)}
+    <a class="registration-link" href="/admissions${registration.size ? '?' + html(registration) : ''}#registration">Student registration</a></div>
+    <nav class="nav-links" aria-label="Academy navigation">${links}</nav>
+    <div class="mast-controls"><details class="mobile-menu"><summary aria-label="Toggle navigation"><i></i><i></i><i></i></summary>
+    <nav aria-label="Mobile academy navigation">${links}</nav></details>
+    <a class="login-link owner-link" href="/login/owner">Educator login</a>
+    <a class="login-link student-link" href="/login/student">Student login</a></div></div></header>`;
+}
+
+function lesson() {
+  const first = studios[0];
+  const { result, description, drawing } = first.lesson(first.initial);
+  return `<section class="lesson" data-studio="${first.id}" aria-label="Interactive studios" aria-roledescription="carousel">
+    <div class="lesson-head"><span class="eyebrow">${first.name}</span><span class="lesson-kind">Interactive lesson</span></div>
+    <h2>${first.title}</h2>
+    <svg class="lesson-plot" viewBox="0 0 480 200" role="img" aria-label="${description}">${drawing}</svg>
+    <div class="lesson-details"><div class="lesson-info"><span id="studio-prompt">${first.label}</span><p id="studio-result">${result}</p></div>
+    <div class="lesson-options" role="group" aria-labelledby="studio-prompt" hidden>${first.options.map((option, i) =>
+      `<button type="button" data-choice="${i}" aria-pressed="${i === first.initial}">${option}</button>`).join('')}</div></div>
+    <div class="studio-nav" hidden><span class="studio-position">Studio 1 of ${studios.length}</span>
+    <div class="studio-controls" role="group" aria-label="Studio rotation">
+      <button type="button" data-step="-1" aria-label="Previous studio" title="Previous studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg></button>
+      <button type="button" class="rotation-toggle" aria-label="Pause studio rotation"><span class="rotation-icon" aria-hidden="true"></span><span class="rotation-label">Pause</span></button>
+      <button type="button" data-step="1" aria-label="Next studio" title="Next studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+    </div></div><span class="studio-status" role="status"></span></section>`;
+}
+
+function courseList(courses, demo, catalogue) {
+  const boards = catalogue.filter(row => row.kind === 'board');
+  const rows = courses.map(course => {
+    const offered = syllabusBoards(boards, course).map(board => board.id);
+    return `<article class="course" data-class="${html(course.class_name)}" data-boards="${html(JSON.stringify(offered))}"><span class="course-class">${html(course.class_name)}</span>
+      <h3>${html(course.name)}</h3>
+      <div class="course-footer"><a class="syllabus-link" href="/syllabus?${html(courseParams(course))}" aria-label="View syllabus for ${html(course.name)}">Syllabus</a></div></article>`;
+  });
+  const classNames = [...new Set(courses.map(row => row.class_name).filter(Boolean))];
+  return `<section class="programs wrap" id="courses"><div class="section-heading"><div><p class="eyebrow">Course directory</p><h2>Find your class.</h2></div>
+    <div class="directory-filters">${classNames.length > 1 ? `<label class="filter">Class<select id="course-filter"><option value="">All classes</option>${classNames.map(name => `<option value="${html(name)}">${html(name)}</option>`).join('')}</select></label>` : ''}
+    ${courses.length && boards.length ? `<label class="filter">Board<select id="board-filter"><option value="">All boards</option>${boards.map(b => `<option value="${html(b.id)}">${html(b.name)}</option>`).join('')}</select></label>` : ''}</div></div>
+    ${demo ? '<p class="demo-note">This demonstration catalogue uses fictional batches.</p>' : ''}
+    ${rows.length ? `<div class="courses">${rows.join('')}</div><p id="courses-empty" class="no-courses" role="status" hidden>No classes match this board and class.</p>` : '<p class="no-courses">Course details have not yet been published. Visit Admissions for the current application options.</p>'}
+  </section>`;
+}
+
+function portalSection() {
+  return `<section id="portals" class="portal-band"><div class="wrap"><p class="eyebrow">Academy portals</p><h2>Your academy workspace.</h2>
+    <div class="portal-grid">${portals.map(([key,title,description]) => `<a href="/login/${key}" class="portal-card"><span>${html(title)} login</span><small>${html(description)}</small></a>`).join('')}</div>
+  </div></section>`;
+}
+
+function admissionsGuide() {
+  return `<section class="guide wrap"><div><p class="eyebrow">Admissions</p><h2>Joining the academy.</h2><a href="/admissions" class="btn ink">Start an application</a></div>
+    <ol class="steps"><li><strong>Choose your class</strong><p>Browse the classes and subjects offered at your branch.</p></li>
+      <li><strong>Apply online</strong><p>Choose your class and subject batch, then enter your school and your parent’s contact details.</p></li>
+      <li><strong>Get your enrolment confirmed</strong><p>The admissions team reviews the application before creating a student record.</p></li></ol>
+  </section>`;
+}
+
+function home(institute, courses, demo, catalogue) {
+  return `<main id="main"><section class="hero"><div class="wrap hero-grid"><div class="hero-copy">
+    <p class="eyebrow gold">${html(institute.name)}</p><h1>Where curiosity<br>takes <em>shape.</em></h1>
+    <p class="hero-description">Explore subjects, find your class and build your learning plan with ${html(institute.name)}.</p>
+    <div class="hero-links"><a class="btn gold-btn" href="#courses">Explore courses</a><a class="btn hero-secondary" href="/admissions">Apply for admission</a></div>
+  </div>${lesson()}</div></section>${courseList(courses, demo, catalogue)}${admissionsGuide()}${portalSection()}</main>`;
+}
+
+function select(label, name, rows) {
+  return `<label>${label}<select name="${name}" required><option value="">Select ${label.toLowerCase()}</option>${rows.map(row => `<option value="${html(row.id)}">${html(row.name)}</option>`).join('')}</select></label>`;
+}
+
+function admissions(institute, catalogue, demo, courses) {
+  const byKind = kind => catalogue.filter(row => row.kind === kind);
+  const ready = courses.length > 0 && ['class','board','session'].every(kind => byKind(kind).length);
+  return `<main id="main" class="application-page"><div class="wrap application-layout">
+    <div class="application-intro"><a class="back" href="/">Academy home</a><p class="eyebrow">Admissions</p>
+    <h1>Apply to the <em>academy.</em></h1><p>Tell us about the student and their academic plans. The admissions team reviews each application before enrolment.</p>
+    ${institute.contact || institute.address ? `<aside><h2>Admissions contact</h2>${institute.contact ? `<p>${html(institute.contact)}</p>` : ''}${institute.address ? `<p>${html(institute.address)}</p>` : ''}</aside>` : ''}
+    </div><section class="form-card" id="registration" aria-labelledby="form-title"><h2 id="form-title">Admission application</h2>
+    ${ready ? `${demo ? '<p class="demo-note">Demo academy. Use fictional names and contact details.</p>' : ''}
+      <form id="application-form" method="post" action="/api/public/applications">
+      <fieldset><legend>Student details</legend><div class="form-grid">
+        <label>Student name<input name="name" maxlength="150" required autocomplete="off"></label>
+        <label>School name<input name="schoolName" maxlength="150" required></label>
+        ${select('Class','classId',byKind('class'))}${select('Board','boardId',byKind('board'))}${select('Academic session','sessionId',byKind('session'))}
+        <label>Subject batch<select name="batchId" required><option value="">Select subject batch</option>${courses.map(b =>
+          `<option value="${html(b.id)}" data-class="${html(b.class_id)}" data-class-name="${html(b.class_name)}" data-subject="${html(b.subject)}" data-session="${html(b.session_id)}">${html(b.name)}</option>`).join('')}</select></label>
+      </div></fieldset>
+      <fieldset><legend>Parent details</legend><div class="form-grid">
+        <label>Parent’s name<input name="guardian" maxlength="150" required autocomplete="name"></label>
+        <label>Parent’s phone number<input name="guardianPhone" type="tel" maxlength="25" minlength="7" required autocomplete="tel"></label>
+        <label class="wide">Student email <small>(optional)</small><input name="email" type="email" maxlength="180" autocomplete="off"></label>
+      </div></fieldset>
+      <label class="consent"><input type="checkbox" name="consent" required><span>I am authorised to submit these details and consent to the academy using them to review this application and contact the parent about admission.</span></label>
+      <button class="btn ink" type="submit">Submit application</button>
+      <p id="application-feedback" role="status" tabindex="-1" hidden></p>
+      <noscript><p>Enable JavaScript to submit the online application.</p></noscript>
+      </form>` : '<p class="no-courses">Online applications open when a subject batch is available for enrolment. Contact the academy for admission details.</p>'}
+    </section></div></main>`;
+}
+
+function syllabusPage({ course, boards, board, session, reading, publications, publication }) {
+  const boardUrl = id => {
+    const query = courseParams(course);
+    query.set('board',id);
+    return '/syllabus?' + query;
+  };
+  return `<main id="main" class="syllabus-page"><div class="wrap">
+    <a class="back" href="/#courses">← Find your class</a>
+    <header class="syllabus-heading"><p class="eyebrow">Course syllabus</p><h1>${html(course.class_name)} <em>${html(course.subject)}</em></h1>
+    <p>${html(session)}</p></header>
+    <div class="syllabus-layout"><nav class="board-picker" aria-label="Educational board"><h2>Choose your board</h2>
+    ${boards.map(b => `<a href="${html(boardUrl(b.id))}" ${b.id === board?.id ? 'aria-current="page"' : ''}>${html(b.name)}</a>`).join('')}
+    </nav><section class="syllabus-reader" aria-labelledby="reading-title">
+    <h2 id="reading-title">${html(board?.name || 'Syllabus')}</h2>
+    ${publications.length > 1 || (board?.name === 'Other state boards' && publications.length) ? `<nav class="state-picker" aria-label="State board">${publications.map(p => `<a href="${html(boardUrl(board.id) + '&edition=' + encodeURIComponent(p.id))}" ${publication?.id === p.id ? 'aria-current="page"' : ''}>${html(p.state_name)}</a>`).join('')}</nav>` : ''}
+    ${publication ? `<article class="published-syllabus"><h3>${html(publication.state_name || course.subject)} · Academy syllabus</h3><div>${html(publication.content)}</div></article>` : ''}
+    ${reading.note && reading.sections.length ? `<p class="reading-note">${html(reading.note)}</p>` : ''}
+    ${reading.sections.map(section => `<section class="syllabus-unit"><h3>${html(section.title)}</h3><ul>${section.topics.map(topic => `<li>${html(topic)}</li>`).join('')}</ul></section>`).join('')}
+    ${!reading.sections.length && !publication ? `<p class="reading-note">${board?.name === 'Other state boards' ? 'Each state sets its own syllabus. The academy has yet to publish a named state board syllabus for this class and session.' : 'The academy has yet to publish a verified syllabus for this selection.'}</p>` : ''}
+    </section></div></div></main>`;
+}
+
+export function renderWebsite({ institute, courses = [], catalogue = [], demo = false, origin, path = '/', syllabus }) {
+  const academy = { ...institute, name: institute?.name || 'VEDZORA Academy' };
+  const isAdmission = path === '/admissions';
+  const pageTitle = syllabus ? `${syllabus.course.class_name} ${syllabus.course.subject} syllabus · ${syllabus.board?.name || academy.name}` : isAdmission ? 'Online admissions' : 'Courses and admissions';
+  const title = `${academy.name} | ${pageTitle}`;
+  const description = syllabus ? `${pageTitle} for ${syllabus.session}.` : isAdmission ? `Apply for admission to ${academy.name}. Choose the student’s class, board and academic session.` :
+    `Explore courses, apply for admission and sign in to the student, parent, teacher or educator portal at ${academy.name}.`;
+  let canonical = '';
+  try {
+    const base = new URL(origin);
+    if (['https:','http:'].includes(base.protocol)) canonical = new URL(syllabus ? syllabus.path : path, base.origin).href;
+  } catch { /* An unpublished installation may not have a canonical origin yet. */ }
+  const structured = { '@context': 'https://schema.org', '@type':'EducationalOrganization', name:academy.name,
+    ...(canonical ? {url:new URL('/',canonical).href} : {}), ...(academy.address ? {address:academy.address} : {}) };
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#111f36">
+    <title>${html(title)}</title><meta name="description" content="${html(description)}"><meta property="og:title" content="${html(title)}">
+    <meta property="og:description" content="${html(description)}"><meta property="og:type" content="website">
+    ${demo ? '<meta name="robots" content="noindex,nofollow">' : ''}${canonical ? `<link rel="canonical" href="${html(canonical)}"><meta property="og:url" content="${html(canonical)}">` : ''}
+    <link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/academy.css"><script type="module" src="/academy.js"></script>
+    <script type="application/ld+json">${JSON.stringify(structured).replace(/</g,'\\u003c')}</script></head><body>
+    <a class="skip" href="#main">Skip to content</a>${navigation(academy,syllabus)}${syllabus ? syllabusPage(syllabus) : isAdmission ? admissions(academy,catalogue,demo,courses) : home(academy,courses,demo,catalogue)}
+    <footer class="foot"><div class="wrap foot-inner"><div>${brand(academy)}${academy.tagline ? `<p>${html(academy.tagline)}</p>` : ''}</div>
+    <div class="foot-meta">${academy.address ? `<p>${html(academy.address)}</p>` : ''}${academy.contact ? `<p>${html(academy.contact)}</p>` : ''}
+    <nav aria-label="Footer"><a href="/admissions">Admissions</a><a href="/#portals">Portal directory</a><a href="/login/owner">Educator login</a></nav></div></div></footer></body></html>`;
+}
