@@ -1,6 +1,9 @@
-import { chownSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { chownSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
+import { copyDatabase } from '../src/backup.mjs';
 import { openStore } from '../src/db.mjs';
 import { createInstitute, demoPassword } from '../src/seed.mjs';
 import { validateProduction } from '../src/operations.mjs';
@@ -40,7 +43,33 @@ export function initialiseOwner(env) {
   }
 }
 
-function startRailway() {
+export async function backupBeforeUpgrade(env) {
+  const source = env.VEDZORA_DB;
+  if (!existsSync(source)) return;
+  const database = new DatabaseSync(source, { readOnly: true });
+  let pending;
+  try {
+    const applied = new Set(database.prepare('SELECT version FROM schema_migrations').all().map(row => row.version));
+    pending = readdirSync(new URL('../migrations/', import.meta.url)).filter(name => name.endsWith('.sql') && !applied.has(name)).sort();
+  } finally {
+    database.close();
+  }
+  if (!pending.length) return;
+  const filename = 'pre-upgrade-' + pending[0].slice(0,3) + '-' + randomUUID() + '.sqlite';
+  const snapshot = join(env.VEDZORA_BACKUP_DIR, filename);
+  await copyDatabase(source, snapshot);
+  const backup = new DatabaseSync(snapshot, { readOnly: true });
+  try {
+    if (backup.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok' || backup.prepare('PRAGMA foreign_key_check').all().length)
+      throw new Error('Pre-upgrade backup did not pass verification.');
+  } finally {
+    backup.close();
+  }
+  console.log('Pre-upgrade SQLite snapshot verified: ' + filename);
+  return snapshot;
+}
+
+async function startRailway() {
   const env = process.env;
   Object.assign(env,railwayConfig(env));
   if (process.platform === 'linux') {
@@ -60,6 +89,7 @@ function startRailway() {
     process.setgid(1000);
     process.setuid(1000);
   }
+  await backupBeforeUpgrade(env);
   initialiseOwner(env);
   delete env.VEDZORA_OWNER_PASSWORD;
   startServer({healthcheckHost:'healthcheck.railway.app'});
@@ -67,5 +97,5 @@ function startRailway() {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   if (process.argv[2] === '--container' && !process.env.RAILWAY_ENVIRONMENT_ID) startServer();
-  else startRailway();
+  else await startRailway();
 }

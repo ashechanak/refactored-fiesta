@@ -2,14 +2,36 @@
   "id": "/",
   "name": "VEDZORA Academy",
   "short_name": "VEDZORA",
-  "start_url": "/portal",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#f5f6f9",
   "theme_color": "#101b35",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Student login",
+      "url": "/login/student"
+    },
+    {
+      "name": "Student registration",
+      "url": "/admissions"
+    },
+    {
+      "name": "Educator login",
+      "url": "/login/owner"
+    }
   ]
 }
