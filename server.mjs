@@ -30,6 +30,7 @@ const assets = {
   ...Object.fromEntries(['owner','administrator','teacher','student','parent'].map(role=>['/login/'+role,['index.html','text/html; charset=utf-8']])),
   '/academy.css':['academy.css','text/css; charset=utf-8'],
   '/study-desk.webp':['study-desk.webp','image/webp'],
+  '/workspace-watermarks.webp':['workspace-watermarks.webp','image/webp'],
   '/academy.js':['academy.js','text/javascript; charset=utf-8'],
   '/admission-form.js':['admission-form.js','text/javascript; charset=utf-8'],
   '/studios.js':['studios.js','text/javascript; charset=utf-8'],

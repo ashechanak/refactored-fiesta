@@ -61,9 +61,20 @@ try {
   const screenshot = async name => writeFileSync(join(work, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64'));
   const select = selector => 'document.querySelector(' + JSON.stringify(selector) + ')';
   const click = async selector => { await wait(select(selector) + ' != null'); await evaluate(select(selector) + '.click()'); };
+  const sectionArt = new Map();
+  async function checkSectionArt() {
+    const [page, image, position] = await evaluate(`(() => {
+      const main=document.querySelector('#main-content'), heading=main.querySelector('.page-heading > div');
+      const art=getComputedStyle(heading,'::after');
+      return [main.dataset.section,art.backgroundImage,art.backgroundPosition];
+    })()`);
+    assert.ok(image.includes('workspace-watermarks.webp'),page+' section illustration');
+    sectionArt.set(page,position);
+  }
   const navigate = async (hash, title) => {
     await evaluate('location.hash=' + JSON.stringify(hash));
     await wait('document.querySelector(".page-heading h1")?.textContent === ' + JSON.stringify(title));
+    await checkSectionArt();
   };
   await cdp('Runtime.enable');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 950, deviceScaleFactor: 1, mobile: false });
@@ -211,6 +222,11 @@ try {
   await click('[data-action="demo"][data-id="owner"]');
   await wait(select('.chart') + ' != null');
   await screenshot('dashboard-desktop');
+  await checkSectionArt();
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('.sidebar .nav-group > span')].map(el=>el.textContent)`),['Academic','Operations','Institute']);
+  assert.equal(await evaluate(`document.querySelector('.sidebar nav > :first-child').getAttribute('href')`),'#dashboard');
+  assert.ok(await evaluate(`parseFloat(getComputedStyle(document.querySelector('.page-heading p')).fontSize)>14`));
+  assert.ok(await evaluate(`(async()=>{const art=new Image();art.src='/workspace-watermarks.webp';await art.decode();return art.naturalWidth===960 && art.naturalHeight===720;})()`));
   await click('[data-action="briefing"]');
   await click('[data-modal-form] button[type="submit"]');
   await wait('document.querySelector("dialog").innerText.includes("Database summary")');
@@ -231,6 +247,10 @@ try {
   await navigate('batches', 'Batches');
   await navigate('timetable', 'Timetable');
   await navigate('attendance', 'Attendance');
+  await screenshot('attendance-desktop');
+  await click('[data-action="theme"]');
+  await screenshot('attendance-dark');
+  await click('[data-action="theme"]');
   await click('[data-action="attendance-select"]');
   await wait(select('.roster-form') + ' != null');
   await navigate('fees', 'Fees & receipts');
@@ -239,6 +259,7 @@ try {
   await evaluate(`{const f=document.querySelector('[data-modal-form]'); f.elements.studentId.selectedIndex=1; f.elements.amount.value='123.45'; f.elements.reference.value='UI-FICTIONAL'; f.requestSubmit()}`);
   await wait(select('.receipt-document') + ' != null');
   assert.ok(await evaluate('document.querySelector(".receipt-total").innerText.includes("123.45")'));
+  assert.ok(await evaluate(`getComputedStyle(document.querySelector('.receipt-document .receipt-brand'),'::after').backgroundImage.includes('study-desk.webp')`));
   await click('[data-action="close"]');
   await click('[data-action="fee-tab"][data-id="payments"]');
   await click('[data-action="receipt"]');
@@ -346,6 +367,8 @@ try {
   await evaluate(`{const f=document.querySelector('#login-form');f.elements.email.value='registered@example.test';f.elements.password.value='Synthetic-Student-018';f.requestSubmit()}`);
   await wait('document.querySelector(".page-heading h1")?.textContent === "Learning portal"');
   assert.equal(await evaluate('document.querySelector(".portal-hero h2")?.textContent'),'Web Applicant');
+  await checkSectionArt();
+  assert.equal(new Set(sectionArt.values()).size,12,'Each workspace page has a distinct illustration');
   assert.match(await evaluate('document.querySelector(".portal-hero .eyebrow")?.textContent'),/Class VI · VZ-/);
   await navigate('learning','Learning');
   assert.ok(await evaluate('!document.body.innerText.includes("Browser practice exam")'));

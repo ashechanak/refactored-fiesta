@@ -1,20 +1,20 @@
 import { brand, button, cap, currency, dt, empty, esc, field, heroArt, icon, initials, linkButton, monthLabel, number, options, person, shortTime, status, table } from './ui.js';
 
 const definitions = [
-  ['learning','Learning','school','owner administrator faculty student parent','Academic'],
-  ['dashboard', 'Overview', 'grid', 'owner', 'Operations'],
-  ['portal', 'Overview', 'grid', 'parent student', 'Workspace'],
+  ['dashboard', 'Overview', 'grid', 'owner', null],
+  ['portal', 'Overview', 'grid', 'parent student', null],
   ['admissions', 'Admissions', 'admissions', 'owner receptionist', 'Operations'],
-  ['students', 'Students', 'users', 'owner faculty receptionist', 'Operations'],
-  ['batches', 'Batches', 'layers', 'owner faculty receptionist', 'Operations'],
-  ['timetable', 'Timetable', 'calendar', 'owner faculty', 'Operations'],
-  ['attendance', 'Attendance', 'attendance', 'owner faculty', 'Operations'],
+  ['students', 'Students', 'users', 'owner faculty receptionist', 'Academic'],
+  ['batches', 'Batches', 'layers', 'owner faculty receptionist', 'Academic'],
+  ['timetable', 'Timetable', 'calendar', 'owner faculty', 'Academic'],
+  ['attendance', 'Attendance', 'attendance', 'owner faculty', 'Academic'],
   ['fees', 'Fees & receipts', 'wallet', 'owner accountant', 'Operations'],
   ['reports', 'Reports', 'report', 'owner accountant faculty receptionist', 'Institute'],
   ['notices', 'Notifications', 'bell', 'owner student parent faculty receptionist accountant', 'Institute'],
   ['settings', 'Settings', 'settings', 'owner', 'Institute'],
+  ['learning','Learning','school','owner administrator faculty student parent','Academic'],
 ];
-export const pagesFor = role => definitions.filter(row => row[3].split(' ').includes(role) || (role==='administrator' && row[0]!=='settings' && row[3].split(' ').includes('owner'))).sort((a,b)=>Number(a[0]==='learning')-Number(b[0]==='learning'));
+export const pagesFor = role => definitions.filter(row => row[3].split(' ').includes(role) || (role==='administrator' && row[0]!=='settings' && row[3].split(' ').includes('owner')));
 const roleLabel = role => role === 'owner' ? 'Institute owner' : cap(role);
 
 export function loginView(session,entry='') {
@@ -52,12 +52,12 @@ export function shell(state, content) {
   const pages = pagesFor(user.role);
   const active = pages.find(row => row[0] === page);
   const navigate = row => `<a href="#${row[0]}" class="nav-link${row[0] === page ? ' active' : ''}"${row[0] === page ? ' aria-current="page"' : ''}>${icon(row[2], 18)}<span>${row[1]}</span></a>`;
-  const groups = [...new Set(pages.map(row => row[4]))];
+  const groups = ['Academic','Operations','Institute'].filter(group => pages.some(row => row[4] === group));
   const mobile = pages.filter(row => ['dashboard', 'portal', 'students', 'admissions', 'timetable', 'fees', 'attendance'].includes(row[0])).slice(0, 4);
   return `<div class="layout">
     <aside class="sidebar" id="sidebar">${brand(institute)}
       <div class="academy"><span class="academy-icon">${icon('school', 19)}</span><div><strong>${esc(institute.name)}</strong><small>${esc(roleLabel(user.role))}</small></div></div>
-      <nav aria-label="Main navigation">${groups.map(group => `<div class="nav-group"><span>${esc(group)}</span>${pages.filter(row => row[4] === group).map(navigate).join('')}</div>`).join('')}</nav>
+      <nav aria-label="Main navigation">${pages.filter(row => !row[4]).map(navigate).join('')}${groups.map(group => `<div class="nav-group"><span>${esc(group)}</span>${pages.filter(row => row[4] === group).map(navigate).join('')}</div>`).join('')}</nav>
       <div class="sidebar-bottom">${session.demo ? '<div class="environment"><i></i> Demo workspace</div>' : ''}<div class="profile">
         <span class="profile-avatar">${esc(initials(user.name))}</span><span><strong>${esc(user.name)}</strong><small>${esc(roleLabel(user.role))}</small></span>
         <button class="icon-button" data-action="logout" title="Sign out" aria-label="Sign out">${icon('logout', 17)}</button></div>
@@ -69,7 +69,7 @@ export function shell(state, content) {
       <a href="#notices" class="icon-button bell" aria-label="Notifications" title="Notifications">${icon('bell', 18)}</a><span class="top-avatar" title="${esc(user.name)}">${esc(initials(user.name))}</span>
       <button type="button" class="header-signout" data-action="logout">${icon('logout',16)}Sign out</button>
     </div></header>
-    <main class="main-content" id="main-content">${content}</main></div>
+    <main class="main-content" id="main-content" data-section="${esc(page)}">${content}</main></div>
     <nav class="mobile-bottom" aria-label="Quick navigation">${mobile.map(navigate).join('')}<button type="button" class="nav-link" data-action="menu">${icon('menu', 19)}<span>Menu</span></button></nav>
   </div>`;
 }
