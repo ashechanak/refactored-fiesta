@@ -1,5 +1,5 @@
 import { attendanceRate, institute, listCatalogue, listSchedule, localDate, notices } from './core.mjs';
-import { addDays, period, shiftMonth } from './validation.mjs';
+import { check, addDays, period, shiftMonth } from './validation.mjs';
 
 export function directory(store, actor) {
   if (actor.role === 'accountant') return {
@@ -134,14 +134,16 @@ export function dashboard(store, actor, month, filters = {}) {
   };
 }
 
-export function familyPortal(store, actor) {
+export function familyPortal(store, actor, requested) {
   const t = actor.tenant;
   const day = localDate(store, actor);
   const children = store.all(`SELECT s.id,s.name,s.number,s.status,c.name AS class_name FROM student_access a
     JOIN students s ON (s.tenant,s.id)=(a.tenant,a.student_id) JOIN catalogue c ON (c.tenant,c.id)=(s.tenant,s.class_id)
     WHERE a.tenant=? AND a.user_id=? ORDER BY s.name`, t, actor.id);
+  const selectedId = requested || children[0]?.id;
+  if (requested) check(children.some(c => c.id === requested),'Student profile unavailable.',404);
   const historyFrom = shiftMonth(day, -2) + '-01';
-  for (const child of children) {
+  for (const child of children.filter(c => requested === undefined || c.id === selectedId)) {
     child.schedule = store.all(`SELECT DISTINCT s.id,s.date,s.starts,s.ends,s.status,s.label,b.name AS batch,r.name AS room
       FROM class_sessions s JOIN enrolments e ON (e.tenant,e.batch_id)=(s.tenant,s.batch_id)
       JOIN batches b ON (b.tenant,b.id)=(s.tenant,s.batch_id)
@@ -158,5 +160,5 @@ export function familyPortal(store, actor) {
     child.payments = store.all(`SELECT id,receipt_number,received_on,method,amount_paise,reversed_at FROM payment_balances
       WHERE tenant=? AND student_id=? ORDER BY received_on DESC,created_at DESC`, t, child.id);
   }
-  return { day, children, notices: notices(store, actor) };
+  return { day, selectedId, children, notices: notices(store, actor) };
 }

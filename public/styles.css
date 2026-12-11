@@ -109,7 +109,7 @@ h1, h2, h3, p { margin: 0; }
 [data-section="reports"] { --art-position: 100% 50%; }
 [data-section="notices"] { --art-position: 0% 100%; }
 [data-section="settings"] { --art-position: 33.333333% 100%; }
-[data-section="learning"] { --art-position: 66.666667% 100%; }
+[data-section="classroom"], [data-section="learning"] { --art-position: 66.666667% 100%; }
 [data-section="portal"] { --art-position: 100% 100%; }
 .page-heading h1 { font-size: clamp(1.625rem, 2.75vw, 2.1875rem); letter-spacing: -.045em; line-height: 1.12; font-weight: 720; }
 .page-heading p { font-size: 0.8125rem; margin-top: 6px; color: var(--muted); }
@@ -427,3 +427,13 @@ dialog::backdrop { background: #14203c7d; }
   .print-document thead { display: table-header-group; }
 }
 .app-update{position:fixed;inset:auto 1rem 1rem;z-index:90;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.6rem;background:#14233b;color:white;border-radius:.6rem;padding:.75rem;box-shadow:0 5px 22px #07112044}.app-update button{color:#102039;background:#f5e7c5;padding:.4rem .8rem;border:0;border-radius:.35rem}
+
+.family-overview,.family-section{padding:clamp(.9rem,2vw,1.5rem);overflow-wrap:anywhere}
+.family-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1rem;margin-top:1rem}
+.family-card{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;min-width:0;padding:1rem;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:.75rem;background:var(--surface-muted)}
+.family-card:nth-child(2){border-top-color:#42a391}.family-card:nth-child(3){border-top-color:#d1a451}.family-card:nth-child(4){border-top-color:#9b83c0}
+.family-card h3,.family-card p,.family-section h4{margin:0}.family-card button,.family-card a{margin-top:auto}
+.family-section details,.family-card details{padding:.35rem 0}.family-section summary,.family-card summary,.lab-notebook a{cursor:pointer;text-underline-offset:.2em}
+.family-section summary,.family-card summary{padding:.4rem 0;font-weight:600}.family-section article{margin-block:.8rem}
+.family-events{padding-left:1.3rem}.family-events li{padding:.25rem .3rem}.family-events li::marker{color:var(--accent)}
+@media(max-width:600px){.family-cards{grid-template-columns:1fr}.family-section summary,.family-card summary{min-height:2.75rem}.family-card .button{min-height:2.75rem}}

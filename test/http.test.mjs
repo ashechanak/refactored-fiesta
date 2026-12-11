@@ -41,6 +41,22 @@ test('Private endpoints require authentication and public session omits personal
   assert.equal(session.demo,true);
   assert.equal(session.institute.address,undefined);
 });
+test('Family overview returns details for the selected linked child only',async()=>{
+  const list=await (await as('parent','/api/portal')).json();
+  for(const child of list.children){
+    const result=await as('parent','/api/portal?child='+child.id);
+    assert.equal(result.status,200);
+    const data=await result.json();
+    assert.equal(data.selectedId,child.id);
+    assert.ok(data.insights.week.start);
+    assert.ok(data.children.every(c=>c.id===child.id||(!c.invoices&&!c.schedule&&!c.attendance)));
+  }
+  const other=store.all('SELECT id FROM students').find(c=>!list.children.some(link=>link.id===c.id));
+  assert.equal((await as('parent','/api/portal?child='+other.id)).status,404);
+  assert.equal((await as('student','/api/portal?child='+other.id)).status,404);
+  assert.equal((await as('parent','/api/home-questions')).status,403);
+  assert.equal((await connect('/api/portal?child='+list.selectedId)).status,401);
+});
 test('Student and parent direct receipt URLs enforce child ownership', async () => {
   for (const role of ['student','parent']) {
     const data = await (await as(role,'/api/portal')).json();

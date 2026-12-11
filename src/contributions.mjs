@@ -28,7 +28,7 @@ export function reviewProject(s,a,id,b){
     }else{
       check(project.status==='Submitted','This project has already been reviewed.',409);
       const status=choice(b.decision,['Returned','Reviewed'],'Decision'),feedback=str(b.feedback,'Feedback',{max:1500});
-      s.run('UPDATE contributions SET status=?,feedback=? WHERE tenant=? AND id=?',status,feedback,a.tenant,id);
+      s.run('UPDATE contributions SET status=?,feedback=?,reviewed_at=? WHERE tenant=? AND id=?',status,feedback,new Date().toISOString(),a.tenant,id);
     }
     return {ok:true};
   });

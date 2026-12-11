@@ -314,14 +314,16 @@ export function settingsView(state, syllabuses = []) {
     ${table(['Name', 'Email', 'Role','Access','Action'], accounts.map((row, i) => [person(row.name, '', i), esc(row.email), esc(roleLabel(row.role)), row.active?'Enabled':'Disabled',row.role==='owner'?'—':action(row.active?'Disable':'Enable','account-access',row.id)]))}</section>`;
 }
 
+import {familyView} from './family.js';
 export function portalView(state, data) {
-  const selected = data.children.find(row => row.id === state.childId) || data.children[0];
+  const selected = data.children.find(row => row.id === data.selectedId) || data.children[0];
   const childControl = data.children.length > 1 ? `<label class="month-control"><span class="sr-only">Student</span><select data-change="child">${options(data.children, selected.id)}</select></label>` : '';
   if (!selected) return `${heading('Learning portal', 'Your institute manages account links.')}<section class="panel">${empty('No student profile is linked to this account.', 'users')}</section>`;
   const due = selected.invoices.reduce((sum, row) => sum + row.amount_paise - row.paid_paise - row.credit_paise, 0);
   return `${heading(state.session.user.role === 'parent' ? 'Family portal' : 'Learning portal', 'Your classes, attendance and fee history.', childControl)}
   <section class="hero portal-hero"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name)} · ${esc(selected.number)}</span><h2>${esc(selected.name)}</h2>
     <p>${esc(state.session.institute.name)}</p></div>${heroArt()}</section>
+  ${familyView(data.insights,selected,state.session.user.role)}
   <div class="summary-strip"><div><small>Upcoming classes</small><strong>${selected.schedule.filter(row => row.status === 'scheduled').length}</strong></div><div><small>Recent attendance</small><strong>${selected.rate === null ? '—' : selected.rate + '%'}</strong></div><div><small>Outstanding fees</small><strong>${currency(due)}</strong></div></div>
   <div class="dashboard-grid"><section class="panel">${subhead('Upcoming classes', 'Next 30 days')}
     ${table(['Date', 'Class', 'Starts', 'Room', 'Status'], selected.schedule.map(row => [esc(dt(row.date)), esc(row.batch), esc(shortTime(row.starts)), text(row.room), status(row.status)]), 'No upcoming classes.')}

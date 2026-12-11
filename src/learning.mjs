@@ -42,7 +42,7 @@ export function learningBoard(s,a) {
     WHERE r.tenant=? AND i.batch_id IN (SELECT value FROM json_each(?)) ${familyScope}`;
   const now=iso();
   s.run('UPDATE exam_attempts SET submitted_at=expires_at WHERE tenant=? AND submitted_at IS NULL AND expires_at<=?',a.tenant,now);
-  const submissions=s.all(`SELECT r.item_id,r.student_id,st.name AS student,r.body,r.marks,r.feedback,r.submitted_at
+  const submissions=s.all(`SELECT r.item_id,r.student_id,st.name AS student,r.body,r.marks,r.feedback,r.submitted_at,r.graded_at
     FROM learning_submissions r ${related} ORDER BY r.submitted_at DESC`,...args);
   const attempts=s.all(`SELECT r.item_id,r.student_id,st.name AS student,CASE WHEN r.submitted_at IS NOT NULL THEN r.score END AS score,
     r.max_marks,r.expires_at,r.submitted_at FROM exam_attempts r ${related} ORDER BY r.started_at DESC`,...args);
@@ -115,13 +115,31 @@ export function submitAssignment(s,a,id,input) {
   return {id};
 }
 
+export function reviseAssignment(s,a,id,input) {
+  const student=learnerId(s,a), item=scopedItem(s,a,id,'assignment');
+  const ref=str(input.id,'Request ID'),body=str(input.body,'Revised answer',{max:20000});
+  check(/^[a-f0-9-]{36}$/.test(ref),'Invalid request ID.');
+  return s.transaction(()=>{
+    const key=[a.tenant,id,student],previous=s.one('SELECT revised_body FROM assignment_revisions WHERE tenant=? AND item_id=? AND student_id=? AND id=?',...key,ref);
+    if(previous){check(previous.revised_body===body,'Request already used.',409);return {id};}
+    const row=s.one('SELECT * FROM learning_submissions WHERE tenant=? AND item_id=? AND student_id=?',...key);
+    check(row&&row.marks!==null&&row.feedback&&row.graded_at===(input.gradedAt??null),'Reopen the current assessment before revising.',409);
+    const now=iso();
+    check(now<=item.due_at,'The submission deadline has passed.',409);
+    check(body!==row.body,'Update the answer using the feedback.');
+    s.run('INSERT INTO assignment_revisions VALUES(?,?,?,?,?,?,?,?,?,?)',...key,ref,row.body,row.marks,row.feedback,row.graded_at,body,now);
+    s.run("UPDATE learning_submissions SET body=?,submitted_at=?,marks=NULL,feedback='',graded_at=NULL WHERE tenant=? AND item_id=? AND student_id=?",body,now,...key);
+    return {id};
+  });
+}
+
 export function gradeAssignment(s,a,id,input) {
   check(isStaff(a),'Teaching access is required.',403);
   const item=scopedItem(s,a,id,'assignment');
   const marks=whole(input.marks,'Marks',0,item.max_marks);
   const feedback=str(input.feedback,'Feedback',{optional:true,max:3000});
   return s.transaction(()=>{
-    const result=s.run('UPDATE learning_submissions SET marks=?,feedback=? WHERE tenant=? AND item_id=? AND student_id=?',marks,feedback,a.tenant,id,str(input.studentId,'Student'));
+    const result=s.run('UPDATE learning_submissions SET marks=?,feedback=?,graded_at=? WHERE tenant=? AND item_id=? AND student_id=?',marks,feedback,iso(),a.tenant,id,str(input.studentId,'Student'));
     check(result.changes,'Submission not found.',404);
     audit(s,a,'graded','assignment',id,'Assignment graded',{studentId:input.studentId,marks});
     return {id,marks};

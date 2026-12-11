@@ -26,6 +26,7 @@ function itemActions(item, data, role) {
     const submission = role === 'student' && data.submissions.find(row => row.item_id === item.id);
     const closed = item.due_at && new Date(item.due_at).getTime() <= Date.now();
     const canSubmit = role === 'student' && !closed && !submission;
+    if (!closed && submission?.marks!=null && submission.feedback) return action('Revise after feedback','revise',item.id);
     return action(canSubmit ? 'Submit work' : 'View instructions', canSubmit ? 'submit' : 'read', item.id);
   }
   if (role !== 'student') return action('View details', 'read', item.id);
@@ -264,6 +265,12 @@ export async function learningAction(actionName, id, ctx) {
   if (actionName === 'learn-read') showDialog(item.title, item.batch,
     textBlock(item.body || 'Multiple-choice examination.') + (item.challenge?'<p>'+esc(item.challenge)+' · '+esc(localTime(item.opens_at))+' – '+esc(localTime(item.closes_at))+'</p>':'') + (item.due_at ? '<p>Deadline · ' + esc(localTime(item.due_at)) + '</p>' : '')
     + (item.kind === 'exam' ? '<p>' + esc(item.minutes) + ' minutes · ' + esc(item.max_marks) + ' marks</p>' : ''));
+  if (actionName === 'learn-revise' && role==='student') {
+    const row=data.submissions.find(r=>r.item_id===id),ref=crypto.randomUUID();
+    if(row) showDialog(item.title,'Revise your answer using your teacher’s feedback.',textBlock(row.feedback)+field('Revised answer','body',{type:'textarea',value:row.body,maxlength:12000}),{
+      label:'Submit revision',submit:async b=>{await api(endpoint(id)+'/revise','POST',{body:b.body,id:ref,gradedAt:row.graded_at});notice('Revision sent for assessment.');}
+    });
+  }
   if (actionName === 'learn-submit' && role === 'student') showDialog(item.title, item.batch,
     textBlock(item.body) + field('Your answer', 'body', { type: 'textarea', maxlength: 12000 }), {
       label: 'Submit assignment', submit: async values => {

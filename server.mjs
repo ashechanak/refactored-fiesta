@@ -8,12 +8,13 @@ import { authenticate, getUser, logout, sessionSeconds,changeAccess } from './sr
 import { openStore } from './src/db.mjs';
 import * as core from './src/core.mjs';
 import { csv, ics, xlsx } from './src/exports.mjs';
-import { dashboard, directory, familyPortal, feeRegister } from './src/read.mjs';
+import { dashboard, directory, feeRegister } from './src/read.mjs';
 import { report } from './src/reports.mjs';
 import { briefing } from './src/briefing.mjs';
 import { renderWebsite } from './src/website.mjs';
 import { syllabusForCourse, savePublication, withdrawPublication } from './src/published-syllabuses.mjs';
 import {collectionKind,collectionPath} from './src/collections.mjs';
+import {familyDashboard,passportReflections,saveReflection,teachingSessions,saveHomeQuestion} from './src/family-learning.mjs';
 import {classroom,addNote} from './src/classroom-notes.mjs';
 import {acceptFeedback,feedbackDesk,moderate} from './src/feedback.mjs';
 import {scholarships,applyScholarship,awardDesk,decide} from './src/scholarships.mjs';
@@ -49,6 +50,7 @@ const assets = {
   '/projects.js':['projects.js','text/javascript; charset=utf-8'],
   '/passport.js':['passport.js','text/javascript; charset=utf-8'],
   '/editor.js':['editor.js','text/javascript; charset=utf-8'],
+  ...Object.fromEntries(['family.js','lab-models.js','lab-notebook.js'].map(file=>['/'+file,[file,'text/javascript; charset=utf-8']])),
   '/discovery.js':['discovery.js','text/javascript; charset=utf-8'],
   '/study-desk.webp':['study-desk.webp','image/webp'],
   '/workspace-watermarks.webp':['workspace-watermarks.webp','image/webp'],
@@ -97,6 +99,10 @@ async function body(req,limit=128*1024) {
 
 const route = (method, path, roles, operate) => ({ method, path, roles, operate });
 const routes = [
+  route('POST', /^\/api\/lab-reflections$/,['student'],({s,a,b})=>saveReflection(s,a,b)),
+  route('GET', /^\/api\/home-questions$/,academic,({s,a})=>teachingSessions(s,a)),
+  route('POST', /^\/api\/home-questions$/,academic,({s,a,b})=>saveHomeQuestion(s,a,b)),
+  route('POST', /^\/api\/learning\/items\/([\w-]+)\/revise$/,['student'],({s,a,id,b})=>learning.reviseAssignment(s,a,id,b)),
   route('GET', /^\/api\/classroom$/, [...academic,'parent'],({s,a})=>classroom(s,a)),
   route('POST', /^\/api\/classroom$/, [...academic,'parent'],({s,a,b})=>addNote(s,a,b)),
   route('POST', /^\/api\/scholarships$/,['student'],({s,a,b})=>applyScholarship(s,a,b)),
@@ -105,7 +111,7 @@ const routes = [
   route('POST', /^\/api\/projects$/, ['student'],({s,a,b})=>sendProject(s,a,b)),
   route('POST', /^\/api\/projects\/([\w-]+)$/, academic,({s,a,id,b})=>reviewProject(s,a,id,b)),
   route('POST', /^\/api\/mentor$/,['student'],({s,a,b})=>tutor(s,a,b)),
-  route('GET', /^\/api\/passport$/,['student'],({s,a})=>({...passport(s,a),mentor:mentorDesk(s,a),scholarships:scholarships(s,a)})),
+  route('GET', /^\/api\/passport$/,['student'],({s,a})=>({...passport(s,a),reflections:passportReflections(s,a),mentor:mentorDesk(s,a),scholarships:scholarships(s,a)})),
   route('POST', /^\/api\/passport$/,['student'],({s,a,b})=>plan(s,a,b)),
   route('POST', /^\/api\/passport\/([\w-]+)$/,['student'],({s,a,id})=>finish(s,a,id)),
   route('GET', /^\/api\/editorial$/,owner,({s,a})=>({pages:websiteLibrary(s,a.tenant,true),layout:layout(s,a.tenant),awards:awardDesk(s,a),feedback:feedbackDesk(s,a),kinds,enquiries:s.all('SELECT id,name,email,phone,purpose,message,status FROM website_enquiries WHERE tenant=? ORDER BY created_at DESC',a.tenant)})),
@@ -134,7 +140,7 @@ const routes = [
   route('POST', /^\/api\/learning\/items\/([\w-]+)\/answers$/, ['student'], ({s,a,id,b})=>learning.saveExam(s,a,id,b)),
   route('GET', /^\/api\/directory$/, staff, ({ s, a }) => directory(s, a)),
   route('GET', /^\/api\/dashboard$/, owner, ({ s, a, month, q }) => dashboard(s, a, month, Object.fromEntries(q))),
-  route('GET', /^\/api\/portal$/, family, ({ s, a }) => familyPortal(s, a)),
+  route('GET', /^\/api\/portal$/, family, ({ s, a, q }) => familyDashboard(s,a,q.get('child'))),
   route('GET', /^\/api\/notices$/, null, ({ s, a }) => core.notices(s, a)),
   route('POST', /^\/api\/notices$/, owner, ({ s, a, b }) => core.publishNotice(s, a, b)),
   route('POST', /^\/api\/settings$/, ['owner'], ({ s, a, b }) => core.saveBrand(s, a, b)),

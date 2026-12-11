@@ -1,3 +1,4 @@
+import {familyAction} from './family.js';
 import {classroomView,classroomAction} from './classroom.js';
 import {projectsView,projectAction} from './projects.js';
 import {passportView,passportAction} from './passport.js';
@@ -130,7 +131,7 @@ async function render() {
     if (page === 'dashboard') data = await api(endpoint('/api/dashboard', { month: state.month, ...state.filters }));
     if (page === 'fees') data = await api(endpoint('/api/fees', { month: state.month }));
     if (page === 'notices') data = await api('/api/notices');
-    if (page === 'portal') data = await api('/api/portal');
+    if (page === 'portal') data = await api(endpoint('/api/portal',{child:state.childId}));
     if (page === 'learning'||page==='arena') data = await api('/api/learning');
     if(page==='classroom')data=await api('/api/classroom');
     if(page==='projects')data=await api('/api/projects');
@@ -396,6 +397,7 @@ function bindSyllabusUpload(form,path='/api/syllabuses/import',content=form.elem
 }
 
 async function handle(action, id) {
+  if(action.startsWith('family-'))return familyAction(action,id,{state,api,showDialog,notice,render});
   if(action==='classnote-new')return classroomAction(id,{state,api,showDialog,notice});
   if(action.startsWith('project-'))return projectAction(action,id,{state,api,showDialog,notice});
   if(action.startsWith('passport-')) return passportAction(action,id,{state,api,showDialog,notice,render,bindSyllabusUpload});

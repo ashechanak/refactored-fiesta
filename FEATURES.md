@@ -11,6 +11,8 @@
 | Monthly fees | Tested | Idempotent invoicing, paise arithmetic, partial collections, credits, advances, later allocations, reference checks, full reversals and academic-year register. |
 | Payment receipts | Tested | Unique receipt number, verification reference, balance at collection, printable preview, PDF through browser print, family access checks. |
 | Owner command centre | Tested | Current roster, monthly financial trends, admissions, classes, attendance, recent operations, reporting month and segment filters. |
+| Family learning dashboards | Implemented | My Day opens the next class, due assignment and saved material or goal. My Child This Week, lesson questions and the progress timeline use the selected linked child. Educators publish English, Hindi and Bengali question-and-explanation pairs from Classroom notes. |
+| Discovery Lab notebook | Implemented | A signed-in student records a prediction, changes a model parameter and saves the result and explanation to Learning Passport. Assessed assignments with feedback can be revised before the deadline. |
 | Portals | Tested | Student records and multi-child parent switching, scoped schedules, attendance, invoices, receipt history and notices. |
 | In-app notifications | Tested | Owner-authored announcements and role-based audience selection. |
 | Exports | Tested | Excel workbooks, CSV, calendar files and browser-generated PDFs. Eight register types. |
