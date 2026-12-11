@@ -2,6 +2,12 @@
 
 9 December 2026. All application writes in these checks used fictional records in isolated local databases. This review covers the transformation branch. It does not certify Railway, an external provider, or legal compliance.
 
+## Family learning release on 11 December 2026
+
+Railway deployment `3d61690c-2d57-447f-a82f-01f099d8b1a2` reached SUCCESS on the existing production service. It serves commit `2cfe5ac` from `feature/family-learning`. Startup confirmed the volume at `/app/data` and a verified SQLite recovery snapshot before migration 022.
+
+All 54 automated tests and the production build passed. Local Chromium tests used fictional records for the student and parent workflows, with dashboard layout checks at 320, 390 and 430 CSS pixels. Tests exercised a shared class with two separate families, a multi-child parent, an unlinked parent and a second institute. The live check verified the public login pages at 390 CSS pixels, the installation manifest, health, eight released JavaScript assets and authentication on three private routes. Private production records were not used. The GitHub publishing credential was unavailable, so the release was uploaded directly to Railway. The connected GitHub branch still needs to be reconciled before a GitHub-triggered deployment.
+
 ## Mobile production release on 9 December 2026
 
 The owner approved publishing to the existing Railway service. Revision 4755602 was uploaded directly from the reviewed source using the authenticated Railway CLI. Deployment 1d0c47a7-d910-4bfc-9042-e3cfa309e01f reached SUCCESS. GitHub master was not updated. Before a future GitHub-triggered release, reconcile the mobile release branch into the connected branch by a reviewed merge.
