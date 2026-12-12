@@ -29,3 +29,23 @@ test('Railway verifies a recoverable snapshot before upgrading an existing volum
   const migrated=openStore(env.VEDZORA_DB);migrated.db.close();
   assert.equal(await backupBeforeUpgrade(env),undefined);
 });
+
+test('The contact upgrade targets the academy once and preserves subsequent settings',()=>{
+  const path=join(mkdtempSync(join(tmpdir(),'vedzora-phone-')),'academy.sqlite');
+  const store=openStore(path);
+  try {
+    for (const tenant of ['vedzora','different']) {
+      store.run("INSERT INTO institutes(id,name,tagline,timezone,accent,contact) VALUES (?, 'Test','','Asia/Kolkata','#3759d7','0000000731')",tenant);
+    }
+    store.run("DELETE FROM schema_migrations WHERE version='023_academy_phone.sql'");
+  } finally {store.db.close();}
+  const upgraded=openStore(path);
+  try {
+    assert.equal(upgraded.one("SELECT contact FROM institutes WHERE id='vedzora'").contact,'8240777796');
+    assert.equal(upgraded.one("SELECT contact FROM institutes WHERE id='different'").contact,'0000000731');
+    upgraded.run("UPDATE institutes SET contact='0000011731' WHERE id='vedzora'");
+  } finally {upgraded.db.close();}
+  const reopened=openStore(path);
+  try {assert.equal(reopened.one("SELECT contact FROM institutes WHERE id='vedzora'").contact,'0000011731');}
+  finally {reopened.db.close();}
+});

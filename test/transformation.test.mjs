@@ -223,3 +223,28 @@ test('HTTP permissions, enquiries and public image lifecycle',async t=>{
   assert.equal((await fetch(origin+'/collection/faq')).status,200);
   assert.doesNotMatch(await (await fetch(origin+'/library')).text(),/family@example.test/);
 });
+
+test('Public demo requests are validated, retry-safe and visible to the academy only',async t=>{
+  const {s,owner,actor}=fixture(t);
+  const {enquire}=await import('../src/editorial.mjs');
+  const request={visit:true,requestId:randomUUID(),name:'Test Family',phone:'0000012345',purpose:'Book a demonstration',grade:'ix',subject:'English',message:'Friday evening',consent:true};
+  for(const change of [{grade:'unknown'},{consent:false},{phone:''},{subject:' '},{website:'spam'}]){
+    assert.throws(()=>enquire(s,owner.tenant,{...request,...change}),e=>e.status===400);
+  }
+  assert.deepEqual(enquire(s,owner.tenant,request),{received:true});
+  assert.deepEqual(enquire(s,owner.tenant,request),{received:true});
+  assert.throws(()=>enquire(s,owner.tenant,{...request,subject:'Science'}),e=>e.status===409);
+  const rows=s.all('SELECT name,message FROM website_enquiries WHERE tenant=?',owner.tenant);
+  assert.equal(rows.length,1);
+  assert.match(rows[0].message,/Class IX.*English.*Friday evening/);
+  const privateItem=publishLearning(s,owner,{kind:'material',title:'Private classroom resource',body:'Private classroom text',batchId:learningBoard(s,actor('student')).batches[0].id});
+  assert.ok(privateItem.id);
+  const app=createApp(s);
+  await new Promise(ready=>app.listen(0,'127.0.0.1',ready));
+  t.after(()=>app.close());
+  const origin='http://127.0.0.1:'+app.address().port;
+  const page=await (await fetch(origin+'/free-study-material')).text();
+  assert.match(page,/Fractions of a set/);
+  assert.doesNotMatch(page,/Private classroom|Friday evening|Test Family/);
+  assert.equal((await fetch(origin+'/api/editorial')).status,401);
+});

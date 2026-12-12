@@ -55,6 +55,31 @@ export function savePage(s,a,b){
 }
 export function history(s,a,slug){editor(a);return s.all('SELECT revision,title,summary,body,kind,position,visible,publish_at,extras FROM website_revisions WHERE tenant=? AND slug=? ORDER BY revision DESC LIMIT 50',a.tenant,slug);}
 export const purposes=['General enquiry','Admissions','Request a callback','Book a demonstration'];
-export function enquire(s,tenant,b){check(!b.website&&b.consent===true,'Confirm your contact permission.');
- const phone=str(b.phone,'Phone',{optional:b.purpose!=='Request a callback',max:25});if(phone)check(/^\+?[0-9 ()-]+$/.test(phone)&&/^\d{7,15}$/.test(phone.replace(/\D/g,'')),'Enter a valid callback number.');
- s.run('INSERT INTO website_enquiries(tenant,id,name,email,purpose,message,created_at,phone) VALUES(?,?,?,?,?,?,?,?)',tenant,randomUUID(),str(b.name,'Name'),email(b.email),choice(b.purpose,purposes,'Purpose'),str(b.message,'Message',{max:1800}),new Date().toISOString(),phone);return {received:true};}
+export function enquire(s,tenant,b) {
+  check(!b.website && b.consent===true,'Confirm your contact permission.');
+  const purpose=choice(b.purpose,purposes,'Purpose');
+  const demo=purpose==='Book a demonstration';
+  const callback=purpose==='Request a callback';
+  const visit=b.visit===true;
+  check(!visit||demo||callback,'Choose a demo or callback.');
+  const phone=str(b.phone,'Phone',{optional:!demo&&!callback,max:25});
+  if(phone)check(/^\+?[0-9 ()-]+$/.test(phone)&&/^\d{7,15}$/.test(phone.replace(/\D/g,'')),'Enter a valid callback number.');
+  const name=str(b.name,'Name'), address=email(b.email,visit);
+  let message=str(b.message,'Message',{max:visit?400:1800,optional:visit});
+  if(visit&&demo) {
+    const grade=s.one("SELECT name FROM catalogue WHERE tenant=? AND kind='class' AND id=?",tenant,str(b.grade,'Class'));
+    check(grade,'Choose an available class.');
+    const subject=str(b.subject,'Subject',{max:100});
+    message=grade.name+' · '+subject+(message?' · Preferred time: '+message:'');
+  } else if(visit&&!message)message='Please call about admissions.';
+  const id=b.requestId??randomUUID();
+  check(typeof id==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id),'Invalid enquiry reference.');
+  const result=s.run('INSERT INTO website_enquiries(tenant,id,name,email,purpose,message,created_at,phone) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(tenant,id) DO NOTHING',
+    tenant,id,name,address,purpose,message,new Date().toISOString(),phone);
+  if(!result.changes) {
+    const same=s.one('SELECT 1 FROM website_enquiries WHERE tenant=? AND id=? AND name=? AND email=? AND purpose=? AND message=? AND phone=?',
+      tenant,id,name,address,purpose,message,phone);
+    check(same,'Request already received. Refresh to start another.',409);
+  }
+  return {received:true};
+}

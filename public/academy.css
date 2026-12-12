@@ -273,3 +273,85 @@ html[data-site-theme=dark]{color-scheme:dark;--paper:#111c2c;--ink:#faf9f6;--lin
 .app-update{position:fixed;inset:auto 1rem 1rem;z-index:90;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.6rem;background:#14233b;color:white;border-radius:.6rem;padding:.75rem;box-shadow:0 5px 22px #07112044}.app-update button{color:#102039;background:#f5e7c5;padding:.4rem .8rem;border:0;border-radius:.35rem}
 
 .lab-notebook{margin-top:1.2rem}.lab-notebook textarea{display:block;box-sizing:border-box;width:100%;min-height:5rem;margin-block:.4rem 1rem;font:inherit}.lab-notebook button,.lab-notebook a{margin-block:.4rem;min-height:2.75rem}.lab-notebook [role=status]{min-height:1.4em}
+
+/* Admissions and public learning */
+.btn.demo-link {
+  color: white; background: #c74616; border-color: #a8360a;
+  gap: .6rem; box-shadow: 0 3px 0 #852e0f; font-weight: 700;
+}
+.btn.demo-link:hover { background: #b73b10 }
+.hero .demo-link { background: #cc4611; border-color: #ff8858; box-shadow: 0 3px 0 #983e1b }
+.hero .hero-secondary { background: rgb(8 20 38 / .75) }
+.hero .hero-secondary:hover { background: #172f51 }
+.hero-copy .hero-secondary-links a { text-shadow: 0 1px 4px #04101e }
+.hero-copy .hero-secondary-links a:hover { color: white }
+.hero .hero-secondary-links { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .7rem; color: #fae1ac }
+.hero .hero-discovery { margin-top: .55rem; color: #d4e0f0; font-size: .92rem }
+.academy-phone,.welcome-support a,.contact-options a { font-weight: 650; text-decoration: underline; text-underline-offset: .2em }
+.academy-phone { white-space: nowrap; font-variant-numeric: tabular-nums }
+.contact-options,.welcome-support { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1rem }
+.contact-options { margin-top: 1rem }
+html:has(#admissions-welcome[open]) { overflow: hidden }
+#admissions-welcome {
+  padding: clamp(1.2rem,4vw,2rem); width: min(34rem,calc(100% - 1.75rem));
+  max-height: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain;
+  border: 0; border-radius: 1.4rem; color: var(--ink); background: var(--paper);
+  box-shadow: 0 22px 100px #020b1d55; text-align: center;
+}
+#admissions-welcome::backdrop { background: rgb(5 16 34 / .67); backdrop-filter: blur(3px) }
+.welcome-close {
+  position: absolute; top: .4rem; right: .4rem; border-radius: 50%; padding: 0;
+  color: var(--ink); font: 1.65rem/1 Arial,sans-serif; border: 0; background: transparent;
+  width: 2.75rem; height: 2.75rem;
+}
+.welcome-close:hover { background: var(--line) }
+.welcome-close:focus-visible { outline-offset: -4px }
+#welcome-title:focus { outline: none }
+.welcome-intro { display: grid; grid-template-columns: 1fr 34%; align-items: center; gap: .5rem; margin-top: .5rem; text-align: left }
+.counsellor { width: 100%; height: auto; display: block }
+.welcome-intro h2,.visit-intro h1 { font: 500 clamp(2rem,4vw,2.45rem)/1.08 Georgia,serif; letter-spacing: -.04em; margin-block: .55rem .8rem }
+.welcome-intro p,.visit-intro p { color: var(--muted) }
+.welcome-intro .eyebrow,.visit-intro .eyebrow { color: #186751 }
+[data-site-theme=dark] :is(.welcome-intro,.visit-intro) .eyebrow { color: #8bd7c3 }
+.welcome-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin: 1.45rem 0 }
+.welcome-actions .btn { padding-inline: .6rem }
+.welcome-support { justify-content: center; gap: .35rem; font-size: .96rem }
+.welcome-resources { font-size: .94rem; display: block; padding-top: 1rem; margin-top: 1.2rem; border-top: 1px solid var(--line) }
+.visit-page { display: grid; grid-template-columns: 1fr 1.15fr; align-items: start; gap: clamp(2rem,6vw,5rem); max-width: 62rem; padding-block: clamp(2rem,6vw,5rem) }
+.visit-intro h1 { font-size: clamp(2.5rem,5vw,4.25rem) }
+.visit-intro p+p { margin-top: 1rem }
+.visit-intro .counsellor { max-width: 13rem; margin: 1rem auto 0 }
+.form-card[data-visit] { display: grid; gap: 1.15rem }
+.form-card[data-visit] .consent { margin: .15rem 0 }
+.form-card[data-visit] [role=status]:empty { display: none }
+.form-card[data-visit] [role=status] { color: #993009 }
+.form-card.visit-received [role=status] { color: #146251; font-size: 1.2rem; font-weight: 600 }
+[data-site-theme=dark] .form-card[data-visit] :is(label,[role=status]) { color: var(--ink) }
+.free-material .library-filters { gap: .25rem 1rem; margin-bottom: 1rem }
+.free-material .library-filters label { flex: 1 1 10rem; min-width: 0; margin: .5rem 0; font-weight: 600 }
+.free-material .library-filters label:last-child { flex-grow: 2 }
+.free-material .library-filters :is(select,input) { min-width: 0; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: .5rem; min-height: 2.85rem; padding-inline: .75rem; font-weight: 400 }
+.free-material h2 { font: 500 1.65rem/1.2 Georgia,serif; margin: .5rem 0 }
+.free-material .editorial-grid { margin-block: 1rem }
+.free-material .story-card { border-top: 3px solid #428671; overflow-wrap: anywhere }
+.free-material .story-card:nth-child(3n+2) { border-top-color: #cf793f }
+.free-material .story-card:nth-child(3n+3) { border-top-color: #7487bf }
+.free-material .story-card small { font-weight: 650 }
+.free-material details { margin: auto 0 0; border-top: 1px solid var(--line) }
+.free-material summary { padding-block: .8rem; font-weight: 650 }
+@media (max-width: 720px) {
+  .visit-page { grid-template-columns: minmax(0,1fr); gap: 1.5rem }
+  .visit-intro .counsellor { display: none }
+  .hero .hero-secondary-links { gap: .4rem 1rem; font-size: .93rem }
+  .hero .hero-secondary-links:not(.hero-discovery) a { text-decoration: underline; text-underline-offset: .25em }
+  .hero .hero-links .btn { flex: 1 1 auto; min-height: 3rem }
+}
+@media (max-width: 520px) {
+  .welcome-actions { grid-template-columns: 1fr; margin: 1rem 0 1.35rem }
+  .welcome-intro { margin-top: 1.2rem }
+  .welcome-intro h2 { font-size: 1.9rem }
+  .welcome-intro p:not(.eyebrow) { font-size: .92rem }
+  .welcome-support { flex-direction: column; font-size: 1rem }
+  .welcome-support>a { padding-block: .35rem }
+  .welcome-resources { margin-top: .8rem }
+}

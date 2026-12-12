@@ -2,7 +2,9 @@ import {locale,contactMessages} from './locales.mjs';
 import {collection,collectionPath,collectionKind} from './collections.mjs';
 import {defaultLayout} from './home-layout.mjs';
 import {universe} from './universe.mjs';
-import {cards,article,listing,contact,explore} from './public-sections.mjs';
+import {freeMaterial} from './free-material.mjs';
+import {admissionPopup,demoLink,visitPage} from './visit.mjs';
+import {cards,article,listing,contact,explore,academyContact} from './public-sections.mjs';
 import {defaults} from './editorial.mjs';
 import { studios } from '../public/studios.js';
 import { courseParams, syllabusBoards } from './syllabuses.mjs';
@@ -44,9 +46,9 @@ function navigation(institute, syllabus, pages) {
   const group=(label,items)=>items.length?'<details class="nav-group"><summary>'+label+'</summary><div>'+items.join('')+'</div></details>':'';
   const byKind=names=>[...names.filter(k=>k!=='Academy'&&pages.some(p=>p.kind===k&&p.extras?.inMenu!==false)).map(k=>link(collectionPath(k),k)),...pages.filter(p=>names.includes(p.kind)&&p.slug!=='hero'&&p.extras?.inMenu!==false&&(p.kind==='Academy'||p.extras?.navLabel)).map(p=>link('/read/'+p.slug,p.extras?.navLabel||p.title))];
   const links=group('About',byKind(['Academy','Educators']))+
-    group('Academics',[link('/#courses','Find your class'),link('/admissions','Admissions'),...byKind(['FAQ'])])+
+    group('Academics',[link('/book-a-demo','Book a Demo'),link('/#courses','Find your class'),link('/admissions','Admissions'),...byKind(['FAQ'])])+
     group('Explore',[link('/explore','Discovery Lab'),link('/universe','Universe Explorer'),link('/#studio','Interactive Learning Studio'),...byKind(['Curiosity of the Day'])])+
-    group('Resources',[link('/library','Search the academy library'),...byKind(['Knowledge Vault','Open Classroom','Curiosity Journal'])])+
+    group('Resources',[link('/free-study-material','Free study material'),link('/library','Search the academy library'),...byKind(['Knowledge Vault','Open Classroom','Curiosity Journal'])])+
     group('Community',byKind(['Wall of Excellence','Voices of VEDZORA','Innovation Showcase','Life at VEDZORA','Future Horizons','Bulletin','Scholarships']))+
     link('/contact','Contact');
   return `<header class="mast"><div class="mast-inner"><div class="mast-identity">${brand(institute)}
@@ -118,11 +120,13 @@ function home(institute, courses, demo, catalogue,pages,blocks) {
   const heroPanel=`<section class="hero"><div class="wrap hero-grid"><div class="hero-copy">
     <p class="eyebrow gold">${html(hero?.body||institute.name)}</p><h1>${html(hero?.title||institute.name)}</h1>
     <p class="hero-description">${html(hero?.summary)}</p>
-    <div class="hero-links"><a class="btn gold-btn" href="#courses">Explore courses</a><a class="btn hero-secondary" href="/admissions">Apply for admission</a></div><p class="hero-secondary-links">${pages.some(p=>p.slug==='about')?'<a href="/read/about">Discover our story</a> · ':''}<a href="#studio">Experience interactive learning</a></p>
+    <div class="hero-links">${demoLink}<a class="btn hero-secondary" href="/free-study-material">Free study material</a></div>
+    <p class="hero-secondary-links"><a href="#courses">Explore courses</a><a href="/admissions">Apply for admission</a><a href="/request-callback">Request a call back</a></p>
+    <p class="hero-secondary-links hero-discovery">${pages.some(p=>p.slug==='about')?'<a href="/read/about">Discover our story</a> · ':''}<a href="#studio">Experience interactive learning</a></p>
   </div></div></section>`;
   const band=body=>body?'<section class="wrap editorial-band">'+body+'</section>':'';
   const sections={identity:band(cards(academic)),courses:courseList(courses,demo,catalogue),method:band(cards(pages.filter(p=>p.slug==='methodology'))),
-  studio:`<section class="studio-band" id="studio"><div class="wrap studio-layout"><div><p class="eyebrow gold">Interactive Learning Studio</p><h2>Follow your curiosity.</h2><a class="btn hero-secondary" href="/explore">Enter the Discovery Lab</a></div>${lesson()}</div></section>`,faculty:band(cards(rest.filter(p=>p.kind==='Educators'))),explore:band(`<h2>Explore science</h2><div class="editorial-grid"><article class="story-card"><h3><a href="/explore">Discovery Lab</a></h3><p>Test a prediction and compare it with a working model.</p></article><article class="story-card"><h3><a href="/universe">Universe Explorer</a></h3><p>Compare the distances of all eight planets from the Sun.</p></article></div>`),community:band(cards(rest.filter(p=>!['Educators','FAQ'].includes(p.kind)))+(rest.some(p=>p.kind==='FAQ')?'<h2>Frequently asked questions</h2>'+rest.filter(p=>p.kind==='FAQ').slice(0,3).map(p=>'<details><summary>'+html(p.title)+'</summary><p>'+html(p.body)+'</p></details>').join('')+'<a href="/collection/faq">All questions</a>':'')),admissions:admissionsGuide(),contact:band('<h2>Contact the academy</h2><a href="/contact">Send an enquiry or request a callback</a>'),portals:portalSection()};
+  studio:`<section class="studio-band" id="studio"><div class="wrap studio-layout"><div><p class="eyebrow gold">Interactive Learning Studio</p><h2>Follow your curiosity.</h2><a class="btn hero-secondary" href="/explore">Enter the Discovery Lab</a></div>${lesson()}</div></section>`,faculty:band(cards(rest.filter(p=>p.kind==='Educators'))),explore:band(`<h2>Explore science</h2><div class="editorial-grid"><article class="story-card"><h3><a href="/explore">Discovery Lab</a></h3><p>Test a prediction and compare it with a working model.</p></article><article class="story-card"><h3><a href="/universe">Universe Explorer</a></h3><p>Compare the distances of all eight planets from the Sun.</p></article></div>`),community:band(cards(rest.filter(p=>!['Educators','FAQ'].includes(p.kind)))+(rest.some(p=>p.kind==='FAQ')?'<h2>Frequently asked questions</h2>'+rest.filter(p=>p.kind==='FAQ').slice(0,3).map(p=>'<details><summary>'+html(p.title)+'</summary><p>'+html(p.body)+'</p></details>').join('')+'<a href="/collection/faq">All questions</a>':'')),admissions:admissionsGuide(),contact:band(`<h2>Contact the academy</h2><div class="contact-options"><a href="/contact">Send an enquiry</a><a href="/request-callback">Request a call back</a>${academyContact(institute)}</div>`),portals:portalSection()};
   return '<main id="main">'+heroPanel+blocks.filter(b=>b.visible).map(b=>sections[b.key]).join('')+'</main>';
 }
 
@@ -185,11 +189,12 @@ function syllabusPage({ course, boards, board, session, reading, publications, p
 
 export function renderWebsite({ institute, courses = [], catalogue = [], demo = false, origin, path = '/', syllabus, pages=defaults, language='en', blocks=defaultLayout, month }) {
   const academy = { ...institute, name: institute?.name || 'VEDZORA Academy' };
+  const isVisit = path === '/book-a-demo' || path === '/request-callback';
   const isAdmission = path === '/admissions';
   language=locale(language);
   const current=pages.find(p=>'/read/'+p.slug===path);
   const sectionKind=collectionKind(path);
-  const special=sectionKind||current?.extras?.[language+'Title']||current?.title||({'/contact':contactMessages[language].title,'/library':'Academy library','/explore':'Discovery Lab','/universe':'Universe Explorer','/courses':'Course directory','/studio':'Interactive Learning Studio','/portals':'Portal directory'})[path];
+  const special=sectionKind||current?.extras?.[language+'Title']||current?.title||({'/book-a-demo':'Book a Demo','/request-callback':'Request a call back','/free-study-material':'Free study material','/contact':contactMessages[language].title,'/library':'Academy library','/explore':'Discovery Lab','/universe':'Universe Explorer','/courses':'Course directory','/studio':'Interactive Learning Studio','/portals':'Portal directory'})[path];
   const pageTitle = special || (syllabus ? `${syllabus.course.class_name} ${syllabus.course.subject} syllabus · ${syllabus.board?.name || academy.name}` : isAdmission ? 'Online admissions' : 'Discover. Understand. Evolve.');
   const title = `${academy.name} | ${pageTitle}`;
   const description = current?.extras?.seo || current?.summary || (syllabus ? `${pageTitle} for ${syllabus.session}.` : isAdmission ? `Apply for admission to ${academy.name}. Choose the student’s class, board and academic session.` :
@@ -201,6 +206,7 @@ export function renderWebsite({ institute, courses = [], catalogue = [], demo = 
     if(canonical && language!=='en' && (path==='/contact'||current?.extras?.[language+'Body']))canonical+='?lang='+language;
   } catch { /* An unpublished installation may not have a canonical origin yet. */ }
   const structured = { '@context': 'https://schema.org', '@type':'EducationalOrganization', name:academy.name,
+    ...(/^\d{10}$/.test(academy.contact) ? {telephone:'+91'+academy.contact} : {}),
     ...(canonical ? {url:new URL('/',canonical).href} : {}), ...(academy.address ? {address:academy.address} : {}) };
   const document=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#111f36">
     <title>${html(title)}</title><meta name="description" content="${html(description)}"><meta property="og:title" content="${html(title)}">
@@ -208,10 +214,11 @@ export function renderWebsite({ institute, courses = [], catalogue = [], demo = 
     ${demo ? '<meta name="robots" content="noindex,nofollow">' : ''}${canonical ? `<link rel="canonical" href="${html(canonical)}"><meta property="og:url" content="${html(canonical)}">` : ''}
     <link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="${academyLogo(academy)}"><link rel="stylesheet" href="/academy.css"><script type="module" src="/academy.js"></script>
     <script type="application/ld+json">${JSON.stringify(structured).replace(/</g,'\\u003c')}</script></head><body>
-    <a class="skip" href="#main">Skip to content</a>${path==='/'&&pages.some(p=>p.kind==='Bulletin')?'<aside class="bulletin-bar">'+cards(pages.filter(p=>p.kind==='Bulletin').slice(0,1))+'</aside>':''}${navigation(academy,syllabus,pages)}${sectionKind?collection(sectionKind,pages,month):current?article(current,language,pages):path==='/library'?listing(pages):path==='/contact'?contact(academy,language):path==='/explore'?explore():path==='/universe'?universe():syllabus ? syllabusPage(syllabus) : isAdmission ? admissions(academy,catalogue,demo,courses) : path==='/courses'?'<main id="main">'+courseList(courses,demo,catalogue)+'</main>':path==='/studio'?'<main id="main" class="studio-band"><div class="wrap">'+lesson()+'</div></main>':path==='/portals'?'<main id="main">'+portalSection()+'</main>':home(academy,courses,demo,catalogue,pages,blocks)}
+    <a class="skip" href="#main">Skip to content</a>${path==='/'&&pages.some(p=>p.kind==='Bulletin')?'<aside class="bulletin-bar">'+cards(pages.filter(p=>p.kind==='Bulletin').slice(0,1))+'</aside>':''}${navigation(academy,syllabus,pages)}${isVisit?visitPage(academy,catalogue,path==='/book-a-demo'):path==='/free-study-material'?freeMaterial(pages):sectionKind?collection(sectionKind,pages,month):current?article(current,language,pages):path==='/library'?listing(pages):path==='/contact'?contact(academy,language):path==='/explore'?explore():path==='/universe'?universe():syllabus ? syllabusPage(syllabus) : isAdmission ? admissions(academy,catalogue,demo,courses) : path==='/courses'?'<main id="main">'+courseList(courses,demo,catalogue)+'</main>':path==='/studio'?'<main id="main" class="studio-band"><div class="wrap">'+lesson()+'</div></main>':path==='/portals'?'<main id="main">'+portalSection()+'</main>':home(academy,courses,demo,catalogue,pages,blocks)}
+    ${path==='/' ? admissionPopup(academy) : ''}
     <footer class="foot"><div class="wrap foot-inner"><div>${brand(academy)}<p>Discover. Understand. Evolve.</p><label>Text size <select id="reading-size"><option value="100">Standard</option><option value="112">Larger</option><option value="125">Largest</option></select></label> <label>Appearance <select id="site-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
-    <div class="foot-meta">${academy.address ? `<p>${html(academy.address)}</p>` : ''}${academy.contact ? `<p>${html(academy.contact)}</p>` : ''}
-    <nav aria-label="Footer"><a href="/contact">Contact</a><a href="/library">Library</a>${pages.filter(p=>p.kind==='Policy').map(p=>'<a href="/read/'+html(p.slug)+'">'+html(p.title)+'</a>').join('')}<a href="/sitemap.xml">Sitemap</a><a href="/admissions">Admissions</a><a href="/#portals">Portal directory</a><a href="/login/owner">Educator login</a></nav><p>© ${new Date().getUTCFullYear()} ${html(academy.name)}</p><details class="mobile-install"><summary>Add VEDZORA to your phone</summary><p><strong>Android:</strong> Open this site in Chrome, tap the menu, then Add to home screen and Install.</p><p><strong>iPhone:</strong> Open this site in Safari, tap Share, then Add to Home Screen. Enable Open as Web App if shown and tap Add.</p></details><a href="#main">Back to top</a></div></div></footer></body></html>`;
+    <div class="foot-meta">${academy.address ? `<p>${html(academy.address)}</p>` : ''}${academy.contact ? `<p>${academyContact(academy)}</p>` : ''}
+    <nav aria-label="Footer"><a href="/contact">Contact</a><a href="/book-a-demo">Book a Demo</a><a href="/free-study-material">Free study material</a><a href="/library">Library</a>${pages.filter(p=>p.kind==='Policy').map(p=>'<a href="/read/'+html(p.slug)+'">'+html(p.title)+'</a>').join('')}<a href="/sitemap.xml">Sitemap</a><a href="/admissions">Admissions</a><a href="/#portals">Portal directory</a><a href="/login/owner">Educator login</a></nav><p>© ${new Date().getUTCFullYear()} ${html(academy.name)}</p><details class="mobile-install"><summary>Add VEDZORA to your phone</summary><p><strong>Android:</strong> Open this site in Chrome, tap the menu, then Add to home screen and Install.</p><p><strong>iPhone:</strong> Open this site in Safari, tap Share, then Add to Home Screen. Enable Open as Web App if shown and tap Add.</p></details><a href="#main">Back to top</a></div></div></footer></body></html>`;
   const hidden=new Set(blocks.filter(b=>!b.visible).map(b=>b.key));
   return document.replace(/href="\/?#(courses|studio|portals)"/g,(link,key)=>hidden.has(key)?'href="/'+key+'"':link);
 }

@@ -3,6 +3,24 @@ import { bindAdmissionForm } from './admission-form.js';
 
 const legacyPages = ['dashboard','portal','admissions','students','batches','timetable','attendance','fees','reports','notices','settings','learning'];
 if (location.pathname==='/' && legacyPages.includes(location.hash.slice(1))) location.replace('/portal'+location.hash);
+const welcome=document.querySelector('#admissions-welcome');
+if(welcome && !location.hash && typeof welcome.showModal==='function') {
+  const key='vedzora-welcome-seen';
+  let seen=false;
+  try { seen=sessionStorage.getItem(key)==='yes'; } catch { /* Private browsing can limit storage. */ }
+  if(!seen) {
+    welcome.showModal();
+    try { sessionStorage.setItem(key,'yes'); } catch { /* The dialog still works without storage. */ }
+    welcome.querySelector('.welcome-close').addEventListener('click',()=>welcome.close());
+    welcome.addEventListener('click',event=>{
+      if(event.target!==welcome)return;
+      const box=welcome.getBoundingClientRect();
+      if(event.clientX<box.left || event.clientX>box.right || event.clientY<box.top || event.clientY>box.bottom)welcome.close();
+    });
+    welcome.addEventListener('close',()=>document.querySelector('.hero .demo-link')?.focus({preventScroll:true}));
+    window.addEventListener('pagehide',()=>welcome.close(),{once:true});
+  }
+}
 const filter=document.querySelector('#course-filter');
 const boardFilter=document.querySelector('#board-filter');
 const courseFacets=[...document.querySelectorAll('[data-course-filter]')];
@@ -162,5 +180,39 @@ if(readerFeedback){
  }catch(error){status.textContent=error.message;}finally{submit.disabled=false;}};
 }
 const enquiry=document.querySelector('#enquiry-form');
-if(enquiry)enquiry.querySelector('button').disabled=false;
-if(enquiry)enquiry.onsubmit=async event=>{event.preventDefault();const send=enquiry.querySelector('button'),status=enquiry.querySelector('[role=status]');if(send.disabled)return;send.disabled=true;try{const res=await fetch('/api/public/enquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(new FormData(enquiry)),consent:enquiry.elements.consent.checked})});const data=await res.json();if(!res.ok)throw Error(data.error);enquiry.reset();status.textContent=enquiry.dataset.ok;}catch(error){status.textContent=enquiry.closest('[lang]')?.lang==='en'?error.message:enquiry.dataset.error;}finally{send.disabled=false;}};
+if (enquiry) {
+  const send=enquiry.querySelector('button'), status=enquiry.querySelector('[role=status]');
+  const visit=enquiry.hasAttribute('data-visit');
+  let requestId;
+  const updatePhone=()=>{
+    enquiry.elements.phone.required=['Request a callback','Book a demonstration'].includes(enquiry.elements.purpose.value);
+  };
+  updatePhone();
+  enquiry.elements.purpose.addEventListener('change',updatePhone);
+  send.disabled=false;
+  enquiry.onsubmit=async event=>{
+    event.preventDefault();
+    if (send.disabled) return;
+    send.disabled=true;
+    status.textContent='';
+    try {
+      requestId??=crypto.randomUUID();
+      const values=Object.fromEntries(new FormData(enquiry));
+      const res=await fetch(enquiry.action,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({...values,consent:enquiry.elements.consent.checked,visit,requestId})});
+      const data=await res.json();
+      if(!res.ok) throw Error(data.error);
+      enquiry.reset();
+      updatePhone();
+      requestId=undefined;
+      status.textContent=enquiry.dataset.ok;
+      if(visit){
+        enquiry.replaceChildren(status);
+        enquiry.classList.add('visit-received');
+        status.focus();
+      }
+    } catch(error) {
+      status.textContent=enquiry.closest('[lang]')?.lang==='en' ? error.message : enquiry.dataset.error;
+    } finally { send.disabled=false; }
+  };
+}

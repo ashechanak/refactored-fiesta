@@ -52,6 +52,7 @@ const assets = {
   '/editor.js':['editor.js','text/javascript; charset=utf-8'],
   ...Object.fromEntries(['family.js','lab-models.js','lab-notebook.js'].map(file=>['/'+file,[file,'text/javascript; charset=utf-8']])),
   '/discovery.js':['discovery.js','text/javascript; charset=utf-8'],
+  '/counsellor.webp':['counsellor.webp','image/webp'],
   '/study-desk.webp':['study-desk.webp','image/webp'],
   '/workspace-watermarks.webp':['workspace-watermarks.webp','image/webp'],
   '/academy.js':['academy.js','text/javascript; charset=utf-8'],
@@ -210,7 +211,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       const path = url.pathname;
       const forwarded=String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim();
       const client=trustedProxy && isIP(forwarded) ? forwarded : req.socket.remoteAddress;
-      if ((['/','/admissions','/syllabus','/robots.txt','/sitemap.xml','/library','/contact','/explore','/universe','/courses','/studio','/portals'].includes(path)||collectionKind(path)||/^\/read\/[a-z0-9-]+$/.test(path)) && ['GET','HEAD'].includes(req.method)) {
+      if ((['/','/book-a-demo','/request-callback','/free-study-material','/admissions','/syllabus','/robots.txt','/sitemap.xml','/library','/contact','/explore','/universe','/courses','/studio','/portals'].includes(path)||collectionKind(path)||/^\/read\/[a-z0-9-]+$/.test(path)) && ['GET','HEAD'].includes(req.method)) {
         const siteOrigin=origin || 'http://'+req.headers.host;
         const demo=isDemo(store);
         let data, type;
@@ -218,7 +219,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
           type='text/plain';data=demo?'User-agent: *\nDisallow: /\n':`User-agent: *\nDisallow: /portal\nDisallow: /api/\nDisallow: /login/\nSitemap: ${siteOrigin}/sitemap.xml\n`;
         } else if(path==='/sitemap.xml') {
           const livePages=websiteLibrary(store,store.one('SELECT id FROM institutes LIMIT 1')?.id||'').filter(p=>p.slug!=='hero');
-          type='application/xml';data=`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/admissions','/library','/explore','/universe','/contact','/courses','/studio','/portals',...new Set(livePages.map(p=>collectionPath(p.kind))),...livePages.map(p=>'/read/'+p.slug)].map(p=>`<url><loc>${siteOrigin}${p}</loc></url>`).join('')}</urlset>`;
+          type='application/xml';data=`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/book-a-demo','/request-callback','/free-study-material','/admissions','/library','/explore','/universe','/contact','/courses','/studio','/portals',...new Set(livePages.map(p=>collectionPath(p.kind))),...livePages.map(p=>'/read/'+p.slug)].map(p=>`<url><loc>${siteOrigin}${p}</loc></url>`).join('')}</urlset>`;
         } else {
           const institute=store.one('SELECT id,name,tagline,contact,address,logo_url,timezone FROM institutes LIMIT 1');
           const catalogue=institute?core.listCatalogue(store,institute.id,true):[];

@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | Local persistence, migration and backup | Tested | File-backed SQLite, incremental SQL migrations, consistent snapshot, restore into a new file and session invalidation. |
 | Identity and permissions | Tested | Owner, faculty, student, parent, receptionist and accountant. Session cookies, role checks, tenant keys and family-scoped reads. |
+| Public enquiries and study material | Tested | The homepage opens an admissions dialog once per tab session. Demo and callback requests go to Website editor → Enquiries. Staff confirm demo times by phone. Public practice and published Knowledge Vault and Open Classroom entries are available at /free-study-material. |
 | Admissions | Tested | Families can apply before batches are scheduled. Applications require school, parent contact, class, board, a subject or subject batch, and consent. Staff can review, assign a matching batch before approval, request corrections and print registers, profiles and identity cards. |
 | Batches and enrolment | Tested | Owner-managed catalogue, capacity, multiple enrolments, dated transfer and rollback. |
 | Timetable | Tested | Day, week and month lists, weekly series, reschedule, cancel, substitute, clash checks and ICS. |

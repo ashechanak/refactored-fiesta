@@ -1,0 +1,56 @@
+import {escapeText as e,academyContact} from './public-sections.mjs';
+
+export const demoLink = `<a class="btn demo-link" href="/book-a-demo">
+  <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3h3l2 5-2 2q2 4 6 6l2-2 5 2v3q0 2-2 2C11 21 3 13 3 5q0-2 2-2Z"/></svg>Book a Demo</a>`;
+
+const counsellor = '<img class="counsellor" src="/counsellor.webp" width="160" height="160" alt="">';
+
+export function admissionPopup(institute) {
+  const contact = academyContact(institute);
+  return `<dialog id="admissions-welcome" aria-labelledby="welcome-title" aria-describedby="welcome-help">
+    <button class="welcome-close" type="button" aria-label="Close admissions pop-up">×</button>
+    <div class="welcome-intro">
+      <div><p class="eyebrow">Classes VI–XII</p><h2 id="welcome-title" tabindex="-1" autofocus>New admissions</h2>
+        <p id="welcome-help">Apply online or try a class before you decide.</p></div>
+      ${counsellor}
+    </div>
+    <div class="welcome-actions">
+      <a class="btn ink" href="/admissions#registration">Apply for admission</a>
+      ${demoLink}
+    </div>
+    <div class="welcome-support"><a href="/request-callback">Request a call back</a>
+      ${contact ? '<span>or call '+contact+'</span>' : ''}</div>
+    <a class="welcome-resources" href="/free-study-material">Browse free study material →</a>
+  </dialog>`;
+}
+
+export function visitPage(institute, catalogue, demo) {
+  const classes = catalogue.filter(c=>c.kind==='class');
+  const purpose = demo ? 'Book a demonstration' : 'Request a callback';
+  const success = demo ? 'Demo request received. We’ll call you to confirm the class and time.' : 'Callback requested. The admissions team will call you.';
+  const contact = academyContact(institute);
+  return `<main class="wrap visit-page" id="main">
+    <div class="visit-intro">
+      <p class="eyebrow">VEDZORA admissions</p>
+      <h1>${demo ? 'Book a Demo' : 'Request a call back'}</h1>
+      <p>${demo ? 'Tell us which class you’d like to try. Our team will call you to arrange a time.' : 'Ask us about subjects, batches or the admission process.'}</p>
+      ${contact ? '<p>Prefer to call us? '+contact+'</p>' : ''}
+      ${counsellor}
+    </div>
+    <form id="enquiry-form" class="form-card" data-visit data-ok="${e(success)}" method="post" action="/api/public/enquiries">
+      <input type="hidden" name="purpose" value="${purpose}">
+      <label>Parent’s name<input name="name" autocomplete="name" required maxlength="150"></label>
+      <label>Phone number<input name="phone" autocomplete="tel" type="tel" maxlength="25" minlength="7" required></label>
+      ${demo ? `<label>Student’s class<select name="grade" required><option value="">Select class</option>
+        ${classes.map(c=>'<option value="'+e(c.id)+'">'+e(c.name)+'</option>').join('')}</select></label>
+        <label>Subject<input name="subject" maxlength="100" required placeholder="e.g. Mathematics"></label>` : ''}
+      <label>${demo ? 'Preferred day and time' : 'How can we help?'} (optional)
+        <input name="message" maxlength="400" placeholder="${demo ? 'e.g. Saturday after 4 pm' : 'e.g. Class VIII course options'}"></label>
+      <label hidden>Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <label class="consent"><input type="checkbox" name="consent" required> I agree to be contacted about this request.</label>
+      <noscript>Enable JavaScript to send your request.</noscript>
+      <button class="btn demo-link" type="submit" disabled>${demo ? 'Request demo class' : 'Request a call back'}</button>
+      <p role="status" tabindex="-1"></p>
+    </form>
+  </main>`;
+}

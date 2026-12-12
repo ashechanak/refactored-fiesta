@@ -95,6 +95,11 @@ try {
   assert.ok(!navigation.errorText, navigation.errorText);
   const atStudio = id => select('.lesson') + '?.dataset.studio === ' + JSON.stringify(id);
   await wait(select('.studio-nav')+'?.hidden === false');
+  await wait('document.querySelector("#admissions-welcome[open] .counsellor")?.naturalWidth > 0');
+  assert.equal(await evaluate('document.querySelector("#admissions-welcome .academy-phone").getAttribute("href")'),'tel:+918240777796');
+  await screenshot('new-admissions-desktop');
+  await click('.welcome-close');
+  await wait('!document.querySelector("#admissions-welcome").open');
   const headerIsAligned = `(() => {
     const rect = selector => document.querySelector(selector).getBoundingClientRect();
     const header = rect('.mast'), brand = rect('.mast .brand'), logo = rect('.mast .brand img');
@@ -141,6 +146,36 @@ try {
     await cdp('Emulation.setDeviceMetricsOverride', {width,height:844,deviceScaleFactor:1,mobile:width<600});
     assert.ok(await evaluate(headerIsAligned), 'Header alignment at ' + width + 'px');
   }
+  await evaluate('sessionStorage.removeItem("vedzora-welcome-seen")');
+  await cdp('Page.navigate',{url:origin+'/?mobile'});
+  await wait('location.search==="?mobile" && document.querySelector("#admissions-welcome[open] .counsellor")?.naturalWidth>0');
+  for (const width of [320,390]) {
+    await cdp('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});
+    assert.ok(await evaluate('document.querySelector("#admissions-welcome").scrollWidth<=document.querySelector("#admissions-welcome").clientWidth'));
+  }
+  await screenshot('new-admissions-mobile');
+  await click('#admissions-welcome .demo-link');
+  await wait('location.pathname==="/book-a-demo" && document.querySelector("#enquiry-form button")?.disabled===false');
+  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+  await screenshot('demo-booking-mobile');
+  await evaluate(`{const f=document.querySelector('#enquiry-form'),e=f.elements;e.name.value='Fictional family';e.grade.value='viii';e.subject.value='Mathematics';e.phone.value='0000012345';e.message.value='Saturday at 4 pm';e.consent.checked=true;f.requestSubmit()}`);
+  await wait('document.querySelector(".visit-received")?.textContent.includes("Demo request received")');
+  assert.ok(store.one("SELECT 1 FROM website_enquiries WHERE purpose='Book a demonstration' AND message LIKE '%Class VIII%Mathematics%Saturday%' AND status='New'"));
+  await cdp('Page.navigate',{url:origin});
+  await wait('location.pathname==="/" && document.querySelector(".studio-nav")?.hidden===false');
+  assert.equal(await evaluate('document.querySelector("#admissions-welcome").open'),false);
+  await click('.hero a[href="/request-callback"]');
+  await wait('location.pathname==="/request-callback" && document.querySelector("#enquiry-form button")?.disabled===false');
+  await evaluate(`{const f=document.querySelector('#enquiry-form'),e=f.elements;e.name.value='Fictional parent';e.phone.value='0000011111';e.consent.checked=true;f.requestSubmit()}`);
+  await wait('document.querySelector(".visit-received")?.textContent.includes("Callback requested")');
+  assert.ok(store.one("SELECT 1 FROM website_enquiries WHERE purpose='Request a callback' AND phone='0000011111'"));
+  await click('footer a[href="/free-study-material"]');
+  await wait('document.querySelector(".free-material [data-library-search]")!=null');
+  await evaluate(`{const f=document.querySelector('[data-library-filter=class]');f.value='Class VII';f.dispatchEvent(new Event('change'));const q=document.querySelector('[data-library-search]');q.value='percentage';q.dispatchEvent(new Event('input'))}`);
+  await wait('document.querySelectorAll(".free-material article:not([hidden])").length===1');
+  await click('.free-material article:not([hidden]) summary');
+  assert.ok(await evaluate('document.querySelector(".free-material details[open]").innerText.includes("25%") && document.documentElement.scrollWidth<=innerWidth'));
+  await screenshot('study-material-mobile');
   await cdp('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await cdp('Page.navigate', {url:origin});
   await wait(select('.rotation-toggle') + '?.dataset.playing === "false"');
