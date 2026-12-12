@@ -21,25 +21,53 @@ if(welcome && !location.hash && typeof welcome.showModal==='function') {
     window.addEventListener('pagehide',()=>welcome.close(),{once:true});
   }
 }
-const filter=document.querySelector('#course-filter');
-const boardFilter=document.querySelector('#board-filter');
-const courseFacets=[...document.querySelectorAll('[data-course-filter]')];
-function filterCourses() {
-  const board = boardFilter?.value;
-  const cards = [...document.querySelectorAll('.course[data-boards]')];
-  for (const card of cards) {
-    card.hidden = courseFacets.some(f=>f.value&&card.dataset[f.dataset.courseFilter]!==f.value)||Boolean((filter?.value && card.dataset.class !== filter.value) || (board && !JSON.parse(card.dataset.boards).includes(board)));
-    const link = card.querySelector('.syllabus-link');
-    const url = new URL(link.href);
-    if (board) url.searchParams.set('board',board);
-    else url.searchParams.delete('board');
-    link.href = url.pathname + url.search;
+const directory = document.querySelector('#courses .class-picker');
+if (directory) {
+  const boardFilter = document.querySelector('#board-filter');
+  const facets = [...document.querySelectorAll('[data-course-filter]')];
+  const classes = [...directory.querySelectorAll('.class-option')];
+
+  function filterCourses() {
+    const board = boardFilter?.value;
+    for (const group of classes) {
+      for (const course of group.querySelectorAll('.course')) {
+        const matches = facets.every(field => !field.value || course.dataset[field.dataset.courseFilter] === field.value);
+        course.hidden = !matches || Boolean(board && !JSON.parse(course.dataset.boards).includes(board));
+        const link = course.querySelector('.syllabus-link');
+        const url = new URL(link.href);
+        if (board) url.searchParams.set('board', board);
+        else url.searchParams.delete('board');
+        link.href = url.pathname + url.search;
+      }
+      group.hidden = !group.querySelector('.course:not([hidden])');
+      if (group.hidden) group.open = false;
+    }
+    document.querySelector('#courses-empty').hidden = classes.some(group => !group.hidden);
   }
-  const empty = document.querySelector('#courses-empty');
-  if (empty) empty.hidden = cards.some(card => !card.hidden);
+
+  for (const field of [boardFilter, ...facets]) field?.addEventListener('change', filterCourses);
+  window.addEventListener('pageshow', filterCourses);
+
+  for (const group of classes) {
+    group.addEventListener('toggle', () => {
+      if (!group.open) return;
+      // Keep older browsers without exclusive named details in sync.
+      for (const other of classes) if (other !== group) other.open = false;
+      const bounds = group.getBoundingClientRect();
+      if (bounds.height && (bounds.top < 0 || bounds.bottom > innerHeight)) {
+        group.scrollIntoView({block:'start'});
+      }
+    });
+  }
+  directory.addEventListener('keydown', event => {
+    const group = event.target.closest('.class-option[open]');
+    if (event.key === 'Escape' && group) {
+      group.open = false;
+      group.querySelector('summary').focus();
+    }
+  });
 }
-for (const control of [filter,boardFilter,...courseFacets]) control?.addEventListener('change',filterCourses);
-if (filter || boardFilter) window.addEventListener('pageshow',filterCourses);
+
 const form=document.querySelector('#application-form');
 if(form) {
   const params = new URLSearchParams(location.search);

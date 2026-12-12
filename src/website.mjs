@@ -80,21 +80,62 @@ function lesson() {
 
 function courseList(courses, demo, catalogue) {
   const boards = catalogue.filter(row => row.kind === 'board');
-  const sessions=new Map(catalogue.filter(r=>r.kind==='session').map(r=>[r.id,r.name]));
-  const facet=(key,label,values)=>{const options=[...new Set(values.filter(Boolean))].sort();return options.length?'<label class="filter">'+label+'<select data-course-filter="'+key+'"><option value="">All</option>'+options.map(v=>'<option>'+html(v)+'</option>').join('')+'</select></label>':'';};
-  const rows = courses.map(course => {
-    const offered = syllabusBoards(boards, course).map(board => board.id);
-    return `<article class="course" data-class="${html(course.class_name)}" data-subject="${html(course.subject)}" data-session="${html(sessions.get(course.session_id))}" data-availability="${course.id?'Scheduled batch':'Registration of interest'}" data-boards="${html(JSON.stringify(offered))}"><span class="course-class">${html(course.class_name)}</span>
-      <h3>${html(course.name)}</h3>
-      <div class="course-footer"><a class="syllabus-link" href="/syllabus?${html(courseParams(course))}" aria-label="View syllabus for ${html(course.name)}">Syllabus</a></div></article>`;
+  const sessions = new Map(catalogue.filter(row => row.kind === 'session').map(row => [row.id, row.name]));
+  const availability = course => course.id ? 'Scheduled batch' : 'Registration of interest';
+  const session = course => sessions.get(course.session_id) || '';
+  const groups = Map.groupBy(courses, course => course.class_name);
+
+  function filter(key, label, values) {
+    const choices = [...new Set(values.filter(Boolean))].sort();
+    if (choices.length < 2) return '';
+    return `<label class="filter">${label}<select data-course-filter="${key}"><option value="">All</option>
+      ${choices.map(value => `<option>${html(value)}</option>`).join('')}</select></label>`;
+  }
+
+  const classes = [...groups].map(([name, entries], index) => {
+    const subjects = Map.groupBy(entries, course => course.subject);
+    const rows = entries.map(course => {
+      const offered = syllabusBoards(boards, course).map(board => board.id);
+      const variants = subjects.get(course.subject).length > 1;
+      const detail = variants ? [course.name, session(course)].filter(Boolean).join(' · ') : '';
+      const label = [name, course.subject, detail].filter(Boolean).join(' · ');
+      return `<div class="course" data-subject="${html(course.subject)}" data-boards="${html(JSON.stringify(offered))}"
+          data-session="${html(session(course))}" data-availability="${availability(course)}">
+        <a class="syllabus-link" href="/syllabus?${html(courseParams(course))}" aria-label="View syllabus for ${html(label)}">
+          <span>${html(course.subject)}${detail ? '<small>'+html(detail)+'</small>' : ''}</span><span class="syllabus-action">Syllabus</span>
+        </a>
+      </div>`;
+    });
+    return `<details class="class-option" name="directory-class">
+      <summary class="class-card">
+        <span class="class-art" aria-hidden="true"></span>
+        <span class="class-name">${html(name)}</span>
+      </summary>
+      <section class="class-subjects" aria-labelledby="subjects-${index}">
+        <h3 id="subjects-${index}">${html(name)} subjects</h3>
+        <div class="subject-list">${rows.join('')}</div>
+      </section>
+    </details>`;
   });
-  const classNames = [...new Set(courses.map(row => row.class_name).filter(Boolean))];
-  return `<section class="programs wrap" id="courses"><div class="section-heading"><div><p class="eyebrow">Course directory</p><h2>Find your class.</h2></div>
-    <div class="directory-filters">${classNames.length > 1 ? `<label class="filter">Class<select id="course-filter"><option value="">All classes</option>${classNames.map(name => `<option value="${html(name)}">${html(name)}</option>`).join('')}</select></label>` : ''}
-    ${facet('subject','Subject',courses.map(c=>c.subject))}${facet('session','Session',courses.map(c=>sessions.get(c.session_id)))}${facet('availability','Availability',courses.map(c=>c.id?'Scheduled batch':'Registration of interest'))}
-    ${courses.length && boards.length ? `<label class="filter">Board<select id="board-filter"><option value="">All boards</option>${boards.map(b => `<option value="${html(b.id)}">${html(b.name)}</option>`).join('')}</select></label>` : ''}</div></div>
+
+  return `<section class="programs wrap" id="courses">
+    <div class="section-heading">
+      <div><p class="eyebrow">Course directory</p><h2>Find your class.</h2>
+        ${classes.length ? '<p class="directory-intro">Select a class to see subjects and syllabuses.</p>' : ''}
+      </div>
+      <div class="directory-filters">
+        ${filter('session','Session',courses.map(session))}
+        ${filter('availability','Availability',courses.map(availability))}
+        ${classes.length && boards.length ? `<label class="filter">Board<select id="board-filter">
+          <option value="">All boards</option>
+          ${boards.map(board => `<option value="${html(board.id)}">${html(board.name)}</option>`).join('')}
+        </select></label>` : ''}
+      </div>
+    </div>
     ${demo ? '<p class="demo-note">This demonstration catalogue uses fictional batches.</p>' : ''}
-    ${rows.length ? `<div class="courses">${rows.join('')}</div><p id="courses-empty" class="no-courses" role="status" hidden>No classes match these filters.</p>` : '<p class="no-courses">Course details have not yet been published. Visit Admissions for the current application options.</p>'}
+    ${classes.length ? `<div class="class-picker">${classes.join('')}</div>
+      <p id="courses-empty" class="no-courses" role="status" hidden>No classes match these filters.</p>`
+      : '<p class="no-courses">Course details have not yet been published. Visit Admissions for the current application options.</p>'}
   </section>`;
 }
 
