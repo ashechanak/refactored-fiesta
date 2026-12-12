@@ -41,6 +41,8 @@ const assets = {
   ...Object.fromEntries(['owner','administrator','teacher','student','parent'].map(role=>['/login/'+role,['index.html','text/html; charset=utf-8']])),
   '/academy.css':['academy.css','text/css; charset=utf-8'],
   '/observatory.jpg':['observatory.jpg','image/jpeg'],
+  '/cover-lab.webp':['cover-lab.webp','image/webp'],
+  '/cover-space.webp':['cover-space.webp','image/webp'],
   '/reading-format.js':['reading-format.js','text/javascript; charset=utf-8'],
   '/pwa.js':['pwa.js','text/javascript; charset=utf-8'],
   '/offline.html':['offline.html','text/html; charset=utf-8'],

@@ -21,6 +21,68 @@ if(welcome && !location.hash && typeof welcome.showModal==='function') {
     window.addEventListener('pagehide',()=>welcome.close(),{once:true});
   }
 }
+const coverControls = document.querySelector('.cover-controls');
+if (coverControls) {
+  const photos = [...document.querySelectorAll('.cover-pictures img')];
+  const choices = [...coverControls.querySelectorAll('.cover-choice')];
+  const toggle = coverControls.querySelector('.cover-toggle');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const dwellMs = 4000;
+  let available = [];
+  let current = 0;
+  let playing = !motion.matches;
+  let timer;
+
+  function showCover(index) {
+    if (index === current) return;
+    photos.forEach((photo, i) => {
+      // Keep the outgoing picture opaque beneath the incoming one throughout the fade.
+      photo.classList.toggle('beneath', i === current);
+      photo.classList.toggle('showing', i === index);
+      choices[i].setAttribute('aria-pressed', String(i === index));
+    });
+    current = index;
+  }
+
+  function scheduleCover() {
+    clearInterval(timer);
+    toggle.dataset.running = String(playing);
+    toggle.title = playing ? 'Pause slideshow' : 'Play slideshow';
+    toggle.setAttribute('aria-label', toggle.title);
+    if (!playing || document.hidden || welcome?.open || available.length < 2) return;
+    timer = setInterval(() => {
+      const next = (available.indexOf(current) + 1) % available.length;
+      showCover(available[next]);
+    }, dwellMs);
+  }
+
+  toggle.addEventListener('click', () => {
+    playing = !playing;
+    scheduleCover();
+  });
+  choices.forEach((button, i) => button.addEventListener('click', () => {
+    showCover(i);
+    scheduleCover();
+  }));
+  welcome?.addEventListener('close', scheduleCover);
+  document.addEventListener('visibilitychange', scheduleCover);
+  motion.addEventListener('change', () => {
+    if (motion.matches) {
+      playing = false;
+      scheduleCover();
+    }
+  });
+
+  // Only offer controls for pictures that loaded successfully.
+  Promise.allSettled(photos.map(photo => photo.decode())).then(results => {
+    results.forEach((result, i) => { choices[i].hidden = result.status === 'rejected'; });
+    available = choices.map((button, i) => i).filter(i => !choices[i].hidden);
+    if (available.length) showCover(available[0]);
+    coverControls.hidden = available.length < 2;
+    scheduleCover();
+  });
+}
+
 const directory = document.querySelector('#courses .class-picker');
 if (directory) {
   const boardFilter = document.querySelector('#board-filter');

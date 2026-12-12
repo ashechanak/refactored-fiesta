@@ -158,13 +158,28 @@ function home(institute, courses, demo, catalogue,pages,blocks) {
   pages=pages.filter(p=>p.extras?.onHome!==false);
   const academic=pages.filter(p=>p.kind==='Academy'&&!['hero','methodology'].includes(p.slug));
   const rest=pages.filter(p=>p.kind!=='Academy');
-  const heroPanel=`<section class="hero"><div class="wrap hero-grid"><div class="hero-copy">
+  const covers = [
+    ['observatory.jpg', 'Observatory'],
+    ['cover-lab.webp', 'Science lab'],
+    ['cover-space.webp', 'Space exploration'],
+  ];
+  const heroPanel=`<section class="hero">
+    <div class="cover-pictures" aria-hidden="true">
+      ${covers.map(([file],i)=>`<img src="/${file}" alt="" ${i===0?'class="showing" fetchpriority="high"':'fetchpriority="low"'}>`).join('')}
+    </div>
+    <div class="wrap hero-grid"><div class="hero-copy">
     <p class="eyebrow gold">${html(hero?.body||institute.name)}</p><h1>${html(hero?.title||institute.name)}</h1>
     <p class="hero-description">${html(hero?.summary)}</p>
     <div class="hero-links">${demoLink}<a class="btn hero-secondary" href="/free-study-material">Free study material</a></div>
     <p class="hero-secondary-links"><a href="#courses">Explore courses</a><a href="/admissions">Apply for admission</a><a href="/request-callback">Request a call back</a></p>
     <p class="hero-secondary-links hero-discovery">${pages.some(p=>p.slug==='about')?'<a href="/read/about">Discover our story</a> · ':''}<a href="#studio">Experience interactive learning</a></p>
-  </div></div></section>`;
+  </div></div>
+  <div class="cover-controls" role="group" aria-label="Cover slideshow" hidden>
+    <button class="cover-toggle" type="button" aria-label="Pause slideshow">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="stop-symbol" d="M5 4h5v16H5zm9 0h5v16h-5z"/><path class="start-symbol" d="M6 3l15 9-15 9z"/></svg>
+    </button>
+    ${covers.map(([,label],i)=>`<button type="button" class="cover-choice" aria-label="Show ${label}" title="${label}" aria-pressed="${i===0}"></button>`).join('')}
+  </div></section>`;
   const band=body=>body?'<section class="wrap editorial-band">'+body+'</section>':'';
   const sections={identity:band(cards(academic)),courses:courseList(courses,demo,catalogue),method:band(cards(pages.filter(p=>p.slug==='methodology'))),
   studio:`<section class="studio-band" id="studio"><div class="wrap studio-layout"><div><p class="eyebrow gold">Interactive Learning Studio</p><h2>Follow your curiosity.</h2><a class="btn hero-secondary" href="/explore">Enter the Discovery Lab</a></div>${lesson()}</div></section>`,faculty:band(cards(rest.filter(p=>p.kind==='Educators'))),explore:band(`<h2>Explore science</h2><div class="editorial-grid"><article class="story-card"><h3><a href="/explore">Discovery Lab</a></h3><p>Test a prediction and compare it with a working model.</p></article><article class="story-card"><h3><a href="/universe">Universe Explorer</a></h3><p>Compare the distances of all eight planets from the Sun.</p></article></div>`),community:band(cards(rest.filter(p=>!['Educators','FAQ'].includes(p.kind)))+(rest.some(p=>p.kind==='FAQ')?'<h2>Frequently asked questions</h2>'+rest.filter(p=>p.kind==='FAQ').slice(0,3).map(p=>'<details><summary>'+html(p.title)+'</summary><p>'+html(p.body)+'</p></details>').join('')+'<a href="/collection/faq">All questions</a>':'')),admissions:admissionsGuide(),contact:band(`<h2>Contact the academy</h2><div class="contact-options"><a href="/contact">Send an enquiry</a><a href="/request-callback">Request a call back</a>${academyContact(institute)}</div>`),portals:portalSection()};

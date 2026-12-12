@@ -97,7 +97,12 @@ try {
   await wait(select('.studio-nav')+'?.hidden === false');
   await wait('document.querySelector("#admissions-welcome[open] .counsellor")?.naturalWidth > 0');
   assert.equal(await evaluate('document.querySelector("#admissions-welcome .academy-phone").getAttribute("href")'),'tel:+918240777796');
+  await wait('document.querySelector(".cover-controls")?.hidden === false');
+  assert.equal(await evaluate('document.querySelectorAll(".cover-choice:not([hidden])").length'),3);
+  const coverIs = image => select('.cover-pictures .showing') + '?.getAttribute("src") === ' + JSON.stringify('/' + image);
+  assert.ok(await evaluate(coverIs('observatory.jpg')));
   await screenshot('new-admissions-desktop');
+  const coverStarted = performance.now();
   await click('.welcome-close');
   await wait('!document.querySelector("#admissions-welcome").open');
   const headerIsAligned = `(() => {
@@ -116,7 +121,14 @@ try {
   console.log('Local Chromium homepage sample',await evaluate('JSON.stringify({...window.reviewPerf,loadMs:Math.round(performance.getEntriesByType("navigation")[0].loadEventEnd)})'));
   await wait(atStudio('physics'), 60);
   await click('.rotation-toggle');
+  await wait(coverIs('cover-lab.webp'), 55);
+  assert.ok(performance.now() - coverStarted >= 3950, 'The first cover should stay for four seconds after dismissal');
+  await click('.cover-toggle');
   await delay(4300);
+  assert.ok(await evaluate(coverIs('cover-lab.webp')), 'Pause should hold the selected cover');
+  await click('.cover-choice[title="Space exploration"]');
+  assert.ok(await evaluate(coverIs('cover-space.webp')));
+  await click('.cover-toggle');
   assert.ok(await evaluate(atStudio('physics')), 'Pause should hold the current studio');
   const tryChoice = async (choice, expected) => {
     const before = await evaluate(select('.lesson-plot') + '.innerHTML');
@@ -171,6 +183,8 @@ try {
   assert.ok(store.one("SELECT 1 FROM website_enquiries WHERE purpose='Request a callback' AND phone='0000011111'"));
   await click('footer a[href="/free-study-material"]');
   await wait('document.querySelector(".free-material [data-library-search]")!=null');
+  assert.ok(await evaluate('document.querySelectorAll(".free-material article details summary").length >= 23'));
+  assert.deepEqual(await evaluate('[...new Set([...document.querySelectorAll(".free-material article:has(details)")].map(a=>a.dataset.class))]'),['Class VI','Class VII','Class VIII','Class IX','Class X','Class XI','Class XII']);
   await evaluate(`{const f=document.querySelector('[data-library-filter=class]');f.value='Class VII';f.dispatchEvent(new Event('change'));const q=document.querySelector('[data-library-search]');q.value='percentage';q.dispatchEvent(new Event('input'))}`);
   await wait('document.querySelectorAll(".free-material article:not([hidden])").length===1');
   await click('.free-material article:not([hidden]) summary');
@@ -179,6 +193,7 @@ try {
   await cdp('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await cdp('Page.navigate', {url:origin});
   await wait(select('.rotation-toggle') + '?.dataset.playing === "false"');
+  await wait(select('.cover-toggle') + '?.dataset.running === "false"');
   await click('[aria-label="Next studio"]');
   assert.ok(await evaluate(atStudio('physics')));
   await cdp('Emulation.setEmulatedMedia', {features:[]});
@@ -507,6 +522,9 @@ try {
   await wait(select('.chart')+' != null');
   await evaluate("location.hash='editorial'");
   await wait('document.querySelector(".page-heading h1")?.textContent === "Website editor"');
+  for (const purpose of ['Book a demonstration', 'Request a callback']) {
+    assert.ok(await evaluate('document.querySelector("#main-content").innerText.includes('+JSON.stringify(purpose)+')'), purpose+' missing from Website editor');
+  }
   await click('[data-action="editor-page"]');
   await evaluate(`{const f=document.querySelector('[data-modal-form]');f.elements.title.value='Fictional editorial lesson';f.elements.slug.value='fixture-lesson';f.elements.body.value='Read, reflect and practise.';f.elements.mode.value='publish';f.elements.body.dispatchEvent(new Event('input',{bubbles:true}));if(!f.querySelector('[data-preview]').textContent.includes('Read, reflect'))throw Error('Missing preview');f.requestSubmit()}`);
   await wait('!document.querySelector("dialog").open && document.body.textContent.includes("Fictional editorial lesson")');
