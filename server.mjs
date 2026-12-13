@@ -6,6 +6,7 @@ import { isIP } from 'node:net';
 import {dirname,join,resolve} from 'node:path';
 import { authenticate, getUser, logout, sessionSeconds,changeAccess } from './src/auth.mjs';
 import { openStore } from './src/db.mjs';
+import { admissionSignup } from './src/admission-signup.mjs';
 import * as core from './src/core.mjs';
 import { csv, ics, xlsx } from './src/exports.mjs';
 import { dashboard, directory, feeRegister } from './src/read.mjs';
@@ -188,7 +189,8 @@ const routes = [
   }),
 ];
 
-export function createApp(store, { origin, secure = false, trustedProxy = false,archiveDir,cookieName='vz_session',healthcheckHost } = {}) {
+export function createApp(store, { origin, secure = false, trustedProxy = false,archiveDir,cookieName='vz_session',healthcheckHost,signupEnv={},signupFetch } = {}) {
+  const signup = admissionSignup({origin,secure,env:signupEnv,fetcher:signupFetch});
   if(!/^[A-Za-z0-9_]{1,48}$/.test(cookieName)) throw new Error('Invalid session cookie name.');
   const cookiePattern=new RegExp('(?:^|; *)'+cookieName+'=([\\w-]{43})(?:;|$)');
   const loginAttempts = new Map();
@@ -238,7 +240,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
           const livePages=websiteLibrary(store,store.one('SELECT id FROM institutes LIMIT 1')?.id||'').filter(p=>p.slug!=='hero'&&p.kind!=='Section');
           type='application/xml';data=`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/book-a-demo','/request-callback','/free-study-material','/admissions','/library','/explore','/universe','/contact','/courses','/studio','/portals',...new Set(livePages.map(p=>collectionPath(p.kind))),...livePages.map(p=>'/read/'+p.slug)].map(p=>`<url><loc>${siteOrigin}${p}</loc></url>`).join('')}</urlset>`;
         } else {
-          const institute=store.one('SELECT id,name,tagline,contact,address,logo_url,timezone FROM institutes LIMIT 1');
+          const institute=store.one('SELECT id,name,tagline,contact,address,logo_url,timezone,facebook_url,instagram_url,whatsapp_url,youtube_url FROM institutes LIMIT 1');
           const catalogue=institute?core.listCatalogue(store,institute.id,true):[];
           const listing=['/','/courses','/library','/syllabus'].includes(path);
           const courses=institute&&(listing||path==='/admissions')?intake.programmes(store,institute.id,demo):[];
@@ -259,7 +261,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
           const pages=institute?websiteLibrary(store,institute.id):[];
           if(collectionKind(path))check(pages.some(p=>p.kind===collectionKind(path)),'Collection unavailable.',404);
           if(path.startsWith('/read/'))check(pages.some(p=>p.slug===path.slice(6)&&p.kind!=='Section'),'Page unavailable.',404);
-          type='text/html'; data=renderWebsite({settings:institute?intake.preferences(store,institute.id):undefined,resources:institute&&['/free-study-material','/library'].includes(path)?publishedResources(store,institute.id,pages):{},month:params.get('month'),blocks:institute?layout(store,institute.id).blocks:undefined,language:params.get('lang'),pages,institute,catalogue,courses:directory,demo,origin:siteOrigin,path,syllabus});
+          type='text/html'; data=renderWebsite({signup:path==='/admissions'&&institute?signup.page(store,institute.id,req,url):undefined,settings:institute?intake.preferences(store,institute.id):undefined,resources:institute&&['/free-study-material','/library'].includes(path)?publishedResources(store,institute.id,pages):{},month:params.get('month'),blocks:institute?layout(store,institute.id).blocks:undefined,language:params.get('lang'),pages,institute,catalogue,courses:directory,demo,origin:siteOrigin,path,syllabus});
         }
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});
         return res.end(req.method==='HEAD'?undefined:data);
@@ -300,6 +302,12 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
         check(origins.has(req.headers.origin)
           && new URL(req.headers.origin).host === req.headers.host, 'Invalid request origin.', 403);
       }
+      const signupRoute=path.match(/^\/api\/public\/signup\/(google|facebook)\/(start|callback|disconnect)$/);
+      if (signupRoute) {
+        throttle(applicationAttempts,'signup:'+client,45,600000);
+        const tenant=store.one('SELECT id FROM institutes LIMIT 1')?.id;
+        return await signup.handle(req,res,url,tenant,signupRoute[1],signupRoute[2]);
+      }
       const token = req.headers.cookie?.match(cookiePattern)?.[1];
       const a = getUser(store, token);
       if(path==='/api/public/feedback'&&req.method==='POST'){throttle(applicationAttempts,'feedback:'+client,6,3600000);const tenant=store.one('SELECT id FROM institutes LIMIT 1')?.id;check(tenant,'Academy unavailable.',503);return json(res,acceptFeedback(store,tenant,await body(req)),202);}
@@ -320,7 +328,12 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
         check(input.consent===true,'Parent consent is required.');
         const academy=store.one('SELECT id FROM institutes LIMIT 1');
         check(academy,'Admissions are unavailable.',503);
-        try {return json(res,intake.publicApplication(store,academy.id,input,isDemo(store)),202);}
+        const identity=signup.application(req,academy.id,input.signup);
+        try {
+          const result=intake.publicApplication(store,academy.id,input,isDemo(store),identity);
+          if(identity) signup.clear(req,res);
+          return json(res,result,202);
+        }
         catch(error) {if(!(error instanceof HttpError && error.status===409)) throw error;}
         return json(res,{received:true},202);
       }
@@ -389,7 +402,7 @@ export function startServer({healthcheckHost} = {}) {
   validateProduction(store,process.env);
   const backupDirectory=process.env.VEDZORA_BACKUP_DIR || join(dirname(resolve(process.env.VEDZORA_DB || 'data/vedzora.sqlite')),'backups');
   const stopMaintenance=startMaintenance(store,{...process.env,VEDZORA_BACKUP_DIR:backupDirectory});
-  const server = createApp(store, { origin: process.env.VEDZORA_ORIGIN, secure: process.env.VEDZORA_SECURE_COOKIE === '1', trustedProxy:process.env.VEDZORA_TRUST_PROXY==='1',archiveDir:backupDirectory,cookieName:process.env.VEDZORA_COOKIE_NAME,healthcheckHost });
+  const server = createApp(store, { origin: process.env.VEDZORA_ORIGIN, secure: process.env.VEDZORA_SECURE_COOKIE === '1', trustedProxy:process.env.VEDZORA_TRUST_PROXY==='1',archiveDir:backupDirectory,cookieName:process.env.VEDZORA_COOKIE_NAME,signupEnv:process.env,healthcheckHost });
   server.listen(port, host, () => console.log(`VEDZORA AI listening on ${process.env.VEDZORA_ORIGIN || `http://${host}:${port}`}`));
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopMaintenance();server.close(() => store.db.close());});
 }

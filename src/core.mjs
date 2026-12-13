@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createIdentity } from './auth.mjs';
+import { profileLinks } from './social.mjs';
 import { offersBatchForBoard, offersRequestedSubject } from '../public/admission-form.js';
 import { addDays, check, choice, date, email, paise, period, shiftMonth, str, time, today, whole } from './validation.mjs';
 
@@ -79,6 +80,7 @@ export function saveCatalogue(store, actor, input) {
 }
 
 export function saveBrand(store, actor, input) {
+  check(actor.role === 'owner','Owner access is required.',403);
   const name = str(input.name, 'Institute name', { max: 80 });
   const tagline = str(input.tagline, 'Tagline', { max: 120 });
   const timezone = str(input.timezone, 'Time zone', { max: 80 });
@@ -91,8 +93,10 @@ export function saveBrand(store, actor, input) {
   check(!logo || /^https:\/\/[a-z0-9][^\s]*$/i.test(logo), 'Enter an HTTPS logo URL.');
   const start = whole(input.sessionStart, 'Fee year start month', 1, 12);
   return store.transaction(() => {
-    store.run('UPDATE institutes SET name=?,tagline=?,timezone=?,accent=?,contact=?,address=?,logo_url=?,session_start=? WHERE id=?',
-      name, tagline, timezone, accent, contact, address, logo, start, actor.tenant);
+    const links = profileLinks(input, institute(store,actor.tenant));
+    store.run(`UPDATE institutes SET name=?,tagline=?,timezone=?,accent=?,contact=?,address=?,logo_url=?,session_start=?,
+      facebook_url=?,whatsapp_url=?,instagram_url=?,youtube_url=? WHERE id=?`,
+      name, tagline, timezone, accent, contact, address, logo, start, ...links, actor.tenant);
     audit(store, actor, 'updated', 'institute', actor.tenant, 'Institute settings updated');
     return institute(store, actor.tenant);
   });

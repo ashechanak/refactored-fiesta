@@ -157,9 +157,25 @@ try {
   assert.equal(await evaluate(select('[data-choice="2"]') + '.getAttribute("aria-pressed")'), 'true');
   await screenshot('academy-mobile');
   assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+  assert.ok(await evaluate('!document.querySelector(".contact-options .academy-phone,footer .academy-phone")'));
   for (const width of [320, 600, 601, 768, 960, 961, 1920, 390]) {
     await cdp('Emulation.setDeviceMetricsOverride', {width,height:844,deviceScaleFactor:1,mobile:width<600});
     assert.ok(await evaluate(headerIsAligned), 'Header alignment at ' + width + 'px');
+    if (await evaluate('document.querySelector(".mobile-menu").offsetWidth>0')) {
+      await click('.mobile-menu>summary');
+      for (const theme of ['dark','light']) {
+        assert.ok(await evaluate(`(() => {
+          document.documentElement.dataset.siteTheme='${theme}';
+          const menu=document.querySelector('.mobile-menu nav'),box=menu.getBoundingClientRect();
+          return box.width>0 && box.left>=0 && box.right<=innerWidth+1 && menu.scrollWidth<=menu.clientWidth+1
+            && [...menu.querySelectorAll('summary')].every(el=>el.clientHeight>=44&&el.scrollWidth<=el.clientWidth+1);
+        })()`),'Mobile menu '+theme+' at '+width);
+      }
+      await click('.mobile-menu .nav-group:nth-of-type(2)>summary');
+      assert.ok(await evaluate('document.querySelector(".mobile-menu a[href$=admissions]")?.offsetWidth>0'));
+      await click('.mobile-menu .nav-group:nth-of-type(2)>summary');
+      await click('.mobile-menu>summary');
+    }
   }
   await evaluate('sessionStorage.removeItem("vedzora-welcome-seen")');
   await cdp('Page.navigate',{url:origin+'/?mobile'});

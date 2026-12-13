@@ -83,7 +83,7 @@ export function bookingDecision(s,a,id,b){
  });
 }
 
-export function publicApplication(s,t,b,demo){
+export function publicApplication(s,t,b,demo,identity){
  check(!b.website&&b.consent===true,'Parent consent is required.');
  const requirements=clean(b.requirements,'Additional academic requirements',600);
  const {name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,subjectId,email}=b;
@@ -93,6 +93,8 @@ export function publicApplication(s,t,b,demo){
    s.run('UPDATE admissions SET requirements=? WHERE tenant=? AND id=?',requirements,t,id);
    const reference='VZ-'+randomBytes(16).toString('hex').toUpperCase();
    s.run('INSERT INTO admission_tracking VALUES(?,?,?)',t,id,hash(reference));
+   if(identity) s.run('INSERT INTO admission_identities(tenant,admission_id,provider,subject_hash) VALUES(?,?,?,?)',
+     t,id,identity.provider,identity.subject);
    return {received:true,reference};
  });
 }

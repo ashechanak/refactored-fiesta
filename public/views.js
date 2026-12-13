@@ -37,6 +37,7 @@ export function loginView(session,entry='') {
       <div class="login-form-inner">${brand(institute, 'Institute workspace')}
       <div class="login-symbol">${icon('lock', 23)}</div>
       <h2>${entry ? esc(entryLabel)+' login' : 'Sign in to VEDZORA'}</h2><p>Use the account provided by your institute. <a class="action-link" href="/">Academy home</a></p>
+      ${entry==='student'?'<p><a class="action-link" href="/admissions#registration">New student? Sign up for admission</a></p>':''}
       <form id="login-form">
         <label class="field"><span>Email address</span><input type="email" name="email" autocomplete="username" placeholder="you@example.com" required></label>
         <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
@@ -302,6 +303,8 @@ export function settingsView(state, syllabuses = []) {
       ${field('Email or phone', 'contact', { value: i.contact, required: false })}${field('Time zone', 'timezone', { value: i.timezone })}
       ${field('Address', 'address', { value: i.address, required: false, wide: true })}${field('HTTPS logo URL', 'logoUrl', { value: i.logo_url, type: 'url', required: false, wide: true })}
       ${field('Accent colour', 'accent', { type: 'color', value: i.accent })}
+      <div class="wide"><strong>Academy social links</strong><p>Paste official HTTPS links to show them on the homepage and in the footer. Leave a field blank to hide it. A WhatsApp chat link may reveal your number.</p></div>
+      ${['Facebook','WhatsApp','Instagram','YouTube'].map(label=>field(label+' URL',label.toLowerCase()+'Url',{type:'url',value:i[label.toLowerCase()+'_url'],required:false,wide:true,maxlength:512})).join('')}
       ${field('Fee year starts in', 'sessionStart', { value: i.session_start, rows: Array.from({ length: 12 }, (_, month) => [month+1, monthLabel('2026-' + String(month + 1).padStart(2, '0'), true)]) })}
       </div><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Save settings</button></form>
     </section>

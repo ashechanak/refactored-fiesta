@@ -55,13 +55,20 @@ export async function experienceSmoke({origin,cdp,wait,evaluate,click,screenshot
   await click('#quiz .problem button:last-child');
   await click('#quiz .problem button');await click('#quiz .problem button:last-child');
   await click('#quiz .problem button');assert.match(await content('#quiz output'),/Score/);
-  const coords=await evaluate("(()=>{const canvas=document.querySelector('#whiteboard canvas');canvas.scrollIntoView({behavior:'instant',block:'center'});const r=canvas.getBoundingClientRect();return {x:r.left+35,y:r.top+35}})()");
+  const coords=await evaluate(`(async()=>{
+    const canvas=document.querySelector('#whiteboard canvas');
+    canvas.scrollIntoView({behavior:'instant',block:'center'});
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const r=canvas.getBoundingClientRect(),x=r.left+35,y=r.top+35;
+    if(document.elementFromPoint(x,y)!==canvas) throw Error('Whiteboard drawing area is obscured');
+    return {x,y};
+  })()`);
   const boardImage=()=>evaluate("document.querySelector('#whiteboard canvas').toDataURL()");
   const before=await boardImage();
   for(const [type,delta] of [['mousePressed',0],['mouseMoved',30],['mouseReleased',30]]){
    await cdp('Input.dispatchMouseEvent',{type,x:coords.x+delta,y:coords.y+delta,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});
   }
-  assert.notEqual((await boardImage()).length,before.length);
+  assert.ok((await boardImage())!==before,'The simulated stroke must change the whiteboard pixels');
   await click('#whiteboard button:last-of-type');
   assert.equal((await download('vedzora.png')).subarray(1,4).toString(),'PNG');
   await click('#whiteboard button');assert.ok((await boardImage())===before);

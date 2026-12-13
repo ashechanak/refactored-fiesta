@@ -130,6 +130,16 @@ if (directory) {
   });
 }
 
+const mobileMenu = document.querySelector('.mobile-menu');
+if (mobileMenu) {
+  document.addEventListener('click', event => {
+    if (!mobileMenu.contains(event.target) || event.target.closest('a')) mobileMenu.open = false;
+  });
+  mobileMenu.addEventListener('focusout', event => {
+    if (event.relatedTarget && !mobileMenu.contains(event.relatedTarget)) mobileMenu.open = false;
+  });
+}
+
 const form=document.querySelector('#application-form');
 if(form) {
   const params = new URLSearchParams(location.search);
@@ -159,6 +169,11 @@ if(form) {
       const result=await response.json();
       if(!response.ok) throw new Error(result.error || 'Please try again.');
       feedback.textContent=result.reference?'Thank you. Save this private reference to track your application. '+result.reference:'If you have already applied, use the reference from your first application or contact admissions.';
+      if (result.reference && payload.signup) {
+        form.querySelector('[name=signup]')?.remove();
+        document.querySelector('.provider-connected')?.remove();
+        feedback.textContent+=' You can also check your status with the same account on the admissions page.';
+      }
       form.reset();
     } catch(error) { feedback.textContent=error.message || 'The application could not be submitted.'; }
     finally {submit.disabled=false;feedback.focus();}
