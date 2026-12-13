@@ -6,3 +6,5 @@ work/
 outputs/
 node_modules/
 *.log
+.railway/.cac-migration.json
+railway-plan*.json
