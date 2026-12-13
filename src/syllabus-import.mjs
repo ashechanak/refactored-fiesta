@@ -34,7 +34,7 @@ function readDocument(bytes,format) {
   });
 }
 
-export async function importSyllabus(req) {
+export async function importSyllabus(req,keepFile=false) {
   const format = types.get(req.headers['content-type']?.toLowerCase());
   check(format,'Choose a PDF, DOC or DOCX file.',415);
   check(Number(req.headers['content-length'] || 0) <= maxBytes,'Choose a file of 5 MB or less.',413);
@@ -51,6 +51,7 @@ export async function importSyllabus(req) {
     const bytes = Buffer.concat(parts);
     const signature = signatures[format];
     check(bytes.subarray(0,signature.length).equals(signature),'The document contents do not match the selected file type.',415);
-    return await readDocument(bytes,format);
+    const result=await readDocument(bytes,format);
+    return keepFile?{text:result.text,bytes,format}:result;
   } finally { busy = false; }
 }

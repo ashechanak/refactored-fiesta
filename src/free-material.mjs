@@ -1,7 +1,6 @@
-import {cards,escapeText as e} from './public-sections.mjs';
-
+import {searchLibrary} from './library-search.mjs';
 // Public practice is independent of the private student resource shelf.
-const lessons = [
+export const lessons = [
   ['VI','Mathematics','Fractions of a set','Divide by the denominator, then multiply by the numerator. Three quarters of 20 is 5 × 3 = 15.','What is two thirds of 24?','24 ÷ 3 = 8. Two groups of 8 make 16.'],
   ['VI','Science','Separating mixtures','A filter traps undissolved particles, but dissolved salt passes through with water.','How can you separate sand and salt from a dry mixture?','Add water to dissolve the salt. Filter out the sand, then let the water evaporate to recover the salt.'],
   ['VI','English','Finding the subject','The subject tells us who or what the sentence is about. It can include several words.','Find the complete subject in “The little red kite rose above the trees.”','“The little red kite” is the subject. “Rose” tells us what it did.'],
@@ -27,33 +26,4 @@ const lessons = [
   ['XII','Mathematics','Rates of change','For a power xⁿ, the derivative is nxⁿ⁻¹. The derivative of a constant is zero.','Find the slope of y = x³ + 4 at x = 2.','The derivative is 3x². Substituting 2 gives a slope of 12.']
 ];
 
-function filter(key, label, values) {
-  const choices = [...new Set(values.filter(Boolean))];
-  return `<label>${label}<select data-library-filter="${key}"><option value="">All</option>
-    ${choices.map(value=>'<option>'+e(value)+'</option>').join('')}</select></label>`;
-}
-
-export function freeMaterial(pages) {
-  const published = pages.filter(p=>['Knowledge Vault','Open Classroom'].includes(p.kind));
-  const classes = lessons.map(([level])=>'Class '+level).concat(published.map(p=>p.extras?.className));
-  const subjects = lessons.map(([,subject])=>subject).concat(published.map(p=>p.extras?.subject));
-  return `<main class="wrap reading wide free-material" id="main">
-    <p class="eyebrow">Classes VI–XII</p><h1>Free study material</h1>
-    <p class="standfirst">Review a concept, try the question and open the answer to check your reasoning.</p>
-    <div class="library-filters">
-      ${filter('class','Class',classes)}${filter('subject','Subject',subjects)}
-      <label>Search topics<input type="search" data-library-search placeholder="e.g. fractions"></label>
-    </div>
-    ${cards(published)}
-    <div class="editorial-grid">
-      ${lessons.map(([level,subject,title,notes,question,solution])=>`
-      <article class="story-card" data-searchable data-class="Class ${level}" data-subject="${subject}">
-        <small>Class ${level} · ${subject}</small><h2>${e(title)}</h2>
-        <p>${e(notes)}</p><p><strong>Try it</strong> · ${e(question)}</p>
-        <details><summary>Check your answer</summary><p>${e(solution)}</p></details>
-      </article>`).join('')}
-    </div>
-    <p data-search-empty hidden role="status">No matches. Try another subject or class.</p>
-    <p><a href="/courses">Find your board syllabus</a> · <a href="/explore">Try the Discovery Lab</a></p>
-  </main>`;
-}
+export function freeMaterial(pages,resources){return searchLibrary(pages,[],resources,[],true)}

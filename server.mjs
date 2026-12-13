@@ -11,6 +11,8 @@ import { csv, ics, xlsx } from './src/exports.mjs';
 import { dashboard, directory, feeRegister } from './src/read.mjs';
 import { report } from './src/reports.mjs';
 import { briefing } from './src/briefing.mjs';
+import * as intake from './src/intake.mjs';
+import {publishedResources,storeFile,serveResource,notebook} from './src/resource-desk.mjs';
 import { renderWebsite } from './src/website.mjs';
 import { syllabusForCourse, savePublication, withdrawPublication } from './src/published-syllabuses.mjs';
 import {collectionKind,collectionPath} from './src/collections.mjs';
@@ -37,6 +39,9 @@ const finance = [...owner, 'accountant'];
 const family = ['student', 'parent'];
 const staff = [...new Set([...office, ...academic, ...finance])];
 const assets = {
+  ...Object.fromEntries(['experience','academy-options','publication','sky','studio-tools','studio-math','lab-extension','library-search'].map(name=>['/'+name+'.js',[name+'.js','text/javascript; charset=utf-8']])),
+  '/experience.css':['experience.css','text/css; charset=utf-8'],
+  ...Object.fromEntries(['earth','neptune','earthrise'].map(name=>['/'+name+'.jpg',[name+'.jpg','image/jpeg']])),
   '/portal': ['index.html', 'text/html; charset=utf-8'],
   ...Object.fromEntries(['owner','administrator','teacher','student','parent'].map(role=>['/login/'+role,['index.html','text/html; charset=utf-8']])),
   '/academy.css':['academy.css','text/css; charset=utf-8'],
@@ -102,6 +107,11 @@ async function body(req,limit=128*1024) {
 
 const route = (method, path, roles, operate) => ({ method, path, roles, operate });
 const routes = [
+  route('POST', /^\/api\/demo-bookings\/([\w-]+)$/,owner,({s,a,id,b})=>intake.bookingDecision(s,a,id,b)),
+  route('POST', /^\/api\/web-settings$/,owner,({s,a,b})=>intake.setupWeb(s,a,b)),
+  route('POST', /^\/api\/programme-publications\/([\w-]+)$/,owner,({s,a,id,b})=>intake.publishProgramme(s,a,id,b)),
+  route('GET', /^\/api\/library-activity$/,null,({s,a})=>notebook(s,a)),
+  route('POST', /^\/api\/library-activity$/,null,({s,a,b})=>notebook(s,a,b)),
   route('POST', /^\/api\/lab-reflections$/,['student'],({s,a,b})=>saveReflection(s,a,b)),
   route('GET', /^\/api\/home-questions$/,academic,({s,a})=>teachingSessions(s,a)),
   route('POST', /^\/api\/home-questions$/,academic,({s,a,b})=>saveHomeQuestion(s,a,b)),
@@ -117,7 +127,7 @@ const routes = [
   route('GET', /^\/api\/passport$/,['student'],({s,a})=>({...passport(s,a),reflections:passportReflections(s,a),mentor:mentorDesk(s,a),scholarships:scholarships(s,a)})),
   route('POST', /^\/api\/passport$/,['student'],({s,a,b})=>plan(s,a,b)),
   route('POST', /^\/api\/passport\/([\w-]+)$/,['student'],({s,a,id})=>finish(s,a,id)),
-  route('GET', /^\/api\/editorial$/,owner,({s,a})=>({pages:websiteLibrary(s,a.tenant,true),layout:layout(s,a.tenant),awards:awardDesk(s,a),feedback:feedbackDesk(s,a),kinds,enquiries:s.all('SELECT id,name,email,phone,purpose,message,status FROM website_enquiries WHERE tenant=? ORDER BY created_at DESC',a.tenant)})),
+  route('GET', /^\/api\/editorial$/,owner,({s,a})=>({settings:intake.preferences(s,a.tenant,true),programmes:intake.programmes(s,a.tenant,false,true),bookings:s.all('SELECT * FROM demo_bookings WHERE tenant=? ORDER BY consent_at DESC',a.tenant),pages:websiteLibrary(s,a.tenant,true),layout:layout(s,a.tenant),awards:awardDesk(s,a),feedback:feedbackDesk(s,a),kinds,enquiries:s.all('SELECT id,name,email,phone,purpose,message,status FROM website_enquiries WHERE tenant=? ORDER BY created_at DESC',a.tenant)})),
   route('POST', /^\/api\/feedback\/([\w-]+)$/,owner,({s,a,id,b})=>moderate(s,a,id,b)),
   route('POST', /^\/api\/homepage-layout$/,owner,({s,a,b})=>changeLayout(s,a,b)),
   route('POST', /^\/api\/editorial$/,owner,({s,a,b})=>savePage(s,a,b)),
@@ -151,7 +161,7 @@ const routes = [
   route('POST', /^\/api\/catalogue$/, owner, ({ s, a, b }) => core.saveCatalogue(s, a, b)),
   route('POST', /^\/api\/admissions$/, office, ({ s, a, b }) => core.saveAdmission(s, a, b)),
   route('PATCH', /^\/api\/admissions\/([\w-]+)$/, office, ({ s, a, b, id }) => core.saveAdmission(s, a, b, id)),
-  route('POST', /^\/api\/admissions\/([\w-]+)\/review$/, owner, ({ s, a, b, id }) => core.reviewAdmission(s, a, id, b)),
+  route('POST', /^\/api\/admissions\/([\w-]+)\/review$/, owner, ({ s, a, b, id }) => ['approved','correction','rejected'].includes(b.status)?core.reviewAdmission(s,a,id,b):intake.progress(s,a,id,b)),
   route('POST', /^\/api\/students\/([\w-]+)\/enrol$/, owner, ({ s, a, b, id }) => core.enrol(s, a, id, b)),
   route('POST', /^\/api\/students\/([\w-]+)\/status$/, owner, ({ s, a, b, id }) => core.changeStudentStatus(s, a, id, b)),
   route('POST', /^\/api\/batches$/, owner, ({ s, a, b }) => core.saveBatch(s, a, b)),
@@ -211,6 +221,11 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       if (healthcheckHost && req.headers.host === healthcheckHost && req.method === 'GET' && url.pathname === '/health') return json(res,{ok:true});
       check([...origins].some(item => new URL(item).host === req.headers.host), 'Unrecognised host.', 403);
       const path = url.pathname;
+      if(/^\/study-file\/[a-f0-9-]{36}$/.test(path)&&['GET','HEAD'].includes(req.method)){
+        const tenant=store.one('SELECT id FROM institutes LIMIT 1')?.id;
+        check(tenant,'Academy unavailable.',404);
+        return serveResource(store,tenant,path.split('/').at(-1),res,req.method==='HEAD');
+      }
       const forwarded=String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim();
       const client=trustedProxy && isIP(forwarded) ? forwarded : req.socket.remoteAddress;
       if ((['/','/book-a-demo','/request-callback','/free-study-material','/admissions','/syllabus','/robots.txt','/sitemap.xml','/library','/contact','/explore','/universe','/courses','/studio','/portals'].includes(path)||collectionKind(path)||/^\/read\/[a-z0-9-]+$/.test(path)) && ['GET','HEAD'].includes(req.method)) {
@@ -220,25 +235,31 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
         if(path==='/robots.txt') {
           type='text/plain';data=demo?'User-agent: *\nDisallow: /\n':`User-agent: *\nDisallow: /portal\nDisallow: /api/\nDisallow: /login/\nSitemap: ${siteOrigin}/sitemap.xml\n`;
         } else if(path==='/sitemap.xml') {
-          const livePages=websiteLibrary(store,store.one('SELECT id FROM institutes LIMIT 1')?.id||'').filter(p=>p.slug!=='hero');
+          const livePages=websiteLibrary(store,store.one('SELECT id FROM institutes LIMIT 1')?.id||'').filter(p=>p.slug!=='hero'&&p.kind!=='Section');
           type='application/xml';data=`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/book-a-demo','/request-callback','/free-study-material','/admissions','/library','/explore','/universe','/contact','/courses','/studio','/portals',...new Set(livePages.map(p=>collectionPath(p.kind))),...livePages.map(p=>'/read/'+p.slug)].map(p=>`<url><loc>${siteOrigin}${p}</loc></url>`).join('')}</urlset>`;
         } else {
           const institute=store.one('SELECT id,name,tagline,contact,address,logo_url,timezone FROM institutes LIMIT 1');
           const catalogue=institute?core.listCatalogue(store,institute.id,true):[];
-          const courses=institute?store.all(`SELECT b.name,b.id,b.class_id,b.session_id,c.name AS class_name,q.name AS subject,p.name AS branch FROM batches b
-            JOIN catalogue c ON (c.tenant,c.id)=(b.tenant,b.class_id) JOIN catalogue q ON (q.tenant,q.id)=(b.tenant,b.subject_id)
-            JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.branch_id) LEFT JOIN standard_catalogue d ON d.kind='class' AND c.name=d.name
-            WHERE b.tenant=? AND b.active=1 AND b.ends_on>=? ORDER BY COALESCE(d.sort_order,999),c.name,b.name`,institute.id,core.localDate(store,{tenant:institute.id})): [];
+          const listing=['/','/courses','/library','/syllabus'].includes(path);
+          const courses=institute&&(listing||path==='/admissions')?intake.programmes(store,institute.id,demo):[];
+          if(institute&&listing&&!demo){
+            const listed=new Set(courses.map(c=>c.id));
+            courses.push(...intake.publishedGuides(store,institute.id).filter(c=>!listed.has(c.id)));
+          }
           const params = url.searchParams;
-          const library = institute && ((['/', '/courses'].includes(path) && !courses.length) || (path === '/syllabus' && !params.has('batch'))) ? syllabusLibrary(store,institute.id) : [];
+          const library = institute && ((['/', '/courses','/library'].includes(path) && (!demo||!courses.length)) || (path === '/syllabus' && !params.has('batch'))) ? syllabusLibrary(store,institute.id) : [];
           const course = path === '/syllabus' && (params.has('batch') ? courses.find(c => c.id === params.get('batch')) :
             library.find(c => c.class_id === params.get('class') && c.subject_id === params.get('subject')));
           const syllabus = path === '/syllabus' ? syllabusForCourse(store,institute?.id,course,catalogue,params) : null;
-          const directory = ['/', '/courses'].includes(path) && !courses.length ? library : courses;
+          const directory = ['/', '/courses','/library'].includes(path) ? [...courses,...library.filter(g=>!courses.some(c=>c.class_id===g.class_id&&c.subject_id===g.subject_id))] : courses;
+          if(!demo&&listing){
+            const levels=catalogue.filter(c=>c.kind==='class').map(c=>c.id);
+            directory.sort((a,b)=>levels.indexOf(a.class_id)-levels.indexOf(b.class_id)||a.subject.localeCompare(b.subject));
+          }
           const pages=institute?websiteLibrary(store,institute.id):[];
           if(collectionKind(path))check(pages.some(p=>p.kind===collectionKind(path)),'Collection unavailable.',404);
-          if(path.startsWith('/read/'))check(pages.some(p=>p.slug===path.slice(6)),'Page unavailable.',404);
-          type='text/html'; data=renderWebsite({month:params.get('month'),blocks:institute?layout(store,institute.id).blocks:undefined,language:params.get('lang'),pages,institute,catalogue,courses:directory,demo,origin:siteOrigin,path,syllabus});
+          if(path.startsWith('/read/'))check(pages.some(p=>p.slug===path.slice(6)&&p.kind!=='Section'),'Page unavailable.',404);
+          type='text/html'; data=renderWebsite({settings:institute?intake.preferences(store,institute.id):undefined,resources:institute&&['/free-study-material','/library'].includes(path)?publishedResources(store,institute.id,pages):{},month:params.get('month'),blocks:institute?layout(store,institute.id).blocks:undefined,language:params.get('lang'),pages,institute,catalogue,courses:directory,demo,origin:siteOrigin,path,syllabus});
         }
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});
         return res.end(req.method==='HEAD'?undefined:data);
@@ -282,6 +303,13 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       const token = req.headers.cookie?.match(cookiePattern)?.[1];
       const a = getUser(store, token);
       if(path==='/api/public/feedback'&&req.method==='POST'){throttle(applicationAttempts,'feedback:'+client,6,3600000);const tenant=store.one('SELECT id FROM institutes LIMIT 1')?.id;check(tenant,'Academy unavailable.',503);return json(res,acceptFeedback(store,tenant,await body(req)),202);}
+      if(['/api/public/demo','/api/public/track'].includes(path)&&req.method==='POST'){
+        throttle(applicationAttempts,path+client,path.endsWith('track')?30:6,3600000);
+        const org=store.one('SELECT id FROM institutes LIMIT 1');
+        check(org,'Academy unavailable.',503);
+        const input=await body(req);
+        return path.endsWith('demo')?json(res,intake.requestDemo(store,org.id,input),202):json(res,intake.track(store,org.id,input));
+      }
       if(path==='/api/public/enquiries' && req.method==='POST'){
         throttle(applicationAttempts,'enquiry:'+client,6,3600000);const org=store.one('SELECT id FROM institutes LIMIT 1');check(org,'Academy unavailable',503);
         return json(res,enquire(store,org.id,await body(req)),202);
@@ -292,8 +320,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
         check(input.consent===true,'Parent consent is required.');
         const academy=store.one('SELECT id FROM institutes LIMIT 1');
         check(academy,'Admissions are unavailable.',503);
-        const {name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,subjectId,email}=input;
-        try {core.saveAdmission(store,{tenant:academy.id},{name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,subjectId,email,consent:true});}
+        try {return json(res,intake.publicApplication(store,academy.id,input,isDemo(store)),202);}
         catch(error) {if(!(error instanceof HttpError && error.status===409)) throw error;}
         return json(res,{received:true},202);
       }
@@ -319,6 +346,10 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       check(path.startsWith('/api/'), 'Page not found.', 404);
       check(a, 'Sign in to continue.', 401);
       if(path==='/api/mentor-document'&&req.method==='POST'){check(a.role==='student'&&mentorDesk(store,a).enabled,'Mentor document import unavailable.',403);throttle(applicationAttempts,'mentor-document:'+a.id,5,3600000);return json(res,await importSyllabus(req));}
+      if(path==='/api/resource-file'&&req.method==='POST'){
+        throttle(applicationAttempts,'file:'+a.tenant+':'+a.id,30,3600000);
+        return json(res,await storeFile(store,a,req),201);
+      }
       if(path==='/api/editorial-document'&&req.method==='POST'){check(owner.includes(a.role),'Editor access required.',403);return json(res,await importSyllabus(req));}
       if(path==='/api/editorial-image' && req.method==='POST')return json(res,await uploadImage(store,a,req,url),201);
       if (path === '/api/syllabuses/import' && req.method === 'POST') {

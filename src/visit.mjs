@@ -24,10 +24,10 @@ export function admissionPopup(institute) {
   </dialog>`;
 }
 
-export function visitPage(institute, catalogue, demo) {
+export function visitPage(institute, catalogue, demo, settings={}) {
   const classes = catalogue.filter(c=>c.kind==='class');
   const purpose = demo ? 'Book a demonstration' : 'Request a callback';
-  const success = demo ? 'Demo request received. We’ll call you to confirm the class and time.' : 'Callback requested. The admissions team will call you.';
+  const success = demo ? 'Thank you for choosing VEDZORA Academy. Your demo class request has been received successfully. Our team will contact you regarding availability and further details.' : 'Callback requested. The admissions team will call you.';
   const contact = academyContact(institute);
   return `<main class="wrap visit-page" id="main">
     <div class="visit-intro">
@@ -37,19 +37,24 @@ export function visitPage(institute, catalogue, demo) {
       ${contact ? '<p>Prefer to call us? '+contact+'</p>' : ''}
       ${counsellor}
     </div>
-    <form id="enquiry-form" class="form-card" data-visit data-ok="${e(success)}" method="post" action="/api/public/enquiries">
+    <form id="enquiry-form" class="form-card" data-visit data-ok="${e(success)}" method="post" action="${demo?'/api/public/demo':'/api/public/enquiries'}">
       <input type="hidden" name="purpose" value="${purpose}">
-      <label>Parent’s name<input name="name" autocomplete="name" required maxlength="150"></label>
+      ${demo?'<label>Student’s full name<input name="student" required maxlength="150"></label><label>School name<input name="school" required maxlength="150"></label>':''}
+      <label>Parent or guardian’s name<input name="name" autocomplete="name" required maxlength="150"></label>
       <label>Phone number<input name="phone" autocomplete="tel" type="tel" maxlength="25" minlength="7" required></label>
       ${demo ? `<label>Student’s class<select name="grade" required><option value="">Select class</option>
         ${classes.map(c=>'<option value="'+e(c.id)+'">'+e(c.name)+'</option>').join('')}</select></label>
-        <label>Subject<input name="subject" maxlength="100" required placeholder="e.g. Mathematics"></label>` : ''}
-      <label>${demo ? 'Preferred day and time' : 'How can we help?'} (optional)
+        <label>Educational board<select name="boardId" required><option value="">Select board</option>${catalogue.filter(c=>c.kind==='board').map(c=>'<option value="'+e(c.id)+'">'+e(c.name)+'</option>').join('')}</select></label>
+        <label>Parent or guardian’s email (optional)<input type="email" name="email" maxlength="180" autocomplete="email"></label>
+        ${settings.slots?.length?'<label>Available demo date and time · '+e(institute.timezone)+'<select required name="slot"><option value="">Choose a time</option>'+settings.slots.map(x=>'<option value="'+e(x)+'">'+e(x.replace('T',' '))+'</option>').join('')+'</select></label>':'<p>Suggest a time in '+e(institute.timezone)+'. Availability will be confirmed directly.</p><label>Preferred date (optional)<input type="date" name="day"></label><label>Preferred time (optional)<input type="time" name="hour"></label>'}
+        ${settings.modes?.length?'<label>Learning mode<select name="mode" required>'+settings.modes.map(x=>'<option>'+e(x)+'</option>').join('')+'</select></label>':''}
+        <label>Subject of interest<input name="subject" maxlength="100" required placeholder="e.g. Mathematics"></label>` : ''}
+      <label>${demo ? 'Additional academic requirements' : 'How can we help?'} (optional)
         <input name="message" maxlength="400" placeholder="${demo ? 'e.g. Saturday after 4 pm' : 'e.g. Class VIII course options'}"></label>
       <label hidden>Website<input name="website" tabindex="-1" autocomplete="off"></label>
       <label class="consent"><input type="checkbox" name="consent" required> I agree to be contacted about this request.</label>
       <noscript>Enable JavaScript to send your request.</noscript>
-      <button class="btn demo-link" type="submit" disabled>${demo ? 'Request demo class' : 'Request a call back'}</button>
+      <button class="btn demo-link" type="submit" disabled>${demo ? 'Request My Demo Class' : 'Request a call back'}</button>
       <p role="status" tabindex="-1"></p>
     </form>
   </main>`;

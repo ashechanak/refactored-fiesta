@@ -1,3 +1,4 @@
+import {extraModels} from './lab-extension.js';
 export const models={
  force:{title:'Newton’s second law',objective:'Predict acceleration from net force and mass.',inputs:[['Net force (N)',0,20,10,1],['Mass (kg)',1,10,2,.5]],calc:(f,m)=>({result:'Acceleration '+(f/m).toFixed(2)+' m/s²',bar:f/m/20}),formula:'a = F/m for constant mass. The bar spans 0–20 m/s².',task:'What if both net force and mass double?',answer:'The ratio stays the same, so acceleration is unchanged.'},
  gravity:{title:'Gravitational field strength',objective:'Investigate the inverse-square effect outside a spherical Earth.',inputs:[['Distance from centre (Earth radii)',1,5,1,.1]],calc:r=>({result:'Field strength '+(9.81/r**2).toFixed(2)+' N/kg',bar:1/r**2}),formula:'g = g₀/r² with r in Earth radii and surface g₀ = 9.81 N/kg. Rotation is ignored.',task:'At two Earth radii, what fraction remains?',answer:'One quarter of the surface field strength.'},
@@ -19,3 +20,17 @@ export const models={
  binary:{title:'Binary number visualiser',objective:'Represent an unsigned integer with eight bits.',inputs:[['Decimal integer',0,255,42,1]],calc:n=>({result:n+' = '+n.toString(2).padStart(8,'0')+' in binary',bits:n.toString(2).padStart(8,'0')}),formula:'The bit positions have weights 128, 64, 32, 16, 8, 4, 2 and 1.',task:'Which two bits represent 65?',answer:'64 + 1. The binary representation is 01000001.'},
  wave:{title:'Wave motion',objective:'Relate frequency, wavelength and wave speed.',inputs:[['Frequency (Hz)',1,10,2,1],['Wavelength (m)',1,10,4,1]],calc:(f,l)=>({result:'Wave speed '+(f*l)+' m/s',wave:l}),formula:'v = fλ. The diagram shows a 10 m spatial snapshot.',task:'At constant speed, what changes when frequency doubles?',answer:'The wavelength halves.'}
 };
+const applications={
+ force:'Compare the acceleration of loaded and empty trolleys.',gravity:'Compare gravitational attraction at different separations.',
+ induction:'Explain the voltage produced by generators.',refraction:'Trace a ray in a lens in ray optics.',thermal:'Estimate the energy needed to warm water.',
+ interference:'Explore how noise cancellation works.',atom:'Read isotope symbols.',calculus:'Interpret instantaneous speed on a distance graph.',
+ probability:'Estimate frequencies in games of chance.',vector:'Resolve a map displacement into components.',ph:'Compare acidity readings in water samples.',
+ graph:'Read a constant-rate journey.',parabola:'Explore the shape of a curved reflector.',trig:'Relate rotating motion to periodic signals.',
+ logic:'Compare truth tables in digital circuits.',pendulum:'Explain the regular swing of a clock.',ohm:'Interpret readings in electric circuits.',
+ binary:'Read an eight-bit register.',wave:'Compare wavelengths of sound.'
+};
+for(const [key,m] of Object.entries(models)){
+ m.category=['binary','logic'].includes(key)?'Computing':['ph','atom'].includes(key)?'Chemistry':['graph','calculus','parabola','probability','vector','trig'].includes(key)?'Mathematics':'Physics';
+ m.application=applications[key];
+}
+Object.assign(models,extraModels);

@@ -4,6 +4,12 @@
 | --- | --- | --- |
 | Local persistence, migration and backup | Tested | File-backed SQLite, incremental SQL migrations, consistent snapshot, restore into a new file and session invalidation. |
 | Identity and permissions | Tested | Owner, faculty, student, parent, receptionist and accountant. Session cookies, role checks, tenant keys and family-scoped reads. |
+| Academy pages | Locally tested | Seven About chapters plus dedicated programme, booking, application, FAQ, learning and library routes. CMS edits override defaults. |
+| Course publication and tracking | Locally tested | Website editor controls published batch details, fees, capacity and availability. Existing board syllabuses can remain public on their own. Applications get a private tracking reference. |
+| Demonstrations | Locally tested | The calendar supports requests, manual approval, rescheduling and cancellation. Staff contact each family directly. |
+| Resource desk | Locally tested | Permission-checked original document downloads and text search, metadata filters, personal bookmarks and optional recent searches. Public resources are independent of class files. |
+| Discovery and astronomy | Locally tested | 41 classroom models and a schematic interactive tour with credited spacecraft images. No live sky positioning. |
+| Studio | Partial | Graphing, calculator, whiteboard, resistor networks, quiz, flashcards, daily challenge and links to the lab and Passport. An embedded periodic table is pending. Practice scores stay in the tab. |
 | Public enquiries and study material | Tested | The homepage opens an admissions dialog once per tab session. Demo and callback requests go to Website editor → Enquiries. Staff confirm demo times by phone. Public practice and published Knowledge Vault and Open Classroom entries are available at /free-study-material. |
 | Admissions | Tested | Families can apply before batches are scheduled. Applications require school, parent contact, class, board, a subject or subject batch, and consent. Staff can review, assign a matching batch before approval, request corrections and print registers, profiles and identity cards. |
 | Batches and enrolment | Tested | Owner-managed catalogue, capacity, multiple enrolments, dated transfer and rollback. |
@@ -29,7 +35,7 @@
 | Staff access | Tested | Dedicated administrator account, role-checked login paths, owner-controlled staff deactivation and session revocation. |
 | Maintenance | Tested | Daily SQLite snapshots, rolling retention and monthly finance CSV creation. |
 | Cloud deployment package | Partially implemented | Single-host Docker Compose, canonical HTTPS origin, Caddy, dedicated volumes, startup checks and fresh private owner bootstrap. Public hosting and disaster-recovery infrastructure are pending. |
-| Advanced academic tools, CRM and delivery | Planned | File uploads, descriptive exams, lesson planning, tutoring, OCR, public CMS, enquiry CRM, approved email and WhatsApp integration. |
+| Advanced academic tools, CRM and delivery | Planned | Descriptive exams, lesson planning, OCR, automated enquiry follow-up, approved email and WhatsApp integration. |
 | External payments and connected calendars | Planned | Gateway sandbox, signed webhooks, OAuth, consent records and provider verification. |
 | Advanced analytics, simulation and expansion | Planned | Forecasts, academic passports, readiness indicators, lab simulations, production multi-branch operations and offline conflict resolution. |
 

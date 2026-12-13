@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createApp } from '../server.mjs';
 import { openStore } from '../src/db.mjs';
 import { createInstitute } from '../src/seed.mjs';
-import { localDate, saveBatch, saveCatalogue, saveSession, saveAttendance } from '../src/core.mjs';
+import {publishProgramme} from '../src/intake.mjs';
+import { localDate, saveAccount, saveBatch, saveCatalogue, saveSession, saveAttendance } from '../src/core.mjs';
 import { publishLearning } from '../src/learning.mjs';
 import { addDays } from '../src/validation.mjs';
 
@@ -16,8 +17,10 @@ test('Public applicants become separate student logins, including classmates and
   const session = saveCatalogue(store,owner,{kind:'session',name:'Test year'}).id;
   const courses = {};
   for (const level of ['vi','vii']) {
-    const id = saveBatch(store,owner,{name:level+' maths',classId:level,subjectId:'math',sessionId:session,
+    const teacherId=saveAccount(store,owner,{name:'Example faculty '+level,role:'faculty',email:level+'@example.test',password}).id;
+    const id = saveBatch(store,owner,{teacherId,name:level+' maths',classId:level,subjectId:'math',sessionId:session,
       branchId:branch,fee:'200',capacity:6,startsOn:day,endsOn:addDays(day,45)}).id;
+    publishProgramme(store,owner,id,{revision:0,live:true,mode:'Online',category:'Middle School',schedule:'Saturdays',objectives:'Practise fractions',syllabus:'Fractions and decimals',consent:true});
     courses[level] = {id,assignment:publishLearning(store,owner,{kind:'assignment',batchId:id,title:level+' exercise',
       body:'Solve the practice questions.',dueAt:new Date(Date.now()+86400000).toISOString(),maxMarks:10}).id,
       exam:publishLearning(store,owner,{kind:'exam',batchId:id,title:level+' exam',minutes:10,

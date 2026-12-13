@@ -1,5 +1,5 @@
-const version = 'vedzora-shell-v8';
-const shell = ['/family.js','/reading-format.js','/pwa.js','/offline.html','/academy.css','/editor.js','/projects.js','/classroom.js','/passport.js','/portal', '/app.js', '/views.js', '/ui.js', '/admission-form.js', '/styles.css','/learning.js','/learning.css', '/icon.svg', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest'];
+const version = 'vedzora-shell-v9';
+const shell = ['/publication.js','/academy-options.js','/family.js','/reading-format.js','/pwa.js','/offline.html','/academy.css','/editor.js','/projects.js','/classroom.js','/passport.js','/portal', '/app.js', '/views.js', '/ui.js', '/admission-form.js', '/styles.css','/learning.js','/learning.css', '/icon.svg', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest'];
 self.addEventListener('message',event=>{if(event.data==='activate-update')event.waitUntil(self.skipWaiting());});
 self.addEventListener('install', event => event.waitUntil(caches.open(version).then(cache => cache.addAll(shell))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('vedzora-shell-') && key !== version).map(key => caches.delete(key)))).then(()=>self.clients.claim())));

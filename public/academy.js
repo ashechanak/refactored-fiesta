@@ -158,7 +158,7 @@ if(form) {
       const response=await fetch('/api/public/applications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const result=await response.json();
       if(!response.ok) throw new Error(result.error || 'Please try again.');
-      feedback.textContent='Thank you. The admissions team will review your details. If you already applied, your original application remains on file.';
+      feedback.textContent=result.reference?'Thank you. Save this private reference to track your application. '+result.reference:'If you have already applied, use the reference from your first application or contact admissions.';
       form.reset();
     } catch(error) { feedback.textContent=error.message || 'The application could not be submitted.'; }
     finally {submit.disabled=false;feedback.focus();}
@@ -248,7 +248,7 @@ if(fontSize){const allowed=['100','112','125'];const saved=localStorage.getItem(
 const appearance=document.querySelector('#site-theme');
 if(appearance){const preference=matchMedia('(prefers-color-scheme: dark)');appearance.value=localStorage.getItem('vedzora-public-theme')||'system';const paint=()=>{document.documentElement.dataset.siteTheme=appearance.value==='system'?(preference.matches?'dark':'light'):appearance.value;};appearance.onchange=()=>{localStorage.setItem('vedzora-public-theme',appearance.value);paint();};preference.addEventListener('change',paint);paint();}
 const finder=document.querySelector('[data-library-search]');
-if(finder){
+if(finder&&!finder.closest('[data-index]')){
  const filters=[...document.querySelectorAll('[data-library-filter]')];
  const entries=[...document.querySelectorAll('[data-searchable]')];
  function filter(){const term=finder.value.trim().toLowerCase();for(const el of entries){
@@ -284,7 +284,7 @@ if (enquiry) {
     event.preventDefault();
     if (send.disabled) return;
     send.disabled=true;
-    status.textContent='';
+    status.textContent='Sending…';
     try {
       requestId??=crypto.randomUUID();
       const values=Object.fromEntries(new FormData(enquiry));

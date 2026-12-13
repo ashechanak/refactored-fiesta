@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {experienceSmoke} from './experience-smoke.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -22,7 +23,9 @@ publishLearning(store,fixtureOwner,{kind:'assignment',batchId:fixtureBatch,title
 const app = createApp(store);
 await new Promise(resolveListen => app.listen(0, '127.0.0.1', resolveListen));
 const origin = 'http://127.0.0.1:' + app.address().port;
-const isolatedRunner = process.env.VEDZORA_ISOLATED_BROWSER === '1' ? ['--single-process', '--no-sandbox', '--disable-gpu', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] : [];
+// The isolated Windows shell can stall while JIT-compiling hot rendering loops.
+// Keep the normal installed-browser path and application runtime unchanged.
+const isolatedRunner = process.env.VEDZORA_ISOLATED_BROWSER === '1' ? ['--single-process','--js-flags=--jitless', '--no-sandbox', '--disable-gpu', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] : [];
 const browser = spawn(chrome, [...isolatedRunner, '--headless=new', '--disable-background-networking', '--disable-sync', '--no-first-run',
   '--no-default-browser-check', '--disable-extensions', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'],
 { windowsHide: true, stdio: ['ignore','ignore','pipe'] });
@@ -170,8 +173,8 @@ try {
   await wait('location.pathname==="/book-a-demo" && document.querySelector("#enquiry-form button")?.disabled===false');
   assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
   await screenshot('demo-booking-mobile');
-  await evaluate(`{const f=document.querySelector('#enquiry-form'),e=f.elements;e.name.value='Fictional family';e.grade.value='viii';e.subject.value='Mathematics';e.phone.value='0000012345';e.message.value='Saturday at 4 pm';e.consent.checked=true;f.requestSubmit()}`);
-  await wait('document.querySelector(".visit-received")?.textContent.includes("Demo request received")');
+  await evaluate(`{const f=document.querySelector('#enquiry-form'),e=f.elements;e.name.value='Fictional family';e.student.value='Example Student';e.school.value='Sample School';e.boardId.value='cbse';e.grade.value='viii';e.subject.value='Mathematics';e.phone.value='0000012345';e.message.value='Saturday at 4 pm';e.consent.checked=true;f.requestSubmit()}`);
+  await wait('document.querySelector(".visit-received")?.textContent.includes("demo class request has been received successfully")');
   assert.ok(store.one("SELECT 1 FROM website_enquiries WHERE purpose='Book a demonstration' AND message LIKE '%Class VIII%Mathematics%Saturday%' AND status='New'"));
   await cdp('Page.navigate',{url:origin});
   await wait('location.pathname==="/" && document.querySelector(".studio-nav")?.hidden===false');
@@ -304,6 +307,8 @@ try {
   }
   await completeAdmission('#application-form','Web Applicant','vi','VI Science');
   await wait('document.querySelector("#application-feedback").innerText.includes("Thank you")');
+  await evaluate(`{const f=document.querySelector('#track');f.elements.reference.value=document.querySelector('#application-feedback').innerText.split(' ').pop();f.requestSubmit()}`);
+  await wait('document.querySelector("#track [role=status]").textContent==="Application received"');
   await click('.owner-link');
   await wait(select('#login-form') + ' != null');
   assert.equal(await evaluate(select('.login-form-inner h2') + '.textContent'), 'Educator login');
@@ -491,7 +496,8 @@ try {
   await navigate('admissions','Admissions');
   const applicantRow='[...document.querySelectorAll("tbody tr")].find(r=>r.textContent.includes("Web Applicant"))';
   await evaluate(applicantRow+'.querySelector("[data-action=admission-detail]").click()');
-  await wait(select('[name=status]')+'?.value === "approved"');
+  await wait(select('[name=status]')+'?.value === "Under review"');
+  await evaluate("document.querySelector('[name=status]').value='approved'");
   await click('[data-modal-form] button[type="submit"]');
   await click('[data-action="student-login"]');
   assert.ok(await evaluate('document.querySelector("#modal").innerText.includes("Web Applicant") && document.querySelector("#modal").innerText.includes("Class VI")'));
@@ -525,6 +531,32 @@ try {
   for (const purpose of ['Book a demonstration', 'Request a callback']) {
     assert.ok(await evaluate('document.querySelector("#main-content").innerText.includes('+JSON.stringify(purpose)+')'), purpose+' missing from Website editor');
   }
+  const submitEditor=async values=>{
+    await wait("document.querySelector('#modal[open] [data-modal-form]')!=null");
+    await evaluate(`{const f=document.querySelector('[data-modal-form]');for(const [k,v] of Object.entries(${JSON.stringify(values)})){const el=f.elements[k];if(el.type==='checkbox')el.checked=v;else el.value=v}if(!f.checkValidity())throw Error(f.querySelector(':invalid').name);f.requestSubmit()}`);
+    await wait("!document.querySelector('#modal').open");
+    await wait("document.querySelector('[data-action=editor-settings]')!=null");
+  };
+  await click('[data-action=editor-booking]');
+  await submitEditor({decision:'Approved',scheduled:'2099-05-01T10:30'});
+  await wait('document.body.innerText.includes("2099-05-01 10:30")');
+  await click('[data-action=editor-booking]');
+  await submitEditor({decision:'Rescheduled',scheduled:'2099-05-02T10:30'});
+  await wait('document.body.innerText.includes("2099-05-02 10:30")');
+  await click('[data-action=editor-booking]');
+  await submitEditor({decision:'Cancelled'});
+  await wait('!document.querySelector("[data-action=editor-booking]")');
+  await click('[data-action=editor-settings]');
+  await evaluate("document.querySelector('[name=candidate]').value='2099-05-01T10:30'");
+  await click('[data-add-slot]');
+  assert.equal(await evaluate("document.querySelector('[name=slots]').value"),'2099-05-01T10:30');
+  await submitEditor({modes0:true});
+  await click('[data-action=editor-programme][data-id="'+fixtureBatch+'"]');
+  await submitEditor({mode:'Online',category:'Secondary Education',schedule:'Saturday at noon',objectives:'Angle practice',syllabus:'Angles in a triangle',publication:'public',consent:true});
+  await wait('document.body.innerText.includes("Published")');
+  await click('[data-action=editor-page][data-id="studio"]');
+  await submitEditor({mode:'draft',title:'Private studio draft'});
+  await wait('document.body.innerText.includes("Private studio draft")');
   await click('[data-action="editor-page"]');
   await evaluate(`{const f=document.querySelector('[data-modal-form]');f.elements.title.value='Fictional editorial lesson';f.elements.slug.value='fixture-lesson';f.elements.body.value='Read, reflect and practise.';f.elements.mode.value='publish';f.elements.body.dispatchEvent(new Event('input',{bubbles:true}));if(!f.querySelector('[data-preview]').textContent.includes('Read, reflect'))throw Error('Missing preview');f.requestSubmit()}`);
   await wait('!document.querySelector("dialog").open && document.body.textContent.includes("Fictional editorial lesson")');
@@ -536,9 +568,9 @@ try {
   await wait("document.querySelector('output')?.textContent.includes('00101010')");
   await click('#run-practice');await wait("document.querySelector('#practice-result').textContent === '12'");
   await cdp('Page.navigate',{url:origin+'/universe'});
-  await wait("document.querySelector('output')?.textContent.includes('Mercury')");
+  await wait("document.querySelector('#orbit-result')?.textContent.includes('Mercury')");
   await evaluate("const planets=document.querySelector('#orbit-lab select');planets.value='Neptune';planets.dispatchEvent(new Event('change',{bubbles:true}))");
-  await wait("document.querySelector('output')?.textContent.includes('30.07 AU')");
+  await wait("document.querySelector('#orbit-result')?.textContent.includes('30.07 AU')");
   await cdp('Page.navigate',{url:origin+'/contact'});
   await wait("document.querySelector('#enquiry-form button')?.disabled===false");
   await evaluate(`{const f=document.querySelector('#enquiry-form');f.elements.name.value='Fictional family';f.elements.email.value='sample@example.test';f.elements.message.value='Please share class details.';f.elements.consent.checked=true;f.requestSubmit()}`);
@@ -579,6 +611,7 @@ try {
   const cached=await evaluate("(async()=>{const all=[];for(const key of await caches.keys()){const cache=await caches.open(key);all.push(...(await cache.keys()).map(r=>new URL(r.url).pathname));}return all;})()");
   assert.ok(cached.includes('/offline.html'));
   assert.ok(!cached.some(path=>path.startsWith('/api/')||path.startsWith('/published-image/')));
+  await experienceSmoke({origin,cdp,wait,evaluate,click,screenshot,select});
   assert.deepEqual(exceptions, []);
   console.log('Browser smoke passed. Board and class syllabus navigation, studios, mobile navigation, public admissions, role portals, exams, family results, fee receipts, publishing, private goals, experiments, astronomy and enquiries verified.');
 } finally {

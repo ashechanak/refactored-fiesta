@@ -163,7 +163,7 @@ export function admissionsView(state) {
     <div class="panel searchable">${subhead('Applications', `${rows.filter(isOpen).length} open · ${rows.length} total`, search('Search applications'))}
     ${table(['Applicant', 'Class & batch', 'Parent', 'Status', 'Actions'], rows.map((row, i) => [
       person(row.name, dt(row.created_at), i), `<strong>${esc(row.class_name)}</strong><small>${esc(row.batch || [row.subject,'Awaiting batch'].filter(Boolean).join(' · '))}</small>`,
-      `<strong>${esc(row.guardian)}</strong><small>${esc(row.guardian_phone)}</small>`, status(row.status),
+      `<strong>${esc(row.guardian)}</strong><small>${esc(row.guardian_phone)}</small>`, esc(row.stage||row.status),
       `<div class="row-actions">${isOpen(row) ? action('Edit', 'admission', row.id) : ''}${action(isOpen(row) && ['owner','administrator'].includes(state.session.user.role) ? 'Review' : 'Details', 'admission-detail', row.id)}</div>`,
     ]), 'Create your first admission application.')}</div>`;
 }

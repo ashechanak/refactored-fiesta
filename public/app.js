@@ -213,7 +213,7 @@ function admissionDetail(id) {
     <div><dt>Parent’s name</dt><dd>${esc(row.guardian)}</dd></div><div><dt>Parent’s phone number</dt><dd>${esc(row.guardian_phone)}</dd></div>
     <div><dt>Class and board</dt><dd>${esc(row.class_name)} · ${esc(row.board)}</dd></div><div><dt>Requested subject</dt><dd>${esc(row.subject || 'Unspecified')}</dd></div>
     <div><dt>Batch</dt><dd>${esc(row.batch || 'Awaiting assignment')}</dd></div>
-    <div><dt>Consent</dt><dd>${row.consent ? 'Recorded' : 'Pending'}</dd></div><div><dt>Status</dt><dd>${status(row.status)}</dd></div></dl>
+    <div><dt>Consent</dt><dd>${row.consent ? 'Recorded' : 'Pending'}</dd></div><div><dt>Status</dt><dd>${esc(row.stage||row.status)}</dd></div><div><dt>Academic requirements</dt><dd>${esc(row.requirements||'None supplied')}</dd></div><div><dt>Consultation</dt><dd>${esc(row.consultation?.replace('T',' ')||'Unscheduled')}</dd></div></dl>
     ${row.note ? `<p class="info-line">${esc(row.note)}</p>` : ''}`;
   if (!office() || !['pending', 'correction'].includes(row.status)) {
     const student = row.status === 'approved' && selected(state.directory.students,row.student_id);
@@ -233,7 +233,8 @@ function admissionDetail(id) {
     ? field('Assign a batch for enrolment','batchId',{rows:eligible.map(batch => [batch.id,batch.name + ' · ' + batch.session]),placeholder:'Choose a matching batch',required:false,wide:true})
     : '<p class="info-line">Create a matching batch with an available seat under Batches before approving this application.</p>';
   showDialog(row.name, 'Review admission application', detail + formGrid(assignment,
-    field('Decision', 'status', { rows: [['approved','Approve and enrol'], ['correction','Request correction'], ['rejected','Reject']], wide: true }),
+    field('Decision', 'status', { rows: [['Under review','Under review'],['Consultation scheduled','Consultation scheduled'],['Approved','Approved (awaiting enrolment)'],['approved','Approve and enrol'],['Waitlisted','Waitlisted'],['Cancelled','Cancel application'], ['correction','Request correction'], ['rejected','Reject']], wide: true }),
+    field('Consultation time in academy time zone','consultation',{type:'datetime-local',value:row.consultation,required:false,wide:true}),
     field('Review note', 'note', { type: 'textarea', required: false, wide: true, placeholder: 'Required for corrections or rejection' })),
   { label: 'Save decision', submit: async data => {
     await api('/api/admissions/' + id + '/review', 'POST', data);

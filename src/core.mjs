@@ -152,7 +152,7 @@ export function saveAdmission(store, actor, input, existingId = '') {
     checkDuplicate(store, t, fields, existingId);
     const id = existingId || randomUUID();
     if (row) store.run(`UPDATE admissions SET name=?,dob=?,email=?,phone=?,guardian=?,guardian_phone=?,
-      class_id=?,board_id=?,session_id=?,batch_id=?,consent=?,school_name=?,subject_id=?,status='pending',note='' WHERE tenant=? AND id=?`, ...fields, t, id);
+      class_id=?,board_id=?,session_id=?,batch_id=?,consent=?,school_name=?,subject_id=?,status='pending',stage='Application received',consultation='',note='' WHERE tenant=? AND id=?`, ...fields, t, id);
     else store.run(`INSERT INTO admissions(tenant,id,name,dob,email,phone,guardian,guardian_phone,class_id,board_id,session_id,batch_id,consent,school_name,subject_id,status,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?)`, t, id, ...fields, now());
     if (actor.id) audit(store, actor, row ? 'updated' : 'created', 'admission', id, `${fields[0]} application ${row ? 'updated' : 'received'}`);
@@ -188,7 +188,8 @@ export function reviewAdmission(store, actor, id, input) {
       addEnrolment(store, actor, studentId, batch.id);
       store.run('UPDATE admissions SET batch_id=?,session_id=?,subject_id=? WHERE tenant=? AND id=?',batch.id,batch.session_id,batch.subject_id,t,id);
     }
-    store.run('UPDATE admissions SET status=?,note=?,student_id=? WHERE tenant=? AND id=?', status, note, studentId, t, id);
+    const stage = {approved:'Admission confirmed',correction:'Correction requested',rejected:'Cancelled'}[status];
+    store.run("UPDATE admissions SET status=?,stage=?,consultation='',note=?,student_id=? WHERE tenant=? AND id=?", status, stage, note, studentId, t, id);
     audit(store, actor, status, 'admission', id, `${a.name} application ${status === 'correction' ? 'returned for correction' : status}`, { note, studentId });
     return { id, studentId };
   });
