@@ -15,6 +15,7 @@ import { briefing } from './src/briefing.mjs';
 import * as intake from './src/intake.mjs';
 import {publishedResources,storeFile,serveResource,notebook} from './src/resource-desk.mjs';
 import { renderWebsite } from './src/website.mjs';
+import {signupInformation} from './src/signup-information.mjs';
 import { syllabusForCourse, savePublication, withdrawPublication } from './src/published-syllabuses.mjs';
 import {collectionKind,collectionPath} from './src/collections.mjs';
 import {familyDashboard,passportReflections,saveReflection,teachingSessions,saveHomeQuestion} from './src/family-learning.mjs';
@@ -230,7 +231,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       }
       const forwarded=String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim();
       const client=trustedProxy && isIP(forwarded) ? forwarded : req.socket.remoteAddress;
-      if ((['/','/book-a-demo','/request-callback','/free-study-material','/admissions','/syllabus','/robots.txt','/sitemap.xml','/library','/contact','/explore','/universe','/courses','/studio','/portals'].includes(path)||collectionKind(path)||/^\/read\/[a-z0-9-]+$/.test(path)) && ['GET','HEAD'].includes(req.method)) {
+      if ((['/','/book-a-demo','/request-callback','/free-study-material','/admissions','/syllabus','/robots.txt','/sitemap.xml','/library','/contact','/explore','/universe','/courses','/studio','/portals'].includes(path)||signupInformation.has(path)||collectionKind(path)||/^\/read\/[a-z0-9-]+$/.test(path)) && ['GET','HEAD'].includes(req.method)) {
         const siteOrigin=origin || 'http://'+req.headers.host;
         const demo=isDemo(store);
         let data, type;
@@ -238,7 +239,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
           type='text/plain';data=demo?'User-agent: *\nDisallow: /\n':`User-agent: *\nDisallow: /portal\nDisallow: /api/\nDisallow: /login/\nSitemap: ${siteOrigin}/sitemap.xml\n`;
         } else if(path==='/sitemap.xml') {
           const livePages=websiteLibrary(store,store.one('SELECT id FROM institutes LIMIT 1')?.id||'').filter(p=>p.slug!=='hero'&&p.kind!=='Section');
-          type='application/xml';data=`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/book-a-demo','/request-callback','/free-study-material','/admissions','/library','/explore','/universe','/contact','/courses','/studio','/portals',...new Set(livePages.map(p=>collectionPath(p.kind))),...livePages.map(p=>'/read/'+p.slug)].map(p=>`<url><loc>${siteOrigin}${p}</loc></url>`).join('')}</urlset>`;
+          type='application/xml';data=`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/book-a-demo','/request-callback','/free-study-material','/admissions','/library','/explore','/universe','/contact','/courses','/studio','/portals',...signupInformation.keys(),...new Set(livePages.map(p=>collectionPath(p.kind))),...livePages.map(p=>'/read/'+p.slug)].map(p=>`<url><loc>${siteOrigin}${p}</loc></url>`).join('')}</urlset>`;
         } else {
           const institute=store.one('SELECT id,name,tagline,contact,address,logo_url,timezone,facebook_url,instagram_url,whatsapp_url,youtube_url FROM institutes LIMIT 1');
           const catalogue=institute?core.listCatalogue(store,institute.id,true):[];

@@ -36,6 +36,25 @@ async function setup(t,env={},signupFetch=async()=>{throw Error('No provider con
   return {store,owner,send};
 }
 
+test('Privacy and removal instructions are public before activation and linked before social sign-up',async t=>{
+  const {send}=await setup(t);
+  const home=(await send('/')).text;
+  const map=(await send('/sitemap.xml')).text;
+  for(const [path,heading] of [['/admissions/privacy','Admissions privacy'],['/admissions/data-deletion','Remove your sign-up data']]){
+    const page=await send(path);
+    assert.equal(page.status,200);
+    assert.ok(home.includes('href="'+path+'"'));
+    assert.ok(map.includes(origin+path));
+    assert.ok(page.text.includes('<h1>'+heading+'</h1>'));
+    assert.ok(page.text.includes('href="/contact#enquiry-form"'));
+    assert.doesNotMatch(page.text,/class="signup-choice|id="application-form"/);
+    assert.equal(page.cookie,undefined);
+  }
+  assert.match((await send('/contact')).text,/id="enquiry-form".*General enquiry/s);
+  const application=(await (await setup(t,signupEnv)).send('/admissions')).text;
+  assert.match(application,/href="\/admissions\/privacy".*class="signup-choice/s);
+});
+
 test('Only owners can publish official links. Blank fields stay hidden and the phone is absent from both homepage positions',async t=>{
   const {store,owner,send}=await setup(t);
   const before=(await send('/')).text;

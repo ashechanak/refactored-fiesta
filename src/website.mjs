@@ -1,3 +1,4 @@
+import {informationPage,signupInformation} from './signup-information.mjs';
 import {chapters,sectionPages} from './academy-copy.mjs';
 import {academyArticle,enhance,faqPage} from './chapters.mjs';
 import {toolNames,programmeTypes} from '../public/academy-options.js';
@@ -224,7 +225,7 @@ function signupOptions(signup) {
   }
   return `<div class="admission-signup">
     ${signup.failed?'<p role="alert">Sign-up did not finish. Try again or use the form below.</p>':''}
-    <p>Connect an account to check your application status later. You’ll still need to complete the admission form.</p>
+    <p>Connect an account to check your application status later. You’ll still need to complete the admission form. This does not sign you in to a school dashboard. <a href="/admissions/privacy">How we use your profile</a></p>
     ${signup.options.map(key=>'<a class="signup-choice signup-'+key+'" href="/api/public/signup/'+key+'/start'+html(signup.query)+'">'+mark(key)+'<span>Sign up with '+names[key]+'</span></a>').join('')}
     <p class="signup-divider">or use the regular form</p>
   </div>`;
@@ -261,6 +262,7 @@ function admissions(institute, catalogue, demo, courses, signup) {
       </div></fieldset>
       <label>Other subjects or academic requirements (optional)<textarea name="requirements" maxlength="600"></textarea></label>
       <label hidden>Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <p><a href="/admissions/privacy">How we use application details</a></p>
       <label class="consent"><input type="checkbox" name="consent" required><span>I am authorised to submit these details and consent to the academy using them to review this application and contact the parent about admission.</span></label>
       <button class="btn ink" type="submit">Submit application</button>
       <p id="application-feedback" role="status" tabindex="-1" hidden></p>
@@ -302,12 +304,13 @@ export function renderWebsite({ institute, signup, courses = [], catalogue = [],
   pages=pages.filter(p=>p.kind!=='Section');
   const current=pages.find(p=>'/read/'+p.slug===path);
   const sectionKind=collectionKind(path);
-  const special=sectionKind||current?.extras?.[language+'Title']||current?.title||({'/book-a-demo':'Book a Demo','/request-callback':'Request a call back','/free-study-material':'Free study material','/contact':contactMessages[language].title,'/library':'Academy library','/explore':'Discovery Lab','/universe':'Universe Explorer','/courses':'Course directory','/studio':'Interactive Learning Studio','/portals':'Portal directory'})[path];
+  const info=signupInformation.get(path);
+  const special=info?.title||sectionKind||current?.extras?.[language+'Title']||current?.title||({'/book-a-demo':'Book a Demo','/request-callback':'Request a call back','/free-study-material':'Free study material','/contact':contactMessages[language].title,'/library':'Academy library','/explore':'Discovery Lab','/universe':'Universe Explorer','/courses':'Course directory','/studio':'Interactive Learning Studio','/portals':'Portal directory'})[path];
   const known=chapters.find(c=>c.path===path);
   const copy=known&&allPages.find(p=>p.slug===known.slug);
   const pageTitle = copy?.title || special || (syllabus ? `${syllabus.course.class_name} ${syllabus.course.subject} syllabus · ${syllabus.board?.name || academy.name}` : isAdmission ? 'Online admissions' : 'Discover. Understand. Evolve.');
   const title = `${academy.name} | ${pageTitle}`;
-  const description = copy?.extras?.seo || copy?.summary || copy?.body?.slice(0,155) || current?.extras?.seo || current?.summary || (syllabus ? `${pageTitle} for ${syllabus.session}.` : isAdmission ? `Apply for admission to ${academy.name}. Choose the student’s class, board and academic session.` :
+  const description = info?.description || copy?.extras?.seo || copy?.summary || copy?.body?.slice(0,155) || current?.extras?.seo || current?.summary || (syllabus ? `${pageTitle} for ${syllabus.session}.` : isAdmission ? `Apply for admission to ${academy.name}. Choose the student’s class, board and academic session.` :
     `Explore courses, apply for admission and sign in to the student, parent, teacher or educator portal at ${academy.name}.`);
   let canonical = '';
   try {
@@ -324,11 +327,11 @@ export function renderWebsite({ institute, signup, courses = [], catalogue = [],
     ${demo ? '<meta name="robots" content="noindex,nofollow">' : ''}${canonical ? `<link rel="canonical" href="${html(canonical)}"><meta property="og:url" content="${html(canonical)}">` : ''}
     <link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="${academyLogo(academy)}"><link rel="stylesheet" href="/academy.css"><link rel="stylesheet" href="/experience.css"><script type="module" src="/experience.js"></script><script type="module" src="/academy.js"></script>
     <script type="application/ld+json">${JSON.stringify(structured).replace(/</g,'\\u003c')}</script></head><body>
-    <a class="skip" href="#main">Skip to content</a>${path==='/'&&pages.some(p=>p.kind==='Bulletin')?'<aside class="bulletin-bar">'+cards(pages.filter(p=>p.kind==='Bulletin').slice(0,1))+'</aside>':''}${navigation(academy,syllabus,pages,path)}${isVisit?visitPage(academy,catalogue,path==='/book-a-demo',settings):path==='/free-study-material'?freeMaterial(pages,resources):sectionKind==='FAQ'?faqPage(pages):sectionKind?collection(sectionKind,pages,month):current?academyArticle(current,language,pages):path==='/library'?searchLibrary(pages,courses,resources,sections,false,settings.tools):path==='/contact'?contact(academy,language):path==='/explore'?explore():path==='/universe'?universe():syllabus ? syllabusPage(syllabus) : isAdmission ? admissions(academy,catalogue,demo,courses.filter(c=>!c.live||c.capacity>c.enrolled),signup) : path==='/courses'?'<main id="main">'+courseList(courses,demo,catalogue,true)+'</main>':path==='/studio'?studioPanel(lesson(),settings.tools):path==='/portals'?'<main id="main">'+portalSection()+'</main>':home(academy,courses,demo,catalogue,pages,blocks)}
+    <a class="skip" href="#main">Skip to content</a>${path==='/'&&pages.some(p=>p.kind==='Bulletin')?'<aside class="bulletin-bar">'+cards(pages.filter(p=>p.kind==='Bulletin').slice(0,1))+'</aside>':''}${navigation(academy,syllabus,pages,path)}${info?informationPage(info):isVisit?visitPage(academy,catalogue,path==='/book-a-demo',settings):path==='/free-study-material'?freeMaterial(pages,resources):sectionKind==='FAQ'?faqPage(pages):sectionKind?collection(sectionKind,pages,month):current?academyArticle(current,language,pages):path==='/library'?searchLibrary(pages,courses,resources,sections,false,settings.tools):path==='/contact'?contact(academy,language):path==='/explore'?explore():path==='/universe'?universe():syllabus ? syllabusPage(syllabus) : isAdmission ? admissions(academy,catalogue,demo,courses.filter(c=>!c.live||c.capacity>c.enrolled),signup) : path==='/courses'?'<main id="main">'+courseList(courses,demo,catalogue,true)+'</main>':path==='/studio'?studioPanel(lesson(),settings.tools):path==='/portals'?'<main id="main">'+portalSection()+'</main>':home(academy,courses,demo,catalogue,pages,blocks)}
     ${path==='/' ? admissionPopup(academy) : ''}
     <footer class="foot"><div class="wrap foot-inner"><div>${brand(academy)}<p>Discover. Understand. Evolve.</p><label>Text size <select id="reading-size"><option value="100">Standard</option><option value="112">Larger</option><option value="125">Largest</option></select></label> <label>Appearance <select id="site-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
     <div class="foot-meta">${academy.address ? `<p>${html(academy.address)}</p>` : ''}${socialLinks(academy,html)}
-    <nav aria-label="Footer"><a href="/contact">Contact</a><a href="/book-a-demo">Book a Demo</a><a href="/free-study-material">Free study material</a><a href="/library">Library</a>${pages.filter(p=>p.kind==='Policy').map(p=>'<a href="/read/'+html(p.slug)+'">'+html(p.title)+'</a>').join('')}<a href="/sitemap.xml">Sitemap</a><a href="/admissions">Admissions</a><a href="/#portals">Portal directory</a><a href="/login/owner">Educator login</a></nav><p>© ${new Date().getUTCFullYear()} ${html(academy.name)}</p><details class="mobile-install"><summary>Add VEDZORA to your phone</summary><p><strong>Android:</strong> Open this site in Chrome, tap the menu, then Add to home screen and Install.</p><p><strong>iPhone:</strong> Open this site in Safari, tap Share, then Add to Home Screen. Enable Open as Web App if shown and tap Add.</p></details><a href="#main">Back to top</a></div></div></footer></body></html>`;
+    <nav aria-label="Footer"><a href="/contact">Contact</a><a href="/admissions/privacy">Admissions privacy</a><a href="/admissions/data-deletion">Data deletion</a><a href="/book-a-demo">Book a Demo</a><a href="/free-study-material">Free study material</a><a href="/library">Library</a>${pages.filter(p=>p.kind==='Policy').map(p=>'<a href="/read/'+html(p.slug)+'">'+html(p.title)+'</a>').join('')}<a href="/sitemap.xml">Sitemap</a><a href="/admissions">Admissions</a><a href="/#portals">Portal directory</a><a href="/login/owner">Educator login</a></nav><p>© ${new Date().getUTCFullYear()} ${html(academy.name)}</p><details class="mobile-install"><summary>Add VEDZORA to your phone</summary><p><strong>Android:</strong> Open this site in Chrome, tap the menu, then Add to home screen and Install.</p><p><strong>iPhone:</strong> Open this site in Safari, tap Share, then Add to Home Screen. Enable Open as Web App if shown and tap Add.</p></details><a href="#main">Back to top</a></div></div></footer></body></html>`;
   const hidden=new Set(blocks.filter(b=>!b.visible).map(b=>b.key));
   return enhance(document,path,allPages).replace(/href="\/?#(courses|studio|portals)"/g,(link,key)=>hidden.has(key)?'href="/'+key+'"':link);
 }

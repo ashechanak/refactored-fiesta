@@ -209,6 +209,16 @@ try {
   await click('.free-material article:not([hidden]) summary');
   assert.ok(await evaluate('document.querySelector(".free-material details[open]").innerText.includes("25%") && document.documentElement.scrollWidth<=innerWidth'));
   await screenshot('study-material-mobile');
+  await click('footer a[href="/admissions/privacy"]');
+  await wait('location.pathname==="/admissions/privacy" && document.readyState==="complete" && document.querySelector("main h1")');
+  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+  await screenshot('admissions-privacy-mobile');
+  await click('main a[href="/admissions/data-deletion"]');
+  await wait('location.pathname==="/admissions/data-deletion" && document.readyState==="complete" && document.querySelector("main h1")');
+  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+  await screenshot('sign-up-deletion-mobile');
+  await click('main a[href="/contact#enquiry-form"]');
+  await wait('location.pathname==="/contact" && document.querySelector("#enquiry-form [name=purpose]")?.value==="General enquiry"');
   await cdp('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await cdp('Page.navigate', {url:origin});
   await wait(select('.rotation-toggle') + '?.dataset.playing === "false"');
