@@ -1,0 +1,9 @@
+export const contactMessages={
+ en:{name:'English',title:'Contact the academy',office:'Admissions office',fullName:'Name',email:'Email for reply',phone:'Phone for callbacks',reason:'Reason for contacting us',message:'Message',consent:'I agree to be contacted about this enquiry.',send:'Send enquiry',ok:'Your enquiry was received.',error:'Please check your details and try again.',js:'Enable JavaScript to send your enquiry.',purposes:['General enquiry','Admissions','Request a callback','Book a demonstration']},
+ hi:{name:'हिन्दी',title:'अकादमी से संपर्क करें',office:'प्रवेश कार्यालय',fullName:'नाम',email:'उत्तर के लिए ईमेल',phone:'कॉल के लिए फ़ोन नंबर',reason:'संपर्क का कारण',message:'संदेश',consent:'इस पूछताछ के बारे में मुझसे संपर्क करने की अनुमति है।',send:'संदेश भेजें',ok:'आपका संदेश प्राप्त हुआ।',error:'अपनी जानकारी जाँचें और फिर प्रयास करें।',js:'संदेश भेजने के लिए जावास्क्रिप्ट चालू करें।',purposes:['सामान्य पूछताछ','प्रवेश','फ़ोन कॉल का अनुरोध','प्रदर्शन कक्षा के लिए अनुरोध']},
+ bn:{name:'বাংলা',title:'অ্যাকাডেমির সঙ্গে যোগাযোগ করুন',office:'ভর্তি দপ্তর',fullName:'নাম',email:'উত্তর পাওয়ার ইমেল',phone:'ফিরতি কলের ফোন নম্বর',reason:'যোগাযোগের কারণ',message:'বার্তা',consent:'এই বিষয়ে আমার সঙ্গে যোগাযোগ করার অনুমতি দিচ্ছি।',send:'বার্তা পাঠান',ok:'আপনার বার্তা পাওয়া গেছে।',error:'তথ্য যাচাই করে আবার চেষ্টা করুন।',js:'বার্তা পাঠাতে জাভাস্ক্রিপ্ট চালু করুন।',purposes:['সাধারণ জিজ্ঞাসা','ভর্তি','ফিরতি কলের অনুরোধ','নমুনা ক্লাসের অনুরোধ']}
+};
+export function locale(code){return Object.hasOwn(contactMessages,code)?code:'en';}
+export function languageLinks(path,current,available=Object.keys(contactMessages)){
+ return '<nav class="language-links" aria-label="Reading language">'+available.map(k=>'<a lang="'+k+'" hreflang="'+k+'" href="'+path+(k==='en'?'':'?lang='+k)+'"'+(current===k?' aria-current="page"':'')+'>'+contactMessages[k].name+'</a>').join(' · ')+'</nav>';
+}
