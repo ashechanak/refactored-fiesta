@@ -128,7 +128,7 @@ function admissionFields(store, tenant, input, staff) {
   check(!policy.batch||batch,'Choose a batch preference.');
   check(!policy.session||sessionId||batch?.session_id,'Choose an academic session.');
   if(batch){
-    check((!classId||batch.class_id===classId)&&(!sessionId||!batch.session_id||batch.session_id===sessionId)
+    check((!batch.class_id||!classId||batch.class_id===classId)&&(!sessionId||!batch.session_id||batch.session_id===sessionId)
       &&batch.active&&(!batch.ends_on||batch.ends_on>=localDate(store,{tenant})),'Choose a current or upcoming batch in the same class and academic session for this subject.');
     check(!batch.board_id||!boardId||batch.board_id===boardId,'Select a batch for this board.');
     if(boardId)checkBoardSubject(store,tenant,boardId,batch);
@@ -203,13 +203,13 @@ export function reviewAdmission(store, actor, id, input) {
         check(batchId,'Choose a matching batch before approval. The application remains pending.');
         batch=getBatch(store,t,batchId);
         const requested=reg.subjects(store,t,id).filter(x=>x.subject_id&&!['Rejected','Withdrawn','Completed'].includes(x.status));
-        check((!a.class_id||batch.class_id===a.class_id)&&(!requested.length||requested.some(x=>x.subject_id===batch.subject_id))
+        check((!batch.class_id||!a.class_id||batch.class_id===a.class_id)&&(!batch.subject_id||!requested.length||requested.some(x=>x.subject_id===batch.subject_id))
           &&(!a.session_id||!batch.session_id||batch.session_id===a.session_id),'Choose a batch matching the application’s class, subject and session.');
       }
       checkDuplicate(store,t,[a.name,a.dob,a.email,a.phone,a.guardian,a.guardian_phone],id);
       studentId=randomUUID();
       const day=localDate(store,actor);
-      const number='VZ-'+day.slice(0,4)+'-'+String(counter(store,t,'student')).padStart(4,'0');
+      const number='AP-'+day.slice(0,4)+'-'+String(counter(store,t,'student')).padStart(4,'0');
       store.run(`INSERT INTO students(tenant,id,number,name,dob,email,phone,guardian,guardian_phone,class_id,board_id,session_id,status,admitted_on,school_name)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?)`,t,studentId,number,a.name,a.dob,a.email,a.phone,a.guardian,a.guardian_phone,
         a.class_id,a.board_id,a.session_id,day,a.school_name);
@@ -244,8 +244,8 @@ export function getStudent(store, tenant, id) {
 
 function getBatch(store, tenant, id) {
   const row = store.one(`SELECT b.*, c.name AS class_name, s.name AS subject FROM batches b
-    JOIN catalogue c ON (c.tenant,c.id)=(b.tenant,b.class_id)
-    JOIN catalogue s ON (s.tenant,s.id)=(b.tenant,b.subject_id)
+    LEFT JOIN catalogue c ON (c.tenant,c.id)=(b.tenant,b.class_id)
+    LEFT JOIN catalogue s ON (s.tenant,s.id)=(b.tenant,b.subject_id)
     WHERE b.tenant=? AND b.id=?`, tenant, str(id, 'Batch'));
   check(row, 'Batch not found.', 404);
   return row;
@@ -263,7 +263,7 @@ export function saveBatch(store,actor,input,existing=''){
     const old=existing?store.one('SELECT * FROM batches WHERE tenant=? AND id=?',t,id):null;
     check(!existing||old,'Batch unavailable.',404);
     const take=(name,key)=>Object.hasOwn(input,name)?input[name]:old?.[key];
-    const name=str(take('name','name'),'Batch name',{max:80});
+    const suppliedName=take('name','name'); const name=suppliedName==null||(typeof suppliedName==='string'&&!suppliedName.trim())?null:str(suppliedName,'Batch name',{max:80});
     const ref=key=>take(key+'Id',key+'_id')?reference(store,t,take(key+'Id',key+'_id'),key):null;
     const level=ref('class'),subject=ref('subject'),branch=ref('branch'),session=ref('session'),board=ref('board');
     const faculty=teacher(store,t,take('teacherId','teacher_id'));
@@ -273,22 +273,18 @@ export function saveBatch(store,actor,input,existing=''){
     const start=take('startsOn','starts_on'),end=take('endsOn','ends_on');
     const starts=start?date(start,'Course start'):null,ends=end?date(end,'Course end'):null;
     check(!starts||!ends||ends>=starts,'Course end must be on or after the start date.');
-    const lifecycle=choice(input.lifecycle??old?.lifecycle??(level&&subject?'active':'draft'),['active','draft','suspended','archived'],'batch state');
+    const lifecycle=choice(input.lifecycle===''||input.lifecycle==null?(old?.lifecycle??'active'):input.lifecycle,['active','draft','suspended','archived'],'batch state');
     const active=Number(lifecycle==='active');
-    if(active){
-      check(level&&subject,'Select class and subject to activate this batch or save as draft.');
-      const r=reg.rules(store,t);
-      check(!r.branch||branch,'Select a branch for active batches.');
-      check(!r.session||session,'Select a session for active batches.');
-      reg.requested(store,t,{subjectId:subject},level,board,null,{multiple:true});
-    }
-    check(!store.one('SELECT id FROM batches WHERE tenant=? AND session_id IS ? AND branch_id IS ? AND name=? AND id<>?',t,session,branch,name,id),'This batch already exists in the session and branch.',409);
+    if(active&&level&&subject) reg.requested(store,t,{subjectId:subject},level,board,null,{multiple:true});
+
+    if(name)check(!store.one('SELECT id FROM batches WHERE tenant=? AND session_id IS ? AND branch_id IS ? AND name=? AND id<>?',t,session,branch,name,id),'This batch already exists in the session and branch.',409);
     const data=[name,level,subject,faculty,branch,session,capacity,fee,starts,ends,active,board,lifecycle];
     if(old){
       const count=store.one('SELECT count(*) n FROM enrolments WHERE tenant=? AND batch_id=? AND ends_on IS NULL',t,id).n;
       check(capacity===null||capacity>=count,'Capacity cannot be smaller than the current roster.');
       if(count||store.one('SELECT 1 FROM enrolments WHERE tenant=? AND batch_id=?',t,id)){
-        check(lifecycle!=='draft'&&level===old.class_id&&subject===old.subject_id&&(!old.session_id||session===old.session_id)&&(!old.board_id||board===old.board_id),'Keep the existing class, subject, board and session for a batch with enrolment history.');
+        if(!old.class_id&&level)check(!store.one('SELECT 1 FROM enrolments e JOIN students s ON (e.tenant,e.student_id)=(s.tenant,s.id) WHERE e.tenant=? AND e.batch_id=? AND s.class_id IS NOT NULL AND s.class_id<>?',t,id,level),'The new class conflicts with enrolled profiles.');
+            check(lifecycle!=='draft'&&(!old.class_id||level===old.class_id)&&subject===old.subject_id&&(!old.session_id||session===old.session_id)&&(!old.board_id||board===old.board_id),'Keep the existing class, subject, board and session for a batch with enrolment history.');
         check(!store.one(`SELECT 1 FROM enrolments e JOIN students s ON (e.tenant,e.student_id)=(s.tenant,s.id)
           WHERE e.tenant=? AND e.batch_id=? AND (s.board_id<>? OR s.session_id<>?)`,t,id,board,session),'The new board or session conflicts with enrolled profiles.');
       }
@@ -308,7 +304,7 @@ function addEnrolment(store, actor, studentId, batchId) {
   const batch = getBatch(store, t, batchId);
   const day = localDate(store, actor);
   check(student.status === 'active' && batch.active && (!batch.ends_on || batch.ends_on >= day), 'Choose an active student and a current or upcoming batch.');
-  check((!student.class_id||student.class_id===batch.class_id) && (!student.session_id||!batch.session_id||student.session_id===batch.session_id), 'Student and batch must share a class and academic session.');
+  check((!batch.class_id||!student.class_id||student.class_id===batch.class_id) && (!student.session_id||!batch.session_id||student.session_id===batch.session_id), 'Student and batch must share a class and academic session.');
   check(!student.board_id||!batch.board_id||batch.board_id===student.board_id,'Choose a matching board.');
   if(student.board_id)checkBoardSubject(store,t,student.board_id,batch);
   const req=store.one('SELECT status FROM subject_requests WHERE tenant=? AND student_id=? AND subject_id=?',t,studentId,batch.subject_id);
@@ -374,9 +370,11 @@ function scheduleScope(actor, alias = 's') {
 
 export function listSchedule(store, actor, start, end) {
   const scope = scheduleScope(actor);
-  return store.all(`SELECT s.*,b.name AS batch, p.name AS subject,u.name AS teacher,r.name AS room
+  return store.all(`SELECT s.*,coalesce(b.name,'Batch #'||b.id) AS batch, p.name AS subject,u.name AS teacher,r.name AS room,
+    EXISTS(SELECT 1 FROM class_delivery d WHERE d.tenant=s.tenant AND d.session_id=s.id)
+    OR EXISTS(SELECT 1 FROM attendance m WHERE m.tenant=s.tenant AND m.session_id=s.id) AS conducted
     FROM class_sessions s JOIN batches b ON (b.tenant,b.id)=(s.tenant,s.batch_id)
-    JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.subject_id)
+    LEFT JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.subject_id)
     LEFT JOIN catalogue r ON (r.tenant,r.id)=(s.tenant,s.room_id)
     LEFT JOIN users u ON (u.tenant,u.id)=(s.tenant,s.teacher_id)
     WHERE s.tenant=? AND s.date BETWEEN ? AND ? ${scope.sql} ORDER BY s.date,s.starts,s.id`,
@@ -397,6 +395,7 @@ export function saveSession(store, actor, input, id = undefined) {
   return store.transaction(() => {
     if (id) {
       const old = store.one('SELECT status FROM class_sessions WHERE tenant=? AND id=?', t, id);
+      check(!store.one('SELECT 1 FROM class_delivery WHERE tenant=? AND session_id=?',t,id),'Preserve the recorded class.',409);
       check(old?.status === 'scheduled', 'Scheduled class not found.', 404);
       check(!store.one('SELECT 1 FROM attendance WHERE tenant=? AND session_id=?', t, id), 'Attendance exists for this class. Preserve the original schedule.', 409);
     }
@@ -427,6 +426,7 @@ export function saveSession(store, actor, input, id = undefined) {
 
 export function cancelSession(store, actor, id) {
   return store.transaction(() => {
+    check(!store.one('SELECT 1 FROM class_delivery WHERE tenant=? AND session_id=?',actor.tenant,id),'Preserve the recorded class.',409);
     check(!store.one('SELECT 1 FROM attendance WHERE tenant=? AND session_id=?', actor.tenant, id), 'Attendance exists for this session.', 409);
     const result = store.run("UPDATE class_sessions SET status='cancelled' WHERE tenant=? AND id=? AND status='scheduled'", actor.tenant, id);
     check(result.changes, 'Scheduled class not found.', 404);
@@ -643,7 +643,7 @@ export function profile(store,actor,id,b){
     const school=b.schoolName===undefined?old.school_name:str(b.schoolName,'School name',{optional:true})||null;
     for(const row of store.all('SELECT batch_id FROM enrolments WHERE tenant=? AND student_id=? AND ends_on IS NULL',t,id)){
       const batch=getBatch(store,t,row.batch_id);
-      check(level===batch.class_id&&(!batch.session_id||session===batch.session_id)&&(!batch.board_id||board===batch.board_id),'This change conflicts with a current batch.');
+      check((!batch.class_id||level===batch.class_id)&&(!batch.session_id||session===batch.session_id)&&(!batch.board_id||board===batch.board_id),'This change conflicts with a current batch.');
       if(board)checkBoardSubject(store,t,board,batch);
     }
     const address=b.email===undefined?old.email:email(b.email,true)||null;

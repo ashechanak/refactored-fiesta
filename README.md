@@ -1,5 +1,13 @@
 # Aptilore
 
+## Academic records
+
+- **Students → Profile → Upload photo** lets the owner or administrator confirm permission and add or replace a portrait. Choose a PNG, JPEG or WebP up to 5 MB. The browser previews a centre crop and sends pixels. The server saves a private 240 × 240 PNG. Allow up to 300 KB per photo plus database overhead in capacity planning and backups. **ID card → Print / Save as PDF** includes the institute watermark and displays initials when a photo is missing.
+- Student accounts sign in with email or the AP number on the student login page. An ID alone does not activate an account. New, changed and reset passwords require 6–20 characters with upper and lower case, a digit and a symbol. No spaces. Several common patterns are rejected. Encourage unique passwords at least 15 characters long. Existing password hashes are preserved.
+- **Batches** can be created with all fields left blank. Add enrolments, session and subject details as they become known. In **Timetable**, schedule classes and use **Roster** for attendance or **Mark conducted** after a class starts. Confirmation locks the schedule. Staff can still record attendance. Class hours use the timetabled duration of each class counted as conducted.
+- **Reports → Academic register** gives the owner calendar day, Monday–Sunday week, month, quarter, year, custom inclusive dates or all records. Filter by student or batch. **Full academic report** always covers all students and dates. The preview shows the first 25 classes. The XLSX includes the whole selection. The CSV contains the attendance register. Keep downloaded files private.
+- **Overview → Weekly progress** allows students and linked parents to choose a week, download the same formats for that student only and view the ID. Downloads are on demand. The profile and batch details reflect the current directory. Class rows and enrolments use the selected dates. Scores use submission dates and are weighted by possible marks, excluding ungraded work. Attendance counts present and late among marked classes, excluding excused absences. An empty percentage means there was no eligible denominator.
+
 Read [current release status](PROJECT_STATUS.md), [verification](TEST_REPORT.md), [launch and recovery](LAUNCH.md) and [financial rules](AGENTS.md) first. The target domain is aptilore.com.
 
 Aptilore has a public course catalogue and online admission form connected to a private institute-management application. Staff manage admissions, batches, attendance, fees and learning activities. Students take timed examinations and submit assignments. Parents see linked students’ work and results.

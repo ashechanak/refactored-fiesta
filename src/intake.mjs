@@ -96,7 +96,7 @@ export function publicApplication(s,t,b,demo,identity){
    s.run('UPDATE admissions SET requirements=? WHERE tenant=? AND id=?',requirements,t,id);
    reg.saveSecret(s,t,id,b);
    if(policy.automatic&&b.password&&(!policy.profile||(classId&&schoolName&&boardId&&email)))reviewAdmission(s,{tenant:t,automatic:true},id,{status:'account'});
-   const reference='VZ-'+randomBytes(16).toString('hex').toUpperCase();
+   const reference='AP-'+randomBytes(16).toString('hex').toUpperCase();
    s.run('INSERT INTO admission_tracking VALUES(?,?,?)',t,id,hash(reference));
    if(identity) s.run('INSERT INTO admission_identities(tenant,admission_id,provider,subject_hash) VALUES(?,?,?,?)',
      t,id,identity.provider,identity.subject);

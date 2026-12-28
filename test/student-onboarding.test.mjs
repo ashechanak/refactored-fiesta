@@ -10,7 +10,7 @@ import { addDays } from '../src/validation.mjs';
 
 test('Public applicants become separate student logins, including classmates and same-name applicants', async t => {
   const store = openStore(':memory:');
-  const password = 'Synthetic-Registration-Only';
+  const password = 'Ridge!56-Carrot';
   const owner = createInstitute(store,{name:'Test educator',email:'educator@example.test',password});
   const day = localDate(store,owner);
   const branch = saveCatalogue(store,owner,{kind:'branch',name:'Test branch'}).id;

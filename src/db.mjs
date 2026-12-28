@@ -42,7 +42,7 @@ export function openStore(path = process.env.VEDZORA_DB || 'data/vedzora.sqlite'
   for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
     if (store.one('SELECT version FROM schema_migrations WHERE version=?', file)) continue;
     // SQLite table rebuilds cannot toggle FK enforcement inside a transaction.
-    const rebuild = file === '026_flexible.sql';
+    const rebuild = ['026_flexible.sql','027_unnamed_batches.sql'].includes(file);
     if (rebuild) db.exec('PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON');
     try {
       store.transaction(() => {

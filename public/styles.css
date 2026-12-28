@@ -483,3 +483,56 @@ dialog::backdrop { background: #14203c7d; }
 @media(min-width:960px){.reg-metrics{grid-template-columns:repeat(3,1fr)}.reg-metrics button{display:flex;align-items:center;gap:12px;padding:10px 16px}.reg-metrics button strong{min-width:32px;margin:0}}
 @media(min-width:641px) and (max-width:959px){.reg-metrics{grid-template-columns:repeat(3,1fr)}}
 .modal-body>.reg-pills{margin-bottom:10px}.modal-body>.reg-pills+.button{margin-bottom:14px}
+/* Academic register and private student cards */
+.sidebar a.portal-home{color:inherit;text-decoration:none}
+.sidebar>a.portal-home:first-child{display:block;margin:0 5px 24px}
+.sidebar a.portal-home:focus-visible{outline:2px solid #60e0cf;outline-offset:4px}
+.sidebar .academy:hover{background:#2a3957}
+.student-picture{width:88px;height:88px;border-radius:18px;object-fit:cover;flex:none;display:block}
+.portrait-initials{display:grid;place-items:center;background:#e1f0ee;color:#116865;font-size:28px;font-weight:750}
+.person .student-picture{width:34px;height:34px;border-radius:50%}
+.scholar-name{display:flex;gap:18px;align-items:center;position:relative;overflow-wrap:anywhere}
+.scholar-name>div{min-width:0}
+.profile-portrait{padding:20px 0}
+.portrait-editor canvas:not([hidden]){display:block;margin:0 auto 20px;width:min(100%,200px);border-radius:18px}
+.portrait-editor input[type=file]{height:auto;max-width:100%;padding:10px}
+.portrait-editor p{font-size:14px;line-height:1.6;color:var(--muted);margin:14px 0}
+.print-document.scholar-card{overflow:hidden;width:100%;max-width:430px;background:#fcfaf4;color:#102940;border:1px solid #cdd6d8;border-radius:18px;padding:0;position:relative;print-color-adjust:exact;-webkit-print-color-adjust:exact;break-inside:avoid}
+.scholar-card header,.scholar-card footer{display:flex;align-items:center;gap:12px;padding:18px 24px;background:#0b263e;color:#fff}
+.scholar-card header{border-bottom:3px solid #d9b677;background:linear-gradient(105deg,#0b2139 50%,#124b56)}
+.scholar-card header img{border-radius:11px}
+.scholar-card header h2{font-size:21px;letter-spacing:.035em;color:#fff;margin:0}
+.scholar-card header span,.scholar-card small,.scholar-card footer strong{display:block;text-transform:uppercase;font-size:10px;letter-spacing:.135em;line-height:1.6}
+.scholar-card header span{color:#94e0d4}
+.scholar-body{position:relative;isolation:isolate;padding:24px}
+.scholar-card .id-seal{position:absolute;width:56%;height:auto;right:-2%;top:50%;transform:translateY(-50%) rotate(-13deg);opacity:.073;z-index:-1;pointer-events:none}
+.scholar-name h3{font-size:22px;letter-spacing:-.03em;margin:0 0 12px;line-height:1.16}
+.scholar-card .scholar-name h3{color:#102940}
+.scholar-card small{font-weight:700;color:#496070;margin-bottom:3px}
+.scholar-name strong{font-size:16px;color:#076b69;font-variant-numeric:tabular-nums}
+.scholar-card .student-picture{border:3px solid white;box-shadow:0 0 0 1px #acd3c8,0 4px 12px #133e4916}
+.scholar-facts{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #12375025;margin-top:20px;padding-top:15px;font-weight:650;gap:14px;font-size:15px;overflow-wrap:anywhere}
+.scholar-card footer{justify-content:space-between;font-size:12px;letter-spacing:.08em;padding-block:11px}
+.scholar-card footer strong{color:#94e0d4}
+.academic-desk{padding:clamp(14px,2vw,24px);margin:0 0 20px;min-width:0;overflow:hidden}
+.academic-desk header{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.academic-desk h2{font-size:19px;margin:0}
+.academic-desk p,.academic-desk small,.academic-dates{color:var(--muted);line-height:1.52;font-size:13px}
+.academic-desk p{margin:5px 0;max-width:65ch}
+#academic-filter,.academic-numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px;margin:16px 0}
+#academic-filter .field{min-width:0;margin:0}
+#academic-filter .field[hidden]{display:none}
+.academic-numbers{grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr))}
+.academic-numbers>div{border-radius:11px;padding:13px;background:var(--surface);border:1px solid var(--line)}
+.academic-numbers strong{display:block;font-size:21px;letter-spacing:-.03em}
+.academic-desk details{margin:16px 0 10px;font-size:14px}
+.academic-desk summary{cursor:pointer;font-weight:650;margin-bottom:10px}
+.academic-desk .reg-tools a.button.primary{color:white;text-decoration:none}
+@media(max-width:480px){
+  .scholar-body,.scholar-card header,.scholar-card footer{padding:14px}
+  .scholar-name{gap:12px}.scholar-name h3{font-size:18px}
+  .scholar-name strong{font-size:14px}
+  .scholar-name .student-picture{width:65px;height:65px}
+  .scholar-card small{letter-spacing:.06em}
+}
+@media print{.print-document.scholar-card{width:100mm;max-width:100%}.scholar-card .id-seal{opacity:.09}}

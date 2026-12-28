@@ -55,12 +55,12 @@ export function accountsView(s){
         <div class="reg-title">${isOwner&&(open||st)?`<input type="checkbox" data-kind="${open?'account':'enrol'}" aria-label="Select ${esc(r.name)}" value="${esc(r.id)}">`:''}
         <div><strong>${esc(r.name)}</strong><small>${esc(r.email||'No email yet')} · ${dt(r.when)}</small></div>${status(r.label)}</div>
         <div class="reg-pills">${r.items.map(x=>`<span>${esc(x.name)} · ${esc(x.status)}</span>`).join('')||'<small>No subject selected</small>'}</div>
-        ${st?`<small>${esc(r.courses.map(b=>b.name).join(' · ')||'No batch assigned')}</small>`:''}
+        ${st?`<small>${esc(r.courses.map(b=>b.name||('Unnamed batch #'+b.id)).join(' · ')||'No batch assigned')}</small>`:''}
         <div class="reg-tools">
         ${a?button(open?'Review & approve':'Details','admission-detail',{id:a.id}):''}
         ${open?button('Edit','admission',{id:a.id}):''}
         ${open||st?button('Subjects','reg-subjects',{id:r.id}):''}
-        ${st?button('Assign batch','enrol',{id:st.id})+button('Edit profile','reg-profile',{id:st.id}):''}
+        ${st?button('Assign batch','enrol',{id:st.id})+button('Edit profile','reg-profile',{id:st.id})+button('Photo & ID','student-profile',{id:st.id}):''}
         ${st&&isOwner?(r.login?button(r.login.active?'Suspend':'Reactivate','account-access',{id:r.login.id})+(r.login.active?button('Reset access','reg-reset',{id:r.login.id}):''):button('Create student login','student-login',{id:st.id,type:'primary'})):''}</div></article>`;
     }).join('')}</div></section>
     <div class="reg-history"><section class="panel"><h2>Recent registrations</h2>${s.directory.applications.slice(0,6).map(x=>`<p>${esc(x.name)} · ${dt(x.created_at)}</p>`).join('')||'No registrations yet.'}</section>
@@ -96,10 +96,10 @@ export function action(action,id,{state:s,api,showDialog,notice}){
   const cat=k=>d.catalogue.filter(x=>x.kind===k);
   const checked=(form,k)=>!!form.elements[k]?.checked;
   if(action==='reg-recover')return showDialog('Reset student password','Ask the academy owner to verify your identity and give you a one-time code. It expires in 15 minutes.',grid(
-    field('Sign-in email','email',{type:'email'}),field('One-time code','code'),field('New password · 12–128 characters','password',{type:'password',wide:true})),{
+    field('Sign-in email','email',{type:'email'}),field('One-time code','code'),field('New student password · 6–20 characters, upper and lower case, number and symbol, no spaces','password',{type:'password',maxlength:20,wide:true})),{
     label:'Set password',submit:async data=>{await api('/api/reset-student','POST',data);notice('Password updated. Sign in again.')}});
   if(action==='reg-personal')return showDialog('Account settings',s.session.user.email+' · Changing your password signs out all sessions.',
-    grid(field('Current password','current',{type:'password'}),field('New password · 12–128 characters','password',{type:'password'}))+
+    grid(field('Current password','current',{type:'password'}),field('New student password · 6–20 characters, upper and lower case, number and symbol, no spaces','password',{type:'password',maxlength:20}))+
     '<p>Forgot your password? Ask the owner for a private reset code.</p><a class="action-link" href="/admissions/data-deletion">Privacy and account removal</a>',{
       label:'Change password',submit:async data=>{await api('/api/student-password','POST',data);location.replace('/login/student')}
     });
@@ -135,8 +135,8 @@ export function action(action,id,{state:s,api,showDialog,notice}){
   }
   if(action==='reg-batch'){
     const p=d.batches.find(x=>x.id===id)||{};
-    return showDialog(p.id?'Edit batch':'Create batch','A name is enough for a draft. Activate with a class and subject. Editing a published batch takes it off the public list until reviewed.',grid(
-      field('Batch name','name',{value:p.name}),field('Status','lifecycle',{rows:[['draft','Draft'],['active','Active'],['suspended','Suspended'],['archived','Archived']],value:p.lifecycle||'draft'}),
+    return showDialog(p.id?'Edit batch':'Create batch','All fields are optional. Unnamed batches are shown by ID. Editing a published batch takes it off the public list until reviewed. Filling an unset class applies it to all batch history; conflicting student classes are blocked. Subject is locked once enrolled.',grid(
+      field('Batch name','name',{value:p.name,required:false}),field('Status','lifecycle',{rows:[['draft','Draft'],['active','Active'],['suspended','Suspended'],['archived','Archived']],value:p.lifecycle||'active',required:false}),
       ref('Class','classId',cat('class'),p.class_id),ref('Subject','subjectId',cat('subject'),p.subject_id),
       ref('Board','boardId',cat('board'),p.board_id),ref('Faculty','teacherId',d.accounts.filter(x=>x.role==='faculty'),p.teacher_id),
       ref('Branch','branchId',cat('branch'),p.branch_id),ref('Academic session','sessionId',cat('session'),p.session_id),

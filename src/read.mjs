@@ -10,7 +10,8 @@ export function directory(store, actor) {
   const studentScope = actor.role === 'faculty' ? `AND EXISTS (SELECT 1 FROM enrolments e JOIN batches b ON (b.tenant,b.id)=(e.tenant,e.batch_id)
     WHERE e.tenant=s.tenant AND e.student_id=s.id AND e.ends_on IS NULL AND b.teacher_id=?)` : '';
   const batchScope = actor.role === 'faculty' ? 'AND b.teacher_id=?' : '';
-  const students = store.all(`SELECT s.id,s.number,s.name,s.status,s.class_id,s.board_id,s.session_id,s.admitted_on,
+  const students = store.all(`SELECT s.id,s.number,s.name,s.status,
+    ${actor.role==="receptionist"?"0 AND ":""}EXISTS(SELECT 1 FROM student_photos ph WHERE ph.tenant=s.tenant AND ph.student_id=s.id) AS has_photo,s.class_id,s.board_id,s.session_id,s.admitted_on,
     c.name AS class_name,v.name AS board,q.name AS session,
     (SELECT group_concat(b.name,', ') FROM enrolments e JOIN batches b ON (b.tenant,b.id)=(e.tenant,e.batch_id)
       WHERE e.tenant=s.tenant AND e.student_id=s.id AND e.ends_on IS NULL ${batchScope}) AS batches
@@ -144,7 +145,9 @@ export function dashboard(store, actor, month, filters = {}) {
 export function familyPortal(store, actor, requested) {
   const t = actor.tenant;
   const day = localDate(store, actor);
-  const children = store.all(`SELECT s.id,s.name,s.number,s.status,c.name AS class_name FROM student_access a
+  const children = store.all(`SELECT s.id,s.name,s.number,s.status,c.name AS class_name,
+    (SELECT name FROM catalogue WHERE tenant=s.tenant AND id=s.session_id) AS session,
+    EXISTS(SELECT 1 FROM student_photos ph WHERE ph.tenant=s.tenant AND ph.student_id=s.id) AS has_photo FROM student_access a
     JOIN students s ON (s.tenant,s.id)=(a.tenant,a.student_id) LEFT JOIN catalogue c ON (c.tenant,c.id)=(s.tenant,s.class_id)
     WHERE a.tenant=? AND a.user_id=? ORDER BY s.name`, t, actor.id);
   const selectedId = requested || children[0]?.id;

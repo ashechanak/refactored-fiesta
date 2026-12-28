@@ -64,7 +64,7 @@ test('Admissions support corrections, consent, duplicate checks and atomic appro
   saveAdmission(s,o,input,id);
   const studentId = approve(id);
   assert.equal(directory(s,o).students[0].school_name,input.schoolName);
-  assert.match(s.one('SELECT number FROM students WHERE id=?', studentId).number, /^VZ-\d{4}-0001$/);
+  assert.match(s.one('SELECT number FROM students WHERE id=?', studentId).number, /^AP-\d{4}-0001$/);
   assert.equal(directory(s,o).enrolments.length, 1);
   assert.throws(() => approve(id), /closed/);
   assert.throws(() => apply(), /matching student/);

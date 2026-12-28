@@ -63,9 +63,9 @@ export function bindAdmissionForm(form,batches,initialBatch='',initialSubject=''
   function refresh(preferred=batchId.value){
     const items=available();
     chosen=new Set([...chosen].filter(id=>items.some(x=>x.id===id)));
-    const options=batches.filter(b=>(!classId.value||b.class_id===classId.value)&&(!b.board_id||!boardId.value||b.board_id===boardId.value)&&(!sessionId.value||!b.session_id||b.session_id===sessionId.value)&&offersBatchForBoard(boardId.selectedOptions[0]?.textContent||'',b));
+    const options=batches.filter(b=>(!b.class_id||!classId.value||b.class_id===classId.value)&&(!b.board_id||!boardId.value||b.board_id===boardId.value)&&(!sessionId.value||!b.session_id||b.session_id===sessionId.value)&&offersBatchForBoard(boardId.selectedOptions[0]?.textContent||'',b));
     batchId.closest('label').hidden=!options.length;
-    batchId.replaceChildren(new Option('Assign later',''),...options.map(b=>new Option(b.name,b.id)));
+    batchId.replaceChildren(new Option('Assign later',''),...options.map(b=>new Option(b.name||('Untitled batch '+b.id),b.id)));
     if(options.some(b=>b.id===preferred))batchId.value=preferred;
     const linked=options.find(x=>x.id===batchId.value)?.subject_id;
     if(linked){if(!multi){chosen.clear();other=false}chosen.add(linked)}

@@ -2,7 +2,7 @@
 const previous = /\bvedzora(?:\s+(?:academy|ai))?\b/gi;
 export function displayCopy(value) {
   if (typeof value !== 'string') return value;
-  return value.replace(previous,'Aptilore')
+  return value.replace(previous,'Aptilore').replace(/\bVZ-(?=\d{4}-\d+\b)/gi,'AP-')
     .replace(/Teach Smarter\. Learn Better\. Achieve More\./gi,'Your classes, assignments and progress in one place.')
     .replace(/Discover\. Understand\. Evolve\./gi,'Science and mathematics');
 }

@@ -10,7 +10,8 @@ import { authenticate, getUser, logout, sessionSeconds,changeAccess } from './sr
 import { openStore } from './src/db.mjs';
 import { admissionSignup } from './src/admission-signup.mjs';
 import * as core from './src/core.mjs';
-import { csv, ics, xlsx } from './src/exports.mjs';
+import {register,conducted,photo} from './src/academics.mjs';
+import { csv, ics, xlsx, workbook } from './src/exports.mjs';
 import { dashboard, directory, feeRegister } from './src/read.mjs';
 import { report } from './src/reports.mjs';
 import { briefing } from './src/briefing.mjs';
@@ -45,6 +46,7 @@ const finance = [...owner, 'accountant'];
 const family = ['student', 'parent'];
 const staff = [...new Set([...office, ...academic, ...finance])];
 const assets = {
+  '/academics.js':['academics.js','text/javascript; charset=utf-8'],
   '/registration.js':['registration.js','text/javascript; charset=utf-8'],
   '/share.png':['share.png','image/png'],
   '/aptilore.css':['aptilore.css','text/css; charset=utf-8'],
@@ -405,6 +407,27 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       }
       check(path.startsWith('/api/'), 'Page not found.', 404);
       check(a, 'Sign in to continue.', 401);
+      const portrait=path.match(/^\/api\/students\/([\w-]+)\/photo$/);
+      if(portrait && ['POST','GET'].includes(req.method)){
+        if(req.method==='POST')throttle(applicationAttempts,'photo:'+a.tenant+':'+a.id,40,60000);
+        const data=await photo(store,a,portrait[1],req);
+        if(req.method==='POST')return json(res,data);
+        res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'private, no-store','Cross-Origin-Resource-Policy':'same-origin'});
+        return res.end(data);
+      }
+      const delivery=path.match(/^\/api\/schedule\/([\w-]+)\/conducted$/);
+      if(delivery && req.method==='POST')return json(res,conducted(store,a,delivery[1]));
+      if(req.method==='GET' && ['/api/academic-register','/api/academic-register.xlsx','/api/academic-register.csv'].includes(path)){
+        throttle(applicationAttempts,'academic:'+a.tenant+':'+a.id,40,60000);
+        const {sheets,period,from,to}=register(store,a,url.searchParams);
+        const name='aptilore-'+(period==='all'?'full-register':period+'-'+from);
+        if(path.endsWith('.xlsx'))return download(res,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',name+'.xlsx',workbook(sheets));
+        if(path.endsWith('.csv')){
+          const tab=sheets.find(x=>x.name==='Class register');
+          return download(res,'text/csv; charset=utf-8',name+'.csv',csv(tab.headers,tab.rows));
+        }
+        return json(res,{from,to,period,summary:Object.fromEntries(sheets[0].rows),progress:sheets[1].rows.slice(0,10),classes:sheets[4].rows.slice(0,25)});
+      }
       if(path==='/api/student-password'&&req.method==='POST'){
         throttle(loginAttempts,'student-password:'+a.id,6,900000);
         const result=changeStudentPassword(store,a,await body(req));

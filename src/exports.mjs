@@ -53,7 +53,7 @@ const relNs = 'http://schemas.openxmlformats.org/officeDocument/2006/relationshi
 const packageNs = 'http://schemas.openxmlformats.org/package/2006';
 const column = index => String.fromCharCode(65 + index);
 
-export function xlsx(headers, rows) {
+function worksheet(headers, rows) {
   const data = [headers, ...rows].map((row, index) => {
     const cells = row.map((value, cellIndex) => {
       const reference = column(cellIndex) + (index + 1);
@@ -66,13 +66,30 @@ export function xlsx(headers, rows) {
     const max = rows.reduce((result, row) => Math.max(result, String(row[index] ?? '').length), header.length);
     return `<col min="${index + 1}" max="${index + 1}" width="${Math.min(54, Math.max(13, max + 3))}" customWidth="1"/>`;
   }).join('');
+  return `<worksheet xmlns="${sheetNs}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths}</cols><sheetData>${data}</sheetData><autoFilter ref="A1:${column(headers.length - 1)}${rows.length + 1}"/></worksheet>`;
+}
+
+export function xlsx(headers,rows) {
+  return workbook([{name:'Register',headers,rows}]);
+}
+
+export function workbook(sheets) {
+  const files={};
+  let overrides='',names='',links='';
+  for (const [i,sheet] of sheets.entries()) {
+    const id=i+1,path='worksheets/sheet'+id+'.xml';
+    files['xl/'+path]=worksheet(sheet.headers,sheet.rows);
+    overrides+='<Override PartName="/xl/'+path+'" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+    names+='<sheet name="'+xml(sheet.name)+'" sheetId="'+id+'" r:id="rId'+id+'"/>';
+    links+='<Relationship Id="rId'+id+'" Type="'+relNs+'/worksheet" Target="'+path+'"/>';
+  }
   return zip({
-    '[Content_Types].xml': `<Types xmlns="${packageNs}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    ...files,
+    '[Content_Types].xml': `<Types xmlns="${packageNs}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${overrides}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
     '_rels/.rels': `<Relationships xmlns="${packageNs}/relationships"><Relationship Id="rId1" Type="${relNs}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    'xl/workbook.xml': `<workbook xmlns="${sheetNs}" xmlns:r="${relNs}"><sheets><sheet name="Register" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${packageNs}/relationships"><Relationship Id="rId1" Type="${relNs}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${relNs}/styles" Target="styles.xml"/></Relationships>`,
+    'xl/workbook.xml': `<workbook xmlns="${sheetNs}" xmlns:r="${relNs}"><sheets>${names}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${packageNs}/relationships">${links}<Relationship Id="styles" Type="${relNs}/styles" Target="styles.xml"/></Relationships>`,
     'xl/styles.xml': `<styleSheet xmlns="${sheetNs}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF222E49"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
-    'xl/worksheets/sheet1.xml': `<worksheet xmlns="${sheetNs}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths}</cols><sheetData>${data}</sheetData><autoFilter ref="A1:${column(headers.length - 1)}${rows.length + 1}"/></worksheet>`,
   });
 }
 
@@ -110,7 +127,7 @@ function utcTime(day, time, zone) {
 export function ics(sessions, zone) {
   const stamp = new Date().toISOString().replace(/[-:]|\.\d{3}/g, '');
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Aptilore//Timetable//EN', 'CALSCALE:GREGORIAN',
-    ...sessions.map(row => ['BEGIN:VEVENT', `UID:${row.id}@vedzora.local`, `DTSTAMP:${stamp}`,
+    ...sessions.map(row => ['BEGIN:VEVENT', `UID:${row.id}@aptilore.com`, `DTSTAMP:${stamp}`,
       `DTSTART:${utcTime(row.date, row.starts, zone)}`, `DTEND:${utcTime(row.date, row.ends, zone)}`,
       `SUMMARY:${icsText(row.batch + (row.label ? ' – ' + row.label : ''))}`, `LOCATION:${icsText(row.room)}`,
       `STATUS:${row.status === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`, 'END:VEVENT'].map(fold).join('\r\n')),

@@ -1,3 +1,4 @@
+import {registerPanel,portrait} from './academics.js';
 import { brand, button, cap, currency, dt, empty, esc, field, heroArt, icon, initials, linkButton, monthLabel, number, options, person, shortTime, status, table } from './ui.js';
 
 const definitions = [
@@ -40,7 +41,7 @@ export function loginView(session,entry='') {
       <h2>${entry ? esc(entryLabel)+' login' : 'Sign in to Aptilore'}</h2><p>Use the account provided by your institute. <a class="action-link" href="/">Academy home</a></p>
       ${entry==='student'?'<p><a class="action-link" href="/admissions#registration">New student? Sign up for admission</a></p>':''}
       <form id="login-form">
-        <label class="field"><span>Email address</span><input type="email" name="email" autocomplete="username" placeholder="you@example.com" required></label>
+        <label class="field"><span>${entry==='student'?'Email address or student ID':'Email address'}</span><input type="${entry==='student'?'text':'email'}" name="email" autocomplete="username" placeholder="${entry==='student'?'Email or AP-2026-0001':'you@example.com'}" required></label>
         <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
         <p class="form-error" role="alert" hidden></p>
         <button class="button primary sign-in" type="submit">Sign in ${icon('arrow', 18)}</button>
@@ -58,13 +59,14 @@ export function shell(state, content) {
   const { session, page } = state;
   const { user, institute } = session;
   const pages = pagesFor(user.role);
+  const home=(pages.find(row=>row[1]==='Overview')||pages[0])[0];
   const active = pages.find(row => row[0] === page);
   const navigate = row => `<a href="#${row[0]}" class="nav-link${row[0] === page ? ' active' : ''}"${row[0] === page ? ' aria-current="page"' : ''}>${icon(row[2], 18)}<span>${row[1]}</span></a>`;
   const groups = ['Academic','Operations','Institute'].filter(group => pages.some(row => row[4] === group));
   const mobile = pages.filter(row => ['dashboard', 'portal', 'students', 'admissions', 'timetable', 'fees', 'attendance'].includes(row[0])).slice(0, 4);
   return `<div class="layout">
-    <aside class="sidebar" id="sidebar">${brand(institute)}
-      <div class="academy"><span class="academy-icon">${icon('school', 19)}</span><div><strong>${esc(institute.name)}</strong><small>${esc(roleLabel(user.role))}</small></div></div>
+    <aside class="sidebar" id="sidebar"><a href="#${home}" class="portal-home" aria-label="Aptilore home">${brand(institute)}</a>
+      <a href="#${home}" class="academy portal-home" aria-label="Institute home"><span class="academy-icon">${icon('school', 19)}</span><div><strong>${esc(institute.name)}</strong><small>${esc(roleLabel(user.role))}</small></div></a>
       <nav aria-label="Main navigation">${pages.filter(row => !row[4]).map(navigate).join('')}${groups.map(group => `<div class="nav-group"><span>${esc(group)}</span>${pages.filter(row => row[4] === group).map(navigate).join('')}</div>`).join('')}</nav>
       <div class="sidebar-bottom">${session.demo ? '<div class="environment"><i></i> Demo workspace</div>' : ''}<div class="profile">
         <span class="profile-avatar">${esc(initials(user.name))}</span><span><strong>${esc(user.name)}</strong><small>${esc(roleLabel(user.role))}</small></span>
@@ -177,7 +179,7 @@ export function studentsView(state) {
   return `${heading('Students', 'Student records, enrolments and academic sessions.', owner ? button('New admission', 'admission', { symbol: 'plus', type: 'primary' }) : '')}
     <div class="panel searchable">${subhead('Student directory', `${rows.length} students`, search('Search students'))}
     ${table(['Student', 'Class', 'Board', 'Batch', 'Status', 'Actions'], rows.map((row, i) => [
-      person(row.name, row.number, i), esc(row.class_name||'Unassigned'), esc(row.board||'Unassigned'), text(row.batches), status(row.status),
+      row.has_photo&&state.session.user.role!=='receptionist'?'<div class="person">'+portrait(row)+'<span><strong>'+esc(row.name)+'</strong><small>'+esc(row.number)+'</small></span></div>':person(row.name, row.number, i), esc(row.class_name||'Unassigned'), esc(row.board||'Unassigned'), text(row.batches), status(row.status),
       `<div class="row-actions">${action('Profile', 'student-profile', row.id)}${owner ? action('Enrol', 'enrol', row.id) + action('Status', 'student-status', row.id) : ''}</div>`,
     ]), 'No students in this directory yet.')}</div>`;
 }
@@ -187,7 +189,7 @@ export function batchesView(state) {
   return `${heading('Batches', 'Teaching groups, faculty assignments and capacity.', ['owner','administrator'].includes(state.session.user.role) ? button('New batch', 'batch', { symbol: 'plus', type: 'primary' }) : '')}
   <div class="batch-grid">${rows.map((row, i) => `<article class="panel batch-card">
     <div class="batch-top"><span class="tile-icon ${['blue', 'green', 'purple', 'amber'][i % 4]}">${icon('layers', 21)}</span>${status(row.lifecycle||'active')}</div>
-    <h2>${esc(row.name)}</h2><p>${esc(row.class_name||'Class unassigned')} · ${esc(row.subject||'Subject unassigned')} · ${esc(row.session||'Session undecided')}</p>
+    <h2>${esc(row.name || ('Unnamed batch #' + row.id))}</h2><p>${esc(row.class_name||'Class unassigned')} · ${esc(row.subject||'Subject unassigned')} · ${esc(row.session||'Session undecided')}</p>
     <div class="batch-capacity"><span>Enrolment</span><strong>${row.enrolled} / ${row.capacity??'No limit'}</strong></div>
     ${row.capacity?`<progress max="${row.capacity}" value="${row.enrolled}" aria-label="Batch enrolment"></progress>`:''}
     <div class="batch-meta"><span>${icon('users', 16)}${text(row.teacher)}</span><span>${icon('school', 16)}${esc(row.branch||'Branch unassigned')}</span>${row.fee_paise === undefined ? '' :row.fee_paise===null?'Fee undecided': `<strong>${currency(row.fee_paise)} / mo</strong>`}</div>
@@ -207,8 +209,8 @@ export function timetableView(state, rows, range) {
     </div></div>
     ${table(['Date', 'Time', 'Batch', 'Faculty', 'Room', 'Status', 'Actions'], rows.map((row, i) => [
       esc(dt(row.date, { weekday: 'short', day: 'numeric', month: 'short' })), `${esc(shortTime(row.starts))}<small>to ${esc(shortTime(row.ends))}</small>`,
-      person(row.batch, row.label || row.subject, i), text(row.teacher), text(row.room), status(row.status),
-      row.status === 'scheduled' ? `<div class="row-actions">${action('Roster', 'attendance-open', row.id)}${isOwner ? action('Edit', 'schedule', row.id) + action('Cancel', 'schedule-cancel', row.id) : ''}</div>` : '—',
+      person(row.batch, row.label || row.subject, i), text(row.teacher), text(row.room), status(row.conducted?'conducted':row.status),
+      row.status === 'scheduled' ? `<div class="row-actions">${action('Roster', 'attendance-open', row.id)}${!row.conducted&&row.date<=state.session.today?action('Mark conducted','held-class',row.id):''}${isOwner&&!row.conducted ? action('Edit', 'schedule', row.id) + action('Cancel', 'schedule-cancel', row.id) : ''}</div>` : '—',
     ]), 'No classes in this date range.')}
   </section>`;
 }
@@ -281,7 +283,8 @@ export function reportsView(state,archives=[]) {
   const role = state.session.user.role;
   const available = ['owner','administrator'].includes(role) ? reports : role === 'accountant' ? reports.slice(3) : reports.slice(0, role === 'receptionist' ? 2 : 3);
   return `${heading('Reports', 'Export registers for institute records and review.', monthInput(state.month))}
-    <div class="batch-grid report-grid">${available.map(([id, name, copy, symbol]) => `<article class="panel batch-card">
+    ${role==='owner'?registerPanel(state):''}
+      <div class="batch-grid report-grid">${available.map(([id, name, copy, symbol]) => `<article class="panel batch-card">
       <div class="tile-icon blue">${icon(symbol, 20)}</div><h2>${esc(name)}</h2><p>${esc(copy)}</p>
       <div class="inline-actions report-actions">${linkButton('Excel', `/api/reports/${id}.xlsx?month=${state.month}`)}
       ${linkButton('CSV', `/api/reports/${id}.csv?month=${state.month}`)}${button('PDF', 'report', { symbol: 'print', id })}</div>
@@ -328,7 +331,7 @@ export function portalView(state, data) {
   return `${heading(state.session.user.role === 'parent' ? 'Family portal' : 'Learning portal', 'Your classes, attendance and fee history.', childControl)}
   <section class="hero portal-hero"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name||'General account')} · ${esc(selected.number)}</span><h2>${esc(selected.name)}</h2>
     <p>${esc(state.session.institute.name)}</p></div>${heroArt()}</section>
-  ${familyView(data.insights,selected,state.session.user.role)}
+  ${registerPanel(state,selected)}${familyView(data.insights,selected,state.session.user.role)}
   <div class="summary-strip"><div><small>Upcoming classes</small><strong>${selected.schedule.filter(row => row.status === 'scheduled').length}</strong></div><div><small>Recent attendance</small><strong>${selected.rate === null ? '—' : selected.rate + '%'}</strong></div><div><small>Outstanding fees</small><strong>${currency(due)}</strong></div></div>
   <div class="dashboard-grid"><section class="panel">${subhead('Upcoming classes', 'Next 30 days')}
     ${table(['Date', 'Class', 'Starts', 'Room', 'Status'], selected.schedule.map(row => [esc(dt(row.date)), esc(row.batch), esc(shortTime(row.starts)), text(row.room), status(row.status)]), 'No upcoming classes.')}

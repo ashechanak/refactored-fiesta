@@ -1,7 +1,7 @@
 import {randomUUID, randomBytes, createHash} from 'node:crypto';
 import {check, choice, str, email, today} from './validation.mjs';
 import {offersRequestedSubject} from '../public/admission-form.js';
-import {newPasswordHash} from './auth.mjs';
+import {studentPasswordHash} from './auth.mjs';
 
 const defaults={school:false,email:false,level:false,board:false,batch:false,subject:false,branch:false,session:false,consultation:false,documents:false,profile:false,automatic:false,free:true,multiple:true,notifications:true};
 const clock=()=>new Date().toISOString();
@@ -71,6 +71,7 @@ export function syncRequests(s,a,app,rows){
 }
 export function recordEnrolment(s,a,student,batch){
   const t=a.tenant,app=s.one('SELECT id FROM admissions WHERE tenant=? AND student_id=?',t,student)?.id;
+  if(!batch.subject_id){log(s,a,'Enrolled · '+batch.name,app,student);return;}
   const old=subjects(s,t,app,student).find(x=>x.subject_id===batch.subject_id);
   if(old)s.run("UPDATE subject_requests SET status='Enrolled',updated_at=? WHERE tenant=? AND id=?",clock(),t,old.id);
   else insertRequest(s,t,app,student,{id:batch.subject_id,label:''},'Enrolled');
@@ -130,7 +131,7 @@ export function saveSecret(s,t,id,b){
   if(!b.password)return;
   const address=email(b.email);
   check(!s.one('SELECT id FROM users WHERE email=?',address),'Duplicate registration.',409);
-  s.run('INSERT INTO signup_secrets VALUES (?,?,?,?)',t,id,address,newPasswordHash(b.password));
+  s.run('INSERT INTO signup_secrets VALUES (?,?,?,?)',t,id,address,studentPasswordHash(b.password));
 }
 export function activate(s,a,app,student){
   const t=a.tenant,secret=s.one('SELECT * FROM signup_secrets WHERE tenant=? AND application=?',t,app.id);
@@ -165,7 +166,7 @@ export function useReset(s,b){
        WHERE r.digest=? AND r.expires>? AND u.email=? AND u.role='student' AND u.active=1 AND st.status='active'`,
        digest(b.code),Date.now(),email(b.email));
     check(row,invalid);
-    s.run('UPDATE users SET password=? WHERE tenant=? AND id=?',newPasswordHash(b.password),row.tenant,row.user_id);
+    s.run('UPDATE users SET password=? WHERE tenant=? AND id=?',studentPasswordHash(b.password),row.tenant,row.user_id);
     s.run('DELETE FROM student_resets WHERE tenant=? AND user_id=?',row.tenant,row.user_id);
     s.run('DELETE FROM auth_sessions WHERE tenant=? AND user_id=?',row.tenant,row.user_id);
     log(s,{tenant:row.tenant},'Student password reset',null,row.id);

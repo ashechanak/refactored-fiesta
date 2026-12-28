@@ -82,7 +82,7 @@ test('Publish a confirmed programme, revise future rates and protect application
  const live=programmes(s,tenant,false)[0];assert.equal(live.fee_paise,20025);assert.equal(live.capacity,100);
  assert.throws(()=>publishProgramme(s,a,batch.id,details),/changed/);
  const {reference}=publicApplication(s,tenant,b,false);
- assert.match(reference,/^VZ-[A-F0-9]{32}$/);
+ assert.match(reference,/^AP-[A-F0-9]{32}$/);
  const row=s.one('SELECT admission_id,digest FROM admission_tracking WHERE tenant=?',tenant);
  assert.ok(!row.digest.includes(reference));
  assert.throws(()=>track(s,'unrelated',{reference}));

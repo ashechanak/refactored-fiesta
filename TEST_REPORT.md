@@ -1,5 +1,17 @@
 # Aptilore verification | 28 December 2026
 
+## Pre-deployment verification
+
+The encrypted backup of schema 026 passed an independent, in-memory restore. Both approved migrations were rehearsed privately on that copy. All prior application table values matched with the intended AP number mapping. SQLite integrity, foreign keys, active owner and historical database checks passed. Temporary key removal was verified.
+
+## Academic records · local review
+
+97 of 97 Node tests passed on Node 24.24.0. Production build passed locally. Chromium browser smoke passed. Focused Chrome and Edge registration checks covered Overview navigation, consent and image upload, ID rendering, report filters, access recovery and optional active batches. Responsive checks included 320, 390, 768 and 1440 CSS pixels.
+
+A separate fictional migration rehearsal from schema 026 to 028 compared every original column of 894 rows across 54 application tables. Only the 32 expected student number prefixes changed. Each prior number mapped to the same internal student key. SQLite integrity and foreign key checks passed. Existing owner, faculty, parent and student logins worked after restart, as did student ID login. No real data or production restore was used.
+
+The sample workbook had seven readable XML worksheets and 88 register entries. An assignment scored 8/10 and exam scored 3/3 produced 85% for owner and both family roles. Tests cover unsubmitted exams, hidden photos, consent, access across students, report periods, manual confirmation, cancellation, unmarked attendance, repeat confirmation and rejected passwords. No live deployment, physical printing or host load test was performed.
+
 ## Deployment record
 
 Release 3325d80 on Railway production passed startup, mount, SQLite and latest daily backup integrity and owner checks. The deployment and GitHub status reported success. The public origin was https://refactored-fiesta-production-74e294ab.up.railway.app. A follow-up corrects the standalone portal directory heading. Verify the deployed commit before relying on that correction.

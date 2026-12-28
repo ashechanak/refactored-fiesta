@@ -20,3 +20,9 @@ Local development and fictional testing cost ₹0 extra. No new provider, build 
 ## Registration release through migration 026
 
 Owner authorized a verified backup, production merge, migration and release exclusively at ₹0 additional cost. No plan, renewal, paid resource, extra service or subscription authorized. Check the existing no-invoice trial immediately before release.
+
+### Academic records review
+Local changes, demo tests, build and sample downloads cost ₹0. No hosting action, billing change, paid integration or production database write. No additional spending authorized. Check free capacity before deploying, especially for photo storage.
+
+### Academic records release
+The owner approved a single release including migrations 027 and 028 at ₹0 only, conditional on a verified fresh backup and data preservation. The backup passed. Railway reports no paid plan and zero current and projected invoices. Keep existing services, volume, billing and domain settings.

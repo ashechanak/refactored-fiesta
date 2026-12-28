@@ -16,7 +16,7 @@ import {directory,familyPortal,dashboard} from '../src/read.mjs';
 import {createApp} from '../server.mjs';
 
 const form=(extra={})=>({name:'Example learner',guardian:'Example guardian',guardianPhone:'0000001992',consent:true,...extra});
-const pwd=randomUUID(),email='child@fictional.example';
+const pwd='Acorn!Moth-482',email='child@fictional.example';
 function fixture(t){
  const s=openStore(':memory:');t.after(()=>s.db.close());
  const a=createInstitute(s,{name:'Owner Example',email:'owner@fictional.example',password:randomUUID()});
@@ -77,12 +77,12 @@ test('One profile, multiple catalogue subjects, independent decisions and two en
 });
 test('Name-only drafts stay private, have no invented capacity or fee and can be completed and reactivated',t=>{
  const {s,a}=fixture(t);
- const {id}=core.saveBatch(s,a,{name:'New ideas'});
+  const {id}=core.saveBatch(s,a,{name:'New ideas',lifecycle:'draft'});
  const draft=directory(s,a).batches[0];
  assert.equal(draft.lifecycle,'draft');assert.equal(draft.active,0);
  for(const k of ['teacher_id','class_id','branch_id','session_id','capacity','board_id','fee_paise','starts_on','ends_on'])assert.equal(draft[k],null);
  assert.deepEqual(programmes(s,a.tenant,true),[]);
- assert.throws(()=>core.saveBatch(s,a,{lifecycle:'active'},id),/class and subject/);
+  core.saveBatch(s,a,{lifecycle:'active'},id); assert.equal(directory(s,a).batches[0].lifecycle,'active');
  core.saveBatch(s,a,{lifecycle:'active',classId:'vi',subjectId:'science',fee:'0'},id);
  for(const lifecycle of ['suspended','archived','active']){
    core.saveBatch(s,a,{lifecycle},id);
@@ -132,7 +132,7 @@ test('Student recovery expires, is single use and invalidates previous sessions.
  const first=reg.issueReset(s,a,st.id);
  s.run('UPDATE student_resets SET expires=0');
  assert.throws(()=>reg.useReset(s,{...first,email,password:randomUUID()}),/expired/);
- const next={...reg.issueReset(s,a,st.id),email,password:randomUUID()};
+ const next={...reg.issueReset(s,a,st.id),email,password:'Birch#82Tidal'};
  assert.notEqual(s.one('SELECT digest FROM student_resets').digest,next.code);
  reg.useReset(s,next);
  assert.equal(getUser(s,session),undefined);assert.throws(login,/Invalid/);
@@ -179,6 +179,7 @@ test('A file from migration 25 retains its pending application, previous login a
  assert.equal(s.one('PRAGMA integrity_check').integrity_check,'ok');
  assert.equal(s.one('SELECT COUNT(*) n FROM public_admission_sources').n,1);
  assert.equal(s.one('SELECT fee_paise FROM batches').fee_paise,50000);
+  assert.deepEqual({...s.one("SELECT id,name,class_id,subject_id,branch_id,session_id,capacity,fee_paise,starts_on,ends_on,active,board_id,lifecycle FROM batches WHERE tenant='demo' AND id='b'")},{id:'b',name:'Batch',class_id:'vi',subject_id:'science',branch_id:'branch',session_id:'year',capacity:8,fee_paise:50000,starts_on:'2026-01-01',ends_on:'2099-01-01',active:1,board_id:null,lifecycle:'active'});
  assert.equal(s.one('SELECT count(*) n FROM enrolments').n,1);
  assert.equal(reg.studentHome(s,getUser(s,authenticate(s,{email,password:pwd}))).profile.id,newId);
  assert.equal(reg.subjects(s,'demo','old-app').length,1);
@@ -212,7 +213,7 @@ test('Private HTTP endpoints restrict staff, students and parents. No login hash
 test('A student must know their current password. Changing it expires sessions and recovery codes',t=>{
  const {s,a,apply,grant,login}=fixture(t);
  grant(apply({email,password:pwd}));
- const actor=login(),password=randomUUID();
+ const actor=login(),password='Stone$Night83';
  const {code}=reg.issueReset(s,a,actor.id);
  assert.throws(()=>changeStudentPassword(s,a,{current:pwd,password}),/Student/);
  assert.throws(()=>changeStudentPassword(s,actor,{current:'wrong',password}),/current/);
@@ -315,4 +316,56 @@ test('Staff records can omit public academic fields and optional notes without w
  assert.equal(s.one('SELECT description FROM expenses').description,'');
  assert.throws(()=>core.recordExpense(s,a,{...payment,amount:''}));
  assert.equal(s.one('SELECT count(*) n FROM expenses').n,1);
+});
+test('Blank and partial batches work for admission',t=>{
+  const {s,a}=fixture(t);
+  const one=core.saveBatch(s,a,{}).id;
+  const two=core.saveBatch(s,a,{classId:'xi'}).id;
+  const b=s.one('SELECT * FROM batches WHERE tenant=? AND id=?',a.tenant,one);
+  assert.equal(b.lifecycle,'active');
+  assert.equal(b.class_id,null);
+  assert.equal(b.subject_id,null);
+  assert.equal(b.name,null);
+  assert.equal(b.name,s.one('SELECT name FROM batches WHERE tenant=? AND id=?',a.tenant,two).name);
+  const {id}=core.saveAdmission(s,a,form({classId:'xi',boardId:'cbse',subjectIds:['math'],batchId:one}));
+  const result=core.reviewAdmission(s,a,id,{status:'approved',batchId:one});
+  assert.equal(s.one('SELECT count(*) n FROM enrolments WHERE batch_id=?',one).n,1);
+  assert.throws(()=>core.saveBatch(s,a,{classId:'xii'},one),/conflicts/);
+  assert.equal(s.one('SELECT class_id FROM batches WHERE id=?',one).class_id,null);
+  core.saveBatch(s,a,{classId:'xi'},one);
+  assert.equal(s.one('SELECT class_id FROM batches WHERE id=?',one).class_id,'xi');
+  assert.throws(()=>core.saveBatch(s,a,{classId:'xii'},one),/existing class/);
+  assert.throws(()=>core.saveBatch(s,a,{subjectId:'math'},one),/existing class/);
+});
+test('Blank batch persists across SQLite restart',async()=>{
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const dir=mkdtempSync(join(tmpdir(),'aptilore-batch-'));
+  const path=join(dir,'store.sqlite');
+  let s;
+  try{
+    s=openStore(path);
+    const a=createInstitute(s,{name:'Owner Example',email:'owner@fictional.example',password:randomUUID()});
+    const {id}=core.saveBatch(s,a,{name:'',lifecycle:''});
+    const partial=core.saveBatch(s,a,{classId:'xi',capacity:'18'}).id;
+    assert.notEqual(id,partial);
+    s.db.close();s=null;
+    s=openStore(path);
+    const b=s.one('SELECT * FROM batches WHERE tenant=? AND id=?',a.tenant,id);
+    assert.ok(b);
+    const second=s.one('SELECT * FROM batches WHERE tenant=? AND id=?',a.tenant,partial);
+    assert.equal(second.name,null);
+    assert.equal(second.class_id,'xi');
+    assert.equal(second.capacity,18);
+    assert.equal(second.lifecycle,'active');
+    assert.equal(second.active,1);
+    assert.equal(b.active,1);
+    assert.equal(b.name,null);
+    assert.equal(b.lifecycle,'active');
+    for(const k of ['class_id','subject_id','teacher_id','branch_id','session_id','board_id','capacity','fee_paise','starts_on','ends_on'])assert.equal(b[k],null);
+  }finally{
+    if(s)s.db.close();
+    rmSync(dir,{recursive:true,force:true});
+  }
 });

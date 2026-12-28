@@ -59,7 +59,7 @@ export function button(label, action, { symbol, type = 'secondary', id, title, d
 export const linkButton = (label, href, symbol = 'download') => `<a class="button secondary" href="${esc(href)}">${icon(symbol, 16)}${esc(label)}</a>`;
 export const options = (rows, value = '', placeholder) =>
   (placeholder === undefined ? '' : `<option value="">${esc(placeholder)}</option>`) + rows.map(row => {
-    const [id, label] = Array.isArray(row) ? row : typeof row === 'string' ? [row, cap(row)] : [row.id, row.name];
+    const [id, label] = Array.isArray(row) ? row : typeof row === 'string' ? [row, cap(row)] : [row.id, row.name || ('Unnamed #' + row.id)];
     return `<option value="${esc(id)}"${String(id) === String(value) ? ' selected' : ''}>${esc(label)}</option>`;
   }).join('');
 

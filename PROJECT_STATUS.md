@@ -1,5 +1,11 @@
 # Aptilore | 28 December 2026
 
+## Academic register · approved for release
+
+This release includes two migrations. Version 027 allows partial and blank active batches. Version 028 maps prior student numbers to AP, preserves the private number history and adds student photos and class confirmations. Both sidebar entries open Overview. The owner and linked family accounts have different report permissions. The sample workbook uses only demo records.
+
+The owner approved the reviewed application and migrations 027 and 028 at ₹0 only. GitHub and Railway matched the approved base. A fresh independent encrypted backup passed checksum, SQLite integrity, foreign key and restore checks. Both migrations passed a private in-memory rehearsal against the restored copy with all original values preserved apart from the intended ID prefix mapping. Temporary backup key revocation was verified. No upgrade or new paid service was authorized. Verify the resulting deployment and both HTTPS hostnames before treating the release as live.
+
 ## Initial audit before implementation
 
 - GitHub public repository ashechanak/refactored-fiesta. One fetched branch master at 9e3fd0de57a603e185ac4189be1470d88d2923e2, no tags or pull requests found. Clean checkout, 168 files. Latest release added sign-up privacy help after mobile, social and Railway changes. No Aptilore commits or matching files. No earlier local Academy checkout or accessible unpublished Work mode edits found. Keep other editors paused.

@@ -250,7 +250,7 @@ function admissions(institute, catalogue, demo, courses, signup,policy={}) {
     <h2>Apply to the academy</h2><p>${policy.multiple===false?'Select one subject.':'Select the subjects you’re interested in.'} ${policy.subject?'Choose at least one.':'You can also decide later.'} A student account is separate from batch enrolment. No fees are created when you apply.</p>
     ${institute.contact || institute.address ? `<aside><h2>Admissions contact</h2>${institute.contact ? `<p>${html(institute.contact)}</p>` : ''}${institute.address ? `<p>${html(institute.address)}</p>` : ''}</aside>` : ''}
     <form class="form-card track-form" id="track" method="post" action="/api/public/track">
-      <h2>Track your application</h2><label>Private reference<input name="reference" required maxlength="40" autocomplete="off" placeholder="VZ-…"></label>
+      <h2>Track your application</h2><label>Private reference<input name="reference" required maxlength="40" autocomplete="off" placeholder="AP-…"></label>
       <button class="btn ink">Check status</button><p role="status"></p>
     </form>
     </div><section class="form-card" id="registration" aria-labelledby="form-title"><h2 id="form-title">Admission application</h2>
@@ -270,7 +270,7 @@ function admissions(institute, catalogue, demo, courses, signup,policy={}) {
         <label>Parent’s name<input name="guardian" maxlength="150" required autocomplete="name"></label>
         <label>Parent’s phone number<input name="guardianPhone" type="tel" maxlength="25" minlength="7" required autocomplete="tel"></label>
         <label class="wide">Student sign-in email ${policy.email?'':'(optional)'}<input name="email" type="email" maxlength="180" autocomplete="username"${policy.email?' required':''}></label>
-        <label class="wide">Choose a password (optional)<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password"><small>Use a unique email and at least 12 characters to sign in after approval. Leave both blank to arrange access later.</small></label>
+        <label class="wide">Choose a password (optional)<input type="password" name="password" minlength="6" maxlength="20" autocomplete="new-password"><small>Use 6–20 characters with upper and lower case letters, a number and a symbol. No spaces. Aim for at least 15 characters. Leave both blank to arrange access later.</small></label>
       </div></fieldset>
       <label>Additional academic requirements (optional)<textarea name="requirements" maxlength="600"></textarea></label>
       <label hidden>Website<input name="website" tabindex="-1" autocomplete="off"></label>

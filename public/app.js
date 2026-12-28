@@ -163,7 +163,7 @@ async function render() {
   if (changed || !app.querySelector('.workspace')) app.innerHTML = shell(state, '<div class="loading" role="status">Loading workspace…</div>');
   let content;
   try {
-    const needDirectory = ['admissions','registrations','dashboard','students','batches','settings'].includes(page);
+    const needDirectory = ['admissions','registrations','dashboard','students','batches','settings'].includes(page)||(page==='reports'&&state.session.user.role==='owner');
     if (needDirectory) {
       const data = await api('/api/directory');
       if (sequence !== renderId) return;
@@ -217,6 +217,7 @@ async function render() {
   }
   app.innerHTML = shell(state, content);
   renderPaused();
+  bindRegister(api);
   if(page==='registrations'&&state.quickView){
     const view=state.quickView;state.quickView='';
     if(view==='activity')document.querySelector('.reg-history')?.scrollIntoView();
@@ -304,7 +305,7 @@ function admissionDetail(id) {
   const assignment=eligible.length?field('Batch · only for enrolment','batchId',{rows:eligible,placeholder:'Assign later',value:row.batch_id,required:false,wide:true}):'<p class="info-line wide">You can approve this account without a batch.</p>';
   showDialog(row.name,'Review admission application',detail + formGrid(assignment,registration.confirmChecks(state.reg.rules),
     field('Decision', 'status', { rows: [['pending','Keep pending'],['account','Approve account only'],['approved','Approve and enrol in batch'],['correction','Request corrections'],['rejected','Reject application'],['Consultation scheduled','Schedule consultation'],['Waitlisted','Waitlist']], wide: true }),
-    !row.prepared&&state.session.user.role==='owner'?'<details class="wide"><summary>Set up sign-in now (optional)</summary><p>For approval only. Leave blank to create access later.</p>'+field('Sign-in email','email',{type:'email',value:row.email,required:false})+field('Initial password · 12–128 characters','password',{type:'password',required:false})+'</details>':'',
+    !row.prepared&&state.session.user.role==='owner'?'<details class="wide"><summary>Set up sign-in now (optional)</summary><p>For approval only. Leave blank to create access later.</p>'+field('Sign-in email','email',{type:'email',value:row.email,required:false})+field('Initial password · 6–20 characters, upper and lower case, number and symbol, no spaces','password',{type:'password',required:false,maxlength:20})+'</details>':'',
     field('Consultation time in academy time zone','consultation',{type:'datetime-local',value:row.consultation,required:false,wide:true}),
     field('Review note', 'note', { type: 'textarea', value:row.note,required: false, wide: true, placeholder: 'Optional note' })),
   { label: 'Save decision', submit: async (data,form) => {
@@ -328,7 +329,7 @@ function accountDialog(student) {
   showDialog(student ? 'Create student login' : 'Create user account',
     'Use a unique sign-in email. Share the login details privately after creating the account.',
     formGrid(identity,field('Email','email',{type:'email',value:student?.email || ''}),role,
-      field('Password (12+ characters)','password',{type:'password',maxlength:128}),links),{
+      field(student?'Student password · 6–20 characters, upper and lower case, number and symbol, no spaces':'Password · for students use 6–20 characters with mixed case, number and symbol. Other roles require 12–128 characters.','password',{type:'password',maxlength:student?20:128}),links),{
       label:student ? 'Create student login' : 'Create account',
       submit:async (data,form) => {
         const link = student ? {name:student.name,role:'student',studentIds:[student.id]}
@@ -520,20 +521,30 @@ async function handle(action, id) {
   });
   if (action === 'admission-detail') return admissionDetail(id);
   if (action === 'enrol') return enrolDialog(id);
+  if(action==='held-class')return confirmAction('Mark class conducted','Confirm that this session took place. Its schedule will be locked. Attendance can still be recorded.','Mark conducted',async()=>{
+    await api('/api/schedule/'+id+'/conducted','POST');notice('Class marked conducted.');
+  });
+  if(action==='family-id'){
+    const child=state.data.children.find(p=>p.id===id);
+    if(!child)return;
+    showDialog('Student identity card',child.number,idCard(child,state.session.institute),{footer:button('Close','close')+button('Print / Save as PDF','print',{type:'primary'})});
+    modal.dataset.printable='true';return;
+  }
+  if(action==='student-photo'&&office())return photoEditor(selected(state.directory.students,id),showDialog,notice,()=>handle('student-profile',id));
   if (action === 'student-profile' || action === 'student-card') {
     const student = selected(state.directory.students,id);
     if (!student) return;
     const institute = state.session.institute;
     const card = action === 'student-card';
-    const details = card ? [['Student ID',student.number],['Class',student.class_name],['Academic session',student.session],['Status',cap(student.status)]]
-      : [['Student ID',student.number],['Admitted on',dt(student.admitted_on)],['Class',student.class_name],['Board',student.board],
+    const details = [['Student ID',student.number],['Admitted on',dt(student.admitted_on)],['Class',student.class_name],['Board',student.board],
         ['Academic session',student.session],['Batches',student.batches],['Status',cap(student.status)],
         ...('guardian' in student ? [['School name',student.school_name],['Parent’s name',student.guardian],['Parent’s phone number',student.guardian_phone],['Email',student.email]] : [])];
-    const doc = `<article class="print-document ${card ? 'identity-card' : ''}"><div class="receipt-brand">
+    const doc = card?idCard(student,institute):`<article class="print-document"><div class="receipt-brand">
       <img src="${esc(institute.logo_url || '/icon.svg')}" width="44" height="44" alt=""><div><h2>${esc(institute.name)}</h2>
-      <p>${card ? 'Student identity card' : 'Student admission profile'}</p></div></div><h3>${esc(student.name)}</h3><dl class="detail-grid">
+      <p>Student admission profile</p></div></div><div class="scholar-name profile-portrait">${state.session.user.role==='receptionist'?'':portrait(student)}<h3>${esc(student.name)}</h3></div><dl class="detail-grid">
       ${details.map(([key,value])=>`<div><dt>${esc(key)}</dt><dd>${esc(value || '—')}</dd></div>`).join('')}</dl></article>`;
     showDialog(card ? 'Student identity card' : 'Student profile', student.number, doc, {wide:!card,footer:
+      (!card&&office()?button(student.has_photo?'Replace photo':'Upload photo','student-photo',{id}):'')+
       button(card ? 'Profile' : 'ID card',card ? 'student-profile' : 'student-card',{id}) +
       button('Print / Save as PDF','print',{symbol:'print',type:'primary'})});
     modal.dataset.printable='true';
@@ -654,7 +665,12 @@ async function handle(action, id) {
       footer: button('Close', 'close') + button('Print / Save as PDF', 'print', { symbol: 'print', type: 'primary' }) });
     modal.dataset.printable = 'true';
   }
-  if (action === 'print' && modal.dataset.printable) printDocument(modal.querySelector('.print-document').outerHTML);
+  if (action === 'print' && modal.dataset.printable) {
+    const doc=modal.querySelector('.print-document');
+    printArea.innerHTML=doc.outerHTML;
+    await Promise.allSettled([...printArea.querySelectorAll('img')].map(img=>img.decode()));
+    if(modal.open&&modal.contains(doc))window.print();
+  }
 }
 
 async function onSubmit(event) {
@@ -702,7 +718,7 @@ document.addEventListener('click', event => {
   const metric=event.target.closest('[data-filter-reg]');if(metric)registration.filterRecords(metric.dataset.filterReg);
   const control = event.target.closest('[data-action]');
   if (control) handle(control.dataset.action, control.dataset.id).catch(error => notice(error.message, true));
-  if (event.target.closest('.sidebar .nav-link')) {
+  if (event.target.closest('.sidebar .nav-link,.sidebar .portal-home')) {
     app.querySelector('.layout')?.classList.remove('menu-open');
     app.querySelector('.mobile-menu')?.setAttribute('aria-expanded', false);
   }
@@ -739,4 +755,5 @@ render().catch(error => {
   app.innerHTML = `<main class="splash"><img src="/icon.svg" width="56" height="56" alt=""><h1>Aptilore</h1><p>${esc(error.message)}</p><a class="button primary" href="/">Try again</a></main>`;
 });
 import './pwa.js';
+import {bindRegister,idCard,photoEditor,portrait} from './academics.js';
 import {learningView,learningAction,challengeView} from './learning.js';

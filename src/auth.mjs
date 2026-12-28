@@ -12,6 +12,16 @@ function passwordHash(password, salt = randomBytes(16).toString('hex')) {
 const dummyHash = passwordHash(randomBytes(24).toString('hex'));
 const digest = token => createHash('sha256').update(token).digest('hex');
 
+export function studentPasswordHash(password) {
+  check(typeof password==='string'&&password.length>=6&&password.length<=20&&
+    /[A-Z]/.test(password)&&/[a-z]/.test(password)&&/[0-9]/.test(password)&&/[^A-Za-z0-9\s]/.test(password)&&!(/[\s\p{Cc}\p{Cf}]/u.test(password)),
+    'Use 6–20 characters with uppercase and lowercase letters, a number and a symbol, without spaces.');
+  const plain=password.toLowerCase().replaceAll('@','a').replaceAll('0','o').replaceAll('3','e').replaceAll(String.fromCharCode(36),'s').replaceAll('4','a');
+  check(!/(password|passw[o0]rd|qwerty|letmein|welcome|abc123|123456|admin123|student123|changeme|iloveyou)/.test(plain+' '+password.toLowerCase())
+    && !/(.)\1{3}|^(.{1,6})\2+$/i.test(password),'Choose a less predictable student password.');
+  return passwordHash(password);
+}
+
 export function newPasswordHash(password) {
   check(typeof password === 'string' && password.length >= 12 && password.length <= 128, 'Use a password between 12 and 128 characters.');
   return passwordHash(password);
@@ -36,7 +46,7 @@ export function createIdentity(store, tenant, input) {
   const name = str(input.name, 'Full name');
   const address = email(input.email);
   const role = choice(input.role, roles, 'Role');
-  const hash = newPasswordHash(input.password);
+  const hash = role==='student'?studentPasswordHash(input.password):newPasswordHash(input.password);
   check(!store.one('SELECT id FROM users WHERE email=?', address), 'This email already has an account.', 409);
   store.transaction(() => {
     store.run('INSERT INTO users(tenant,id,name,email,password,role) VALUES (?,?,?,?,?,?)', tenant, id, name, address, hash, role==='administrator'?'receptionist':role);
@@ -46,7 +56,11 @@ export function createIdentity(store, tenant, input) {
 }
 
 export function authenticate(store, input) {
-  const address = email(input.email);
+  let address;
+  if(input.portal==='student' && typeof input.email==='string' && /^AP-\d{4}-\d+$/i.test(input.email.trim())){
+    const links=store.all("SELECT u.email FROM students s JOIN users u ON (s.tenant,s.user_id)=(u.tenant,u.id) WHERE s.number=? AND u.role='student' LIMIT 2",input.email.trim().toUpperCase());
+    address=links.length===1?links[0].email:'';
+  }else address=email(input.email);
   const secret = input.password;
   check(typeof secret === 'string' && secret.length > 0 && secret.length <= 128, 'Invalid email or password.', 401);
   const user = store.one('SELECT tenant,id,name,email,role,password FROM portal_users WHERE email=? AND active=1', address);
@@ -102,7 +116,7 @@ export function changeStudentPassword(store,actor,input){
       WHERE u.tenant=? AND u.id=? AND u.role='student' AND u.active=1 AND s.status='active'`,t,id);
     check(row&&timingSafeEqual(Buffer.from(row.password),Buffer.from(passwordHash(current,row.password.split(':')[0]))),'Check your current password.',403);
     check(input.password!==current,'Choose a different password.');
-    store.run('UPDATE users SET password=? WHERE tenant=? AND id=?',newPasswordHash(input.password),t,id);
+    store.run('UPDATE users SET password=? WHERE tenant=? AND id=?',studentPasswordHash(input.password),t,id);
     store.run('DELETE FROM auth_sessions WHERE tenant=? AND user_id=?',t,id);
     store.run('DELETE FROM student_resets WHERE tenant=? AND user_id=?',t,id);
     store.run("INSERT INTO registration_history(tenant,actor,student,event,created_at) VALUES(?,?,?,'Password changed',?)",t,id,row.id,new Date().toISOString());
