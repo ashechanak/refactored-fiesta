@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {get} from 'node:http';
+import {request} from 'node:http';
 import {mkdtempSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -15,17 +15,17 @@ import {institute} from '../src/core.mjs';
 
 const origin='https://aptilore.com';
 const create=s=>createInstitute(s,{name:'Example owner',email:'fixture@example.test',password:randomUUID()});
-async function fixture(t){
+async function fixture(t,options={}){
   const s=openStore(':memory:'),owner=create(s);
   s.run("UPDATE institutes SET name='VEDZORA Academy',tagline='Teach Smarter. Learn Better. Achieve More.',logo_url='https://example.test/old.svg'");
-  const app=createApp(s,{origin,secure:true});
+  const app=createApp(s,{origin,secure:true,...options});
   await new Promise(done=>app.listen(0,'127.0.0.1',done));
   t.after(()=>{app.closeAllConnections();app.close();s.db.close()});
-  const read=(path,host='aptilore.com')=>new Promise((resolve,reject)=>{
-    get({hostname:'127.0.0.1',port:app.address().port,path,headers:{host,accept:'text/html'}},res=>{
+  const read=(path,host='aptilore.com',from)=>new Promise((resolve,reject)=>{
+    request({method:from?'POST':'GET',hostname:'127.0.0.1',port:app.address().port,path,headers:{host,...(from?{origin:from}:{}),accept:'text/html'}},res=>{
       let text='';res.setEncoding('utf8');res.on('data',v=>text+=v);
       res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,text}));
-    }).on('error',reject);
+    }).on('error',reject).end();
   });
   return {s,owner,read};
 }
@@ -87,4 +87,23 @@ test('Production guard verifies the snapshot, owner and DB before allowing a res
   assert.match(verifyRecovery(database,root),/sqlite$/);
   s.run('UPDATE users SET active=0');
   assert.throws(()=>verifyRecovery(database,root),/recovery point/);
+});
+
+test('Railway transition preserves the fallback and rejects cross-host writes',async t=>{
+  const old='refactored-fiesta-production-74e294ab.up.railway.app';
+  for (const configured of ['https://'+old,origin]) {
+    const {read}=await fixture(t,{origin:configured,domainTransition:true});
+    for (const host of [old,'aptilore.com']) {
+      const page=await read('/courses',host);
+      assert.equal(page.status,200);
+      assert.ok(page.text.includes('rel="canonical" href="https://aptilore.com/courses"'));
+      assert.equal((await read('/api/session',host)).status,200);
+      const other=host===old?origin:'https://'+old;
+      assert.equal((await read('/api/session',host,other)).status,403);
+      assert.equal((await read('/api/nothing',host,'https://'+host)).status,401);
+    }
+    assert.equal((await read('/','aptilore.com.example.org')).status,403);
+    assert.equal((await read('/courses?q=1','www.aptilore.com')).headers.location,origin+'/courses?q=1');
+    assert.equal((await read('/api/session','www.aptilore.com')).status,403);
+  }
 });

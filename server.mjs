@@ -202,8 +202,13 @@ function demoDetails(store) {
     {demoDomain:'@aptilore.example',demoPassword};
 }
 
-export function createApp(store, { origin, secure = false, trustedProxy = false,archiveDir,cookieName='vz_session',healthcheckHost,signupEnv={},signupFetch } = {}) {
-  const signup = admissionSignup({origin,secure,env:signupEnv,fetcher:signupFetch});
+export function createApp(store, { origin, secure = false, trustedProxy = false,archiveDir,cookieName='vz_session',healthcheckHost,domainTransition=false,signupEnv={},signupFetch } = {}) {
+  const primary='https://aptilore.com';
+  const fallback='https://refactored-fiesta-production-74e294ab.up.railway.app';
+  const transition=domainTransition && secure && [primary,fallback].includes(origin);
+  // Keep cookies and sign-up callbacks on the exact origin used for the request.
+  const signups=new Map((transition ? [primary,fallback] : [origin]).map(site=>
+    [site,admissionSignup({origin:site,secure,env:signupEnv,fetcher:signupFetch})]));
   if(!/^[A-Za-z0-9_]{1,48}$/.test(cookieName)) throw new Error('Invalid session cookie name.');
   const cookiePattern=new RegExp('(?:^|; *)'+cookieName+'=([\\w-]{43})(?:;|$)');
   const loginAttempts = new Map();
@@ -231,14 +236,17 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
     if (secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
     try {
       const port = req.socket.localPort;
-      const origins = new Set(origin ? [origin] : [`http://127.0.0.1:${port}`, `http://localhost:${port}`, `http://[::1]:${port}`]);
+      const requestOrigin=transition && req.headers.host==='aptilore.com' ? primary : transition ? fallback : origin;
+      const signup=signups.get(requestOrigin);
+      const origins = new Set(requestOrigin ? [requestOrigin] : [`http://127.0.0.1:${port}`, `http://localhost:${port}`, `http://[::1]:${port}`]);
       const url = new URL(req.url, 'http://local.invalid');
       if (healthcheckHost && req.headers.host === healthcheckHost && req.method === 'GET' && url.pathname === '/health') return json(res,{ok:true});
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/study-file/')) res.setHeader('X-Robots-Tag','noindex, nofollow');
-      if (origin==='https://aptilore.com' && secure && ['www.aptilore.com','refactored-fiesta-production-74e294ab.up.railway.app'].includes(req.headers.host)) {
+      if (secure && (transition || origin===primary) &&
+          (req.headers.host==='www.aptilore.com' || (!transition && req.headers.host===new URL(fallback).host))) {
         check(['GET','HEAD'].includes(req.method) && !url.pathname.startsWith('/api/'),'Use the primary site.',403);
         if (url.pathname==='/health') return json(res,{ok:true});
-        res.writeHead(308,{Location:origin+url.pathname+url.search});
+        res.writeHead(308,{Location:primary+url.pathname+url.search});
         return res.end();
       }
       check([...origins].some(item => new URL(item).host === req.headers.host), 'Unrecognised host.', 403);
@@ -255,7 +263,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       const forwarded=String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim();
       const client=trustedProxy && isIP(forwarded) ? forwarded : req.socket.remoteAddress;
       if ((['/','/book-a-demo','/request-callback','/free-study-material','/admissions','/syllabus','/robots.txt','/sitemap.xml','/library','/contact','/explore','/universe','/courses','/studio','/portals'].includes(path)||signupInformation.has(path)||collectionKind(path)||/^\/read\/[a-z0-9-]+$/.test(path)) && ['GET','HEAD'].includes(req.method)) {
-        const siteOrigin=origin || 'http://'+req.headers.host;
+        const siteOrigin=transition ? primary : origin || 'http://'+req.headers.host;
         const demo=isDemo(store);
         let data, type;
         if(path==='/robots.txt') {
@@ -423,14 +431,14 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
   });
 }
 
-export function startServer({healthcheckHost} = {}) {
+export function startServer({healthcheckHost,domainTransition} = {}) {
   const host = process.env.VEDZORA_HOST || '127.0.0.1';
   const port = Number(process.env.VEDZORA_PORT || '3000');
   const store = openStore();
   validateProduction(store,process.env);
   const backupDirectory=process.env.VEDZORA_BACKUP_DIR || join(dirname(resolve(process.env.VEDZORA_DB || 'data/vedzora.sqlite')),'backups');
   const stopMaintenance=startMaintenance(store,{...process.env,VEDZORA_BACKUP_DIR:backupDirectory});
-  const server = createApp(store, { origin: process.env.VEDZORA_ORIGIN, secure: process.env.VEDZORA_SECURE_COOKIE === '1', trustedProxy:process.env.VEDZORA_TRUST_PROXY==='1',archiveDir:backupDirectory,cookieName:process.env.VEDZORA_COOKIE_NAME,signupEnv:process.env,healthcheckHost });
+  const server = createApp(store, { origin: process.env.VEDZORA_ORIGIN, secure: process.env.VEDZORA_SECURE_COOKIE === '1', trustedProxy:process.env.VEDZORA_TRUST_PROXY==='1',archiveDir:backupDirectory,cookieName:process.env.VEDZORA_COOKIE_NAME,signupEnv:process.env,healthcheckHost,domainTransition });
   server.listen(port, host, () => console.log(`Aptilore listening on ${process.env.VEDZORA_ORIGIN || `http://${host}:${port}`}`));
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopMaintenance();server.close(() => store.db.close());});
 }

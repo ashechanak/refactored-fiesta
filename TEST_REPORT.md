@@ -22,3 +22,7 @@ Release 3325d80 on Railway production passed startup, mount, SQLite and latest d
 | Ownership, privacy and security | PENDING | Owner account exists, owner control and recovery factors need private verification. Confirm guardian consent, rights, retention, child privacy, uploaded assets, incident response and independent backup before expanding processing. |
 
 Check [LAUNCH.md](LAUNCH.md) for operations and rollback. Public verification does not authorise student-data testing, any paid service or automatic releases outside the tested workflow.
+
+## Domain transition · 28 December 2026
+
+75/75 Node 24 tests and production packaging passed locally. New coverage for both default origins, public canonical links, authenticated route protection, cross-origin rejection, redirects and unknown hosts. Check live certificates, redirects and ownership separately.

@@ -72,6 +72,7 @@ export async function backupBeforeUpgrade(env) {
 
 async function startRailway() {
   const env = process.env;
+  const explicitOrigin=Boolean(env.VEDZORA_ORIGIN);
   Object.assign(env,railwayConfig(env));
   if (process.platform === 'linux') {
     const paths = readFileSync('/proc/self/mountinfo','utf8').split('\n').map(line =>
@@ -90,14 +91,15 @@ async function startRailway() {
     process.setgid(1000);
     process.setuid(1000);
   }
-  if (env.RAILWAY_SERVICE_NAME==='refactored-fiesta' && env.RAILWAY_ENVIRONMENT_NAME==='production') {
+  const production=env.RAILWAY_SERVICE_NAME==='refactored-fiesta' && env.RAILWAY_ENVIRONMENT_NAME==='production';
+  if (production) {
     const latest=verifyRecovery(env.VEDZORA_DB,env.VEDZORA_BACKUP_DIR);
     console.log('Verified live SQLite database and daily recovery point '+latest);
   }
   await backupBeforeUpgrade(env);
   initialiseOwner(env);
   delete env.VEDZORA_OWNER_PASSWORD;
-  startServer({healthcheckHost:'healthcheck.railway.app'});
+  startServer({healthcheckHost:'healthcheck.railway.app',domainTransition:production && !explicitOrigin});
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
