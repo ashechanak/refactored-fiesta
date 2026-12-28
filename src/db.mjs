@@ -53,7 +53,7 @@ export function openStore(path = process.env.VEDZORA_DB || 'data/vedzora.sqlite'
             AND type IN ('trigger','index') AND sql IS NOT NULL LIMIT 1`)){
           throw Error('Review custom schema objects before migrating registration');
         }
-        const syllabusMigration = file === '029_long_syllabuses.sql';
+        const syllabusMigration = ['029_long_syllabuses.sql','031_syllabus_subjects.sql'].includes(file);
         if (syllabusMigration && store.one("SELECT 1 FROM sqlite_schema WHERE tbl_name='public_syllabuses' AND type IN ('trigger','index') AND sql IS NOT NULL LIMIT 1")) {
           throw Error('Review custom schema objects before migrating syllabuses');
         }

@@ -28,7 +28,7 @@ function entries(s){
     const courses=st?d.enrolments.filter(x=>x.student_id===st.id).map(x=>d.batches.find(b=>b.id===x.batch_id)).filter(Boolean):[];
     const items=reqs(s,r).filter(x=>x.status!=='Withdrawn');
     return {...r,items,courses,login,id:st?.id||a.id,name:st?.name||a.name,when:a?.created_at||st?.admitted_on,
-      email:login?.email||st?.email||a?.email||'',label:!st?a.status:(login?(login.active?'active':'suspended'):!owner(s)?'approved':st.has_login?'approved':'needs login'),
+      email:st?(st.email||login?.email||''):(a?.email||''),label:!st?a.status:(login?(login.active?'active':'suspended'):!owner(s)?'approved':st.has_login?'approved':'needs login'),
       multi:new Set(courses.map(x=>x.subject_id)).size>1};
   });
 }
@@ -54,6 +54,7 @@ export function accountsView(s){
       return `<article class="reg-row" data-tags="${tags.join('|')}" data-name="${esc(r.name)}" data-when="${esc(r.when)}">
         <div class="reg-title">${isOwner&&(open||st)?`<input type="checkbox" data-kind="${open?'account':'enrol'}" aria-label="Select ${esc(r.name)}" value="${esc(r.id)}">`:''}
         <div><strong>${esc(r.name)}</strong><small>${esc(r.email||'No email yet')} · ${dt(r.when)}</small></div>${status(r.label)}</div>
+        ${r.login?.email&&r.login.email!==r.email?'<small>Sign-in email · '+esc(r.login.email)+'</small>':''}
         <small>Academic session · ${esc(st?.session||a?.session||'To be confirmed')}</small>
         <div class="reg-pills">${r.items.map(x=>`<span>${esc(x.name)} · ${esc(x.status)}</span>`).join('')||'<small>No subject selected</small>'}</div>
         ${st?`<small>${esc(r.courses.map(b=>b.name||('Unnamed batch #'+b.id)).join(' · ')||'No batch assigned')}</small>`:''}
@@ -129,10 +130,16 @@ export function action(action,id,{state:s,api,showDialog,notice}){
   }
   if(action==='reg-profile'){
     const p=d.students.find(x=>x.id===id);
-    return showDialog('Edit student profile','Changes to contact details do not change the login email.',grid(
-      field('School','schoolName',{value:p.school_name,required:false}),field('Contact email','email',{type:'email',value:p.email,required:false}),
+    return showDialog('Edit student profile','The student number and sign-in email stay the same.',grid(
+      field('Student name','name',{value:p.name,maxlength:150}),
+      field('Date of birth','dob',{type:'date',value:p.dob||'',max:s.session.today,required:false}),
+      field('Student phone','phone',{type:'tel',value:p.phone,required:false,maxlength:25}),
+      field('Contact email','email',{type:'email',value:p.email,required:false,maxlength:180}),
+      field('Parent or guardian name','guardian',{value:p.guardian,required:false,maxlength:150}),
+      field('Parent or guardian phone','guardianPhone',{type:'tel',value:p.guardian_phone,required:false,maxlength:25}),
+      field('School','schoolName',{value:p.school_name,required:false}),
       ref('Class','classId',cat('class'),p.class_id),ref('Board','boardId',cat('board'),p.board_id),ref('Academic session','sessionId',cat('session'),p.session_id)),{
-        submit:async b=>{await api('/api/students/'+id,'PATCH',b);notice('Student profile updated.')}});
+        wide:true,label:'Save changes',submit:async b=>{await api('/api/students/'+id,'PATCH',b);notice('Student profile updated.')}});
   }
   if(action==='reg-batch'){
     const p=d.batches.find(x=>x.id===id)||{};

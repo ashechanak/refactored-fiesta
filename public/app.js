@@ -546,13 +546,14 @@ async function handle(action, id) {
     const card = action === 'student-card';
     const details = [['Student ID',student.number],['Admitted on',dt(student.admitted_on)],['Class',student.class_name],['Board',student.board],
         ['Academic session',student.session],['Batches',student.batches],['Status',cap(student.status)],
+        ...('phone' in student ? [['Student phone',student.phone],['Date of birth',student.dob?dt(student.dob):'']] : []),
         ...('guardian' in student ? [['School name',student.school_name],['Parent’s name',student.guardian],['Parent’s phone number',student.guardian_phone],['Email',student.email]] : [])];
     const doc = card?idCard(student,institute):`<article class="print-document"><div class="receipt-brand">
       <img src="${esc(institute.logo_url || '/icon.svg')}" width="44" height="44" alt=""><div><h2>${esc(institute.name)}</h2>
       <p>Student admission profile</p></div></div><div class="scholar-name profile-portrait">${state.session.user.role==='receptionist'?'':portrait(student)}<h3>${esc(student.name)}</h3></div><dl class="detail-grid">
       ${details.map(([key,value])=>`<div><dt>${esc(key)}</dt><dd>${esc(value || '—')}</dd></div>`).join('')}</dl></article>`;
     showDialog(card ? 'Student identity card' : 'Student profile', card ? student.name : student.number, doc, {wide:!card,footer:
-      (!card&&office()?button(student.has_photo?'Replace photo':'Upload photo','student-photo',{id}):'')+
+      (!card&&office()?button('Edit profile','reg-profile',{id})+button(student.has_photo?'Replace photo':'Upload photo','student-photo',{id}):'')+
       button(card ? 'Profile' : 'ID card',card ? 'student-profile' : 'student-card',{id}) +
       button('Print / Save as PDF','print',{symbol:'print',type:'primary'})});
     modal.dataset.printable='true';
@@ -616,15 +617,16 @@ async function handle(action, id) {
     const current = state.data?.find(p => p.id === id);
     if(id && !current)throw Error('Publication unavailable.');
     const draft=current?await api('/api/syllabuses/'+encodeURIComponent(current.id)):null;
-    const selection = current ? [] : [
+    const subjectField=field('Subject','subjectId',{rows:catalogue('subject'),placeholder:'Select subject',value:current?.subject_id});
+    const selection = current ? [subjectField,'<p class="wide info-line">Changing the syllabus subject keeps the batch and its enrolments unchanged.</p>'] : [
       field('Subject batch','batchId',{rows:state.directory.batches.filter(b=>b.active&&(!b.ends_on||b.ends_on>=state.session.today)),placeholder:'Select batch'}),
       field('Class','classId',{rows:catalogue('class'),placeholder:'Select class'}),
-      field('Subject','subjectId',{rows:catalogue('subject'),placeholder:'Select subject'}),
-      '<p class="wide" id="course-hint" role="status"></p>',
+      subjectField,
       field('Educational board','boardId',{rows:catalogue('board'),placeholder:'Select board'}),
+      '<p class="wide info-line" id="course-hint" role="status"></p>',
       field('State board name','stateName',{required:false,maxlength:100,wide:true}),
     ];
-    showDialog(current ? 'Edit public syllabus' : 'Publish a syllabus',current ? [current.batch,current.class_name,current.subject,current.board,current.state_name].filter(Boolean).join(' · ') : 'Students will see this syllabus in Find your class.',
+    showDialog(current ? 'Edit public syllabus' : 'Publish a syllabus',current ? [current.batch,current.class_name,current.board,current.state_name].filter(Boolean).join(' · ') : 'Students will see this syllabus in Find your class.',
       formGrid(...selection,
         '<label class="field wide"><span>Upload syllabus document</span><input type="file" data-syllabus-upload accept=".pdf,.doc,.docx" aria-describedby="syllabus-import-status"></label>',
         '<p class="wide" id="syllabus-import-status" role="status">PDF, DOC or DOCX. Imported text is added to your draft for review.</p>',
@@ -642,13 +644,12 @@ async function handle(action, id) {
       const {boardId,stateName,batchId,classId,subjectId} = modal.querySelector('form').elements;
       const updateCourse=()=>{
         const batch=state.directory.batches.find(b=>b.id===batchId.value);
-        for(const [field,key] of [[classId,'class_id'],[subjectId,'subject_id']]){
-          field.value=batch?.[key]||'';
-          field.disabled=!!batch?.[key];
-        }
+        classId.value=batch?.class_id||'';
+        classId.disabled=!!batch?.class_id;
+        subjectId.value=batch?.subject_id||'';
         modal.querySelector('#course-hint').textContent=!batch?'Choose a batch to see its class and subject.':
           !batch.class_id||!batch.subject_id?'Publishing will save the missing details to this batch and its enrolled students.':
-          [batch.session,'Students enrolled in this batch will see the matching board syllabus.'].filter(Boolean).join(' · ');
+          [batch.session,'You can change the subject for this syllabus without changing batch enrolments.'].filter(Boolean).join(' · ');
         if(batch?.board_id) boardId.value=batch.board_id;
         updateState();
       };

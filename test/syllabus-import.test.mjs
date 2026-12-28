@@ -83,15 +83,21 @@ test('029 retains existing board editions and constraints across a restart',t=>{
   seedDemo(store);
   // Recreate the original table only in the new fictional database.
   store.db.exec('DROP VIEW student_syllabuses; DROP TABLE public_syllabuses');
-  store.run("DELETE FROM schema_migrations WHERE version='030_student_courses.sql'");
+  store.run("DELETE FROM schema_migrations WHERE version IN ('030_student_courses.sql','031_syllabus_subjects.sql')");
   store.db.exec(readFileSync(new URL('../migrations/008_public_syllabuses.sql',import.meta.url),'utf8'));
   store.run("DELETE FROM schema_migrations WHERE version='029_long_syllabuses.sql'");
   const {tenant,id}=store.one("SELECT tenant,id FROM batches WHERE name='IX Mathematics'");
-  const insert=(key,state,content)=>store.run("INSERT INTO public_syllabuses VALUES(?,?,?,'other-state',?,?)",tenant,key,id,state,content);
+  const insert=(key,state,content)=>{
+    const migrated=store.one("SELECT 1 FROM schema_migrations WHERE version='031_syllabus_subjects.sql'");
+    const sql=migrated
+      ?"INSERT INTO public_syllabuses(tenant,id,batch_id,board_id,state_name,content,subject_id) VALUES(?,?,?,'other-state',?,?,'math')"
+      :"INSERT INTO public_syllabuses(tenant,id,batch_id,board_id,state_name,content) VALUES(?,?,?,'other-state',?,?)";
+    return store.run(sql,tenant,key,id,state,content);
+  };
   insert('one','Sample Board','A'.repeat(30000));
   insert('two','Second Board','अभ्यास\nChapter 2');
   assert.throws(()=>insert('three','Third Board',fullText),/CHECK/);
-  const rows=()=>store.all('SELECT * FROM public_syllabuses ORDER BY id');
+  const rows=()=>store.all('SELECT tenant,id,batch_id,board_id,state_name,content FROM public_syllabuses ORDER BY id');
   const before=rows();
   store.run("UPDATE catalogue SET name='2027-28' WHERE id='academic-2027'");
   const originalSessions=store.all("SELECT id,name FROM catalogue WHERE kind='session' ORDER BY id");
@@ -99,6 +105,7 @@ test('029 retains existing board editions and constraints across a restart',t=>{
   store.db.close();
   store=openStore(path);
   assert.deepEqual(rows(),before);
+  assert.equal(store.one("SELECT count(*) n FROM public_syllabuses WHERE subject_id='math'").n,2);
   assert.deepEqual(store.all("SELECT id,name FROM catalogue WHERE kind='session' ORDER BY id"),originalSessions);
   assert.deepEqual(store.all('SELECT id,number,session_id FROM students ORDER BY id'),originalStudents);
   assert.throws(()=>insert('three','sample board','Duplicate'),/UNIQUE/);

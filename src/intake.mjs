@@ -129,11 +129,11 @@ export function progress(s,a,id,b){
 }
 // Pre-existing board syllabuses were explicitly published independently of enrolment.
 export function publishedGuides(s,t){
- return s.all(`SELECT DISTINCT b.id,b.class_id,b.subject_id,b.session_id,
+ return s.all(`SELECT DISTINCT b.id,b.class_id,p.subject_id,b.session_id,b.subject_id AS batch_subject_id,
     c.name AS class_name,q.name AS subject,c.name||' '||q.name AS name,1 AS guide
    FROM public_syllabuses p JOIN batches b ON (b.tenant,b.id)=(p.tenant,p.batch_id)
    JOIN catalogue c ON (c.tenant,c.id)=(b.tenant,b.class_id)
-   JOIN catalogue q ON (q.tenant,q.id)=(b.tenant,b.subject_id)
+   JOIN catalogue q ON (q.tenant,q.id)=(p.tenant,p.subject_id)
    WHERE p.tenant=? AND b.active=1 AND (b.ends_on IS NULL OR b.ends_on>=?) ORDER BY c.name,q.name`,t,localDate(s,{tenant:t}));
 }
 export function programmes(s,t,demo,desk=false){

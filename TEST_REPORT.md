@@ -1,5 +1,11 @@
 # Aptilore verification | 28 December 2026
 
+## Editable syllabus subjects and student details · 031 · local
+
+All 103 Node tests, the local production build and headless Chrome workflow passed with fictional data. Chrome chose English for a Mathematics batch, read the public English edition, edited it to Science and verified that the original Mathematics batch was unchanged. A student followed the separately labelled English syllabus from the portal. Further checks covered subject-specific uniqueness, board restrictions, duplicate rejection, scope, enrolment stability, migration of prior editions, SQLite integrity and restart.
+
+The owner opened Edit profile from a student record, saved the name, phone, date of birth, contact email and guardian contacts, then reopened the profile. Tests also confirmed that the linked login name follows the profile, that the original sign-in credentials and student number still work, and that invalid edits and unauthorized access are rejected. The database update has not run on production.
+
 ## Student courses and registration · schema 030 · local
 
 All 101 Node tests, the Chrome workflow and the local build passed. All accounts and test records were fictional.

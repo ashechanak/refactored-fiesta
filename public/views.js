@@ -180,7 +180,7 @@ export function studentsView(state) {
     <div class="panel searchable">${subhead('Student directory', `${rows.length} students`, search('Search students'))}
     ${table(['Student', 'Class', 'Board', 'Batch', 'Status', 'Actions'], rows.map((row, i) => [
       row.has_photo&&state.session.user.role!=='receptionist'?'<div class="person">'+portrait(row)+'<span><strong>'+esc(row.name)+'</strong><small>'+esc(row.number)+'</small></span></div>':person(row.name, row.number, i), esc(row.class_name||'Unassigned'), esc(row.board||'Unassigned'), text(row.batches), status(row.status),
-      `<div class="row-actions">${action('Profile', 'student-profile', row.id)}${owner ? action('Enrol', 'enrol', row.id) + action('Status', 'student-status', row.id) : ''}</div>`,
+      `<div class="row-actions">${action('Profile', 'student-profile', row.id)}${owner ? action('Edit profile','reg-profile',row.id) + action('Enrol', 'enrol', row.id) + action('Status', 'student-status', row.id) : ''}</div>`,
     ]), 'No students in this directory yet.')}</div>`;
 }
 
@@ -332,7 +332,7 @@ function coursePanel(child, insights, role) {
   };
   const syllabus=g=>{
     const query=new URLSearchParams({batch:g.batch_id,board:g.board_id,edition:g.publication_id});
-    return `<a class="action-link" href="/syllabus?${esc(query.toString())}" target="_blank" rel="noopener">Read syllabus · ${esc(g.state_name||g.board)}${icon('arrow',16)}</a>`;
+    return `<a class="action-link" href="/syllabus?${esc(query.toString())}" target="_blank" rel="noopener">Read syllabus · ${esc(g.subject)} · ${esc(g.state_name||g.board)}${icon('arrow',16)}</a>`;
   };
   const cards=courses.map(course=>`<article>
     <small>${esc(course.class_name||child.class_name||'Class pending')} · ${esc(course.session||child.session||'Session pending')}</small>

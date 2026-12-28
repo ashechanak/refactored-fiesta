@@ -652,6 +652,14 @@ export function profile(store,actor,id,b){
   check(['owner','administrator'].includes(actor.role),'Staff access required.',403);
   return store.transaction(()=>{
     const t=actor.tenant,old=getStudent(store,t,id);
+    const name=b.name===undefined?old.name:str(b.name,'Student name');
+    const dob=b.dob===undefined?old.dob:b.dob?date(b.dob,'Date of birth'):null;
+    check(!dob||dob<=localDate(store,actor),'Date of birth cannot be in the future.');
+    const phone=b.phone===undefined?old.phone:str(b.phone,'Student phone',{optional:true,max:25});
+    const guardian=b.guardian===undefined?old.guardian:str(b.guardian,'Parent or guardian name',{optional:true});
+    const guardianPhone=b.guardianPhone===undefined?old.guardian_phone:str(b.guardianPhone,'Parent or guardian phone',{optional:true,max:25});
+    check(!phone||validPhone(phone),'Enter a valid student phone number.');
+    check(!guardianPhone||validPhone(guardianPhone),'Enter a valid parent or guardian phone number.');
     const ref=(key,kind)=>!Object.hasOwn(b,key)?old[kind+'_id']:b[key]?reference(store,t,b[key],kind):null;
     const level=ref('classId','class'),board=ref('boardId','board'),session=ref('sessionId','session');
     const school=b.schoolName===undefined?old.school_name:str(b.schoolName,'School name',{optional:true})||null;
@@ -663,7 +671,13 @@ export function profile(store,actor,id,b){
     const address=b.email===undefined?old.email:email(b.email,true)||null;
     check(!address||(!store.one('SELECT id FROM students WHERE tenant=? AND email=? AND id<>?',t,address,id)
       && !store.one('SELECT st.id FROM students st JOIN users u ON (u.tenant,u.id)=(st.tenant,st.user_id) WHERE st.tenant=? AND u.email=? AND st.id<>?',t,address,id)),'This email is linked to another student.',409);
-    store.run('UPDATE students SET class_id=?,board_id=?,session_id=?,school_name=?,email=? WHERE tenant=? AND id=?',level,board,session,school,address,t,id);
+    store.run(`UPDATE students SET class_id=?,board_id=?,session_id=?,school_name=?,email=?,
+      name=?,dob=?,phone=?,guardian=?,guardian_phone=? WHERE tenant=? AND id=?`,
+      level,board,session,school,address,name,dob,phone,guardian,guardianPhone,t,id);
+    if(old.user_id && name!==old.name){
+      check(store.run("UPDATE users SET name=? WHERE tenant=? AND id=? AND role='student'",name,t,old.user_id).changes,
+        'Student login unavailable.',409);
+    }
     audit(store,actor,'updated','student',id,'Student profile updated');
     reg.log(store,actor,'Profile updated',null,id);
     return {ok:true};

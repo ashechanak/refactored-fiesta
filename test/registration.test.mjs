@@ -424,3 +424,64 @@ test('Publication fills a blank course transactionally and follows the enrolled 
  assert.equal(portal().courses.find(b=>b.id===batchId).syllabuses.length,0);
  assert.deepEqual(s.all('PRAGMA foreign_key_check'),[]);
 });
+
+test('Personal corrections reach the profile, portal and card without changing student login credentials',t=>{
+ const {s,a,apply,grant,login}=fixture(t);
+ const student=grant(apply({email,password:pwd}));
+ const user=login();
+ const original=directory(s,a).students[0];
+ const fields={name:'Fictional Learner',email:'new@example.test',phone:'+91 00000 00291',guardian:'Updated Guardian',guardianPhone:'0000000292',dob:'2013-05-12'};
+ assert.throws(()=>core.profile(s,user,student,fields),/Staff/);
+ assert.throws(()=>core.profile(s,{...a,tenant:'other'},student,fields),/not found/);
+ core.profile(s,a,student,fields);
+ const updated=directory(s,a).students[0];
+ assert.equal(updated.number,original.number);
+ assert.equal(updated.name,fields.name);
+ assert.equal(updated.email,fields.email);
+ assert.equal(updated.phone,fields.phone);
+ assert.equal(updated.guardian,fields.guardian);
+ assert.equal(updated.guardian_phone,fields.guardianPhone);
+ assert.equal(updated.dob,fields.dob);
+ assert.equal(login().name,fields.name);
+ assert.equal(login().email,email);
+ assert.equal(familyPortal(s,user).children[0].name,fields.name);
+ assert.equal(reg.studentHome(s,user).profile.name,fields.name);
+ assert.throws(()=>core.profile(s,a,student,{name:'   '}),/student name/);
+ for(const invalid of [{phone:'abc'},{guardianPhone:'123'},{dob:'9999-12-31'},{email:'malformed'}]){
+   assert.throws(()=>core.profile(s,a,student,{...invalid,name:'This must roll back'}));
+   assert.equal(login().name,fields.name);
+ }
+ core.profile(s,a,student,{phone:'',email:'',dob:''});
+ const cleared=directory(s,a).students[0];
+ assert.equal(cleared.phone,'');
+ assert.equal(cleared.email,null);
+ assert.equal(cleared.dob,null);
+ assert.equal(cleared.guardian_phone,fields.guardianPhone);
+ assert.equal(login().id,user.id);
+});
+
+test('Syllabus subjects can differ from an enrolled batch without changing students or other publications',t=>{
+ const {s,a,apply,grant,login}=fixture(t);
+ const student=grant(apply({email,password:pwd,classId:'ix',boardId:'cbse'}));
+ const batchId=core.saveBatch(s,a,{name:'Fictional IX',classId:'ix',subjectId:'science'}).id;
+ core.enrol(s,a,student,{batchId});
+ const learner=login();
+ const base={batchId,boardId:'cbse',classId:'ix'};
+ const original=savePublication(s,a,{...base,content:'Science text'});
+ const extra=savePublication(s,a,{...base,subjectId:'english',content:'New text'});
+ const course=()=>familyPortal(s,learner).children[0].courses[0];
+ assert.equal(course().subject,'Science');
+ assert.deepEqual(course().syllabuses.map(g=>g.subject),['English','Science']);
+ assert.throws(()=>savePublication(s,a,{subjectId:'science',content:'Duplicate'},extra.id),/already exists/);
+ assert.throws(()=>savePublication(s,a,{subjectId:'physics',content:'Wrong board'},extra.id),/subject/);
+ assert.throws(()=>savePublication(s,a,{...base,subjectId:'ix',content:'Invalid'}),/valid class/);
+ assert.throws(()=>savePublication(s,{...a,tenant:'other'},{subjectId:'math',content:'Invalid'},extra.id),/unavailable/);
+ assert.equal(s.one('SELECT content FROM public_syllabuses WHERE id=?',extra.id).content,'New text');
+ savePublication(s,a,{subjectId:'math',content:'Updated maths'},extra.id);
+ assert.deepEqual(course().syllabuses.map(g=>g.subject),['Mathematics','Science']);
+ assert.equal(course().syllabuses[0].publication_id,extra.id);
+ assert.equal(s.one('SELECT content FROM public_syllabuses WHERE id=?',original.id).content,'Science text');
+ assert.equal(course().subject,'Science');
+ assert.deepEqual(reg.studentHome(s,learner).requests.map(r=>r.subject_id),['science']);
+ assert.deepEqual(s.all('PRAGMA foreign_key_check'),[]);
+});

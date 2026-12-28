@@ -153,11 +153,11 @@ const routes = [
   route('POST', /^\/api\/editorial$/,owner,({s,a,b})=>savePage(s,a,b)),
   route('GET', /^\/api\/editorial\/([a-z0-9-]+)$/,owner,({s,a,id})=>history(s,a,id)),
   route('POST', /^\/api\/enquiries\/([\w-]+)$/,owner,({s,a,id,b})=>{check(['New','In progress','Closed'].includes(b.status),'Invalid enquiry status');check(s.run('UPDATE website_enquiries SET status=? WHERE tenant=? AND id=?',b.status,a.tenant,id).changes,'Enquiry unavailable',404);return {ok:true};}),
-  route('GET', /^\/api\/syllabuses$/, ['owner'], ({s,a,q}) => s.all(`SELECT p.id,p.batch_id,p.state_name,${q.has('summary')?'':'p.content,'}b.name AS batch,c.name AS board,
+  route('GET', /^\/api\/syllabuses$/, ['owner'], ({s,a,q}) => s.all(`SELECT p.id,p.batch_id,p.subject_id,p.state_name,${q.has('summary')?'':'p.content,'}b.name AS batch,c.name AS board,
       level.name AS class_name,sub.name AS subject FROM public_syllabuses p
     JOIN batches b ON (p.tenant,p.batch_id)=(b.tenant,b.id) JOIN catalogue c ON (p.tenant,p.board_id)=(c.tenant,c.id)
     LEFT JOIN catalogue level ON (level.tenant,level.id)=(b.tenant,b.class_id)
-    LEFT JOIN catalogue sub ON (sub.tenant,sub.id)=(b.tenant,b.subject_id)
+    LEFT JOIN catalogue sub ON (sub.tenant,sub.id)=(p.tenant,p.subject_id)
     WHERE p.tenant=? ORDER BY b.name,c.name,p.state_name`,a.tenant)),
   route('GET', /^\/api\/syllabuses\/([\w-]+)$/, ['owner'], ({s,a,id}) => {
     const row=s.one('SELECT content FROM public_syllabuses WHERE tenant=? AND id=?',a.tenant,id);
@@ -297,13 +297,17 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
           const catalogue=institute?core.listCatalogue(store,institute.id,true):[];
           const listing=['/','/courses','/library','/syllabus'].includes(path);
           const courses=institute&&(listing||path==='/admissions')?intake.programmes(store,institute.id,demo):[];
-          if(institute&&listing&&!demo){
-            const listed=new Set(courses.map(c=>c.id));
-            courses.push(...intake.publishedGuides(store,institute.id).filter(c=>!listed.has(c.id)));
+          if(institute&&listing){
+            const key=c=>JSON.stringify([c.id,c.subject_id]);
+            const listed=new Set(courses.map(key));
+            courses.push(...intake.publishedGuides(store,institute.id).filter(c=>!listed.has(key(c))));
           }
           const params = url.searchParams;
           const library = institute && ((['/', '/courses','/library'].includes(path) && (!demo||!courses.length)) || (path === '/syllabus' && !params.has('batch'))) ? syllabusLibrary(store,institute.id) : [];
-          const course = path === '/syllabus' && (params.has('batch') ? courses.find(c => c.id === params.get('batch')) :
+          const editionSubject=path==='/syllabus' && params.has('batch') && params.has('edition') && institute
+            ?store.one('SELECT subject_id FROM public_syllabuses WHERE tenant=? AND batch_id=? AND id=?',institute.id,params.get('batch'),params.get('edition'))?.subject_id:null;
+          const wanted=params.get('subject')??editionSubject;
+          const course = path === '/syllabus' && (params.has('batch') ? courses.find(c => c.id === params.get('batch') && (!wanted||c.subject_id===wanted)) :
             library.find(c => c.class_id === params.get('class') && c.subject_id === params.get('subject')));
           const syllabus = path === '/syllabus' ? syllabusForCourse(store,institute?.id,course,catalogue,params) : null;
           const directory = ['/', '/courses','/library'].includes(path) ? [...courses,...library.filter(g=>!courses.some(c=>c.class_id===g.class_id&&c.subject_id===g.subject_id))] : courses;

@@ -22,11 +22,15 @@ Open **Student Accounts → New registration**. Select an academic session or en
 
 In the student or linked parent overview, **Student ID card** opens the printable card with the student's enrolled batch names. The underlying account number is unchanged. **My subjects** shows class, teacher and published syllabus links. **View routine** goes to the next 30 days of scheduled classes. **Homework** shows upcoming work and missed deadlines this week. Open **Learning** for older assignments, exams, submissions and results.
 
+## Correct a student profile
+
+Owners can open **Students → Edit profile**. Owners and administrators can also use **Student Accounts → Edit profile**. Correct the name, student phone, contact email, date of birth, school, guardian contacts and academic fields, then select **Save changes**. The name appears on the ID card and student account. The login email and student number stay unchanged. The original application remains a historical record.
+
 ## Find a syllabus
 
 Under **Find your class**, select a class and board, then open **Syllabus** on the subject card. Read the topics directly on the academy website. Choose another board in the reader to compare its course. A newly configured academy shows the syllabus library for Classes VI–XII and accepts applications before it schedules its first batch.
 
-From **Educator login → Settings → Public course syllabuses**, publish or edit the full academy syllabus for a batch. The selected batch supplies its class and subject. If either is blank, fill it in before publishing. The new details are saved to the batch and checked against its enrolments. A student sees only the matching published board editions in their course list. For **Other state boards**, enter the exact state board name. Published text appears on the public course page immediately. **Withdraw** removes the academy text from public view.
+From **Educator login → Settings → Public course syllabuses**, publish or edit the full academy syllabus for a batch. The selected batch supplies its class and default subject. Use **Subject** to choose a different subject for this publication or select **Edit** to correct a published syllabus. An established batch retains its subject and student enrolments. If the batch has no class or subject, the first publication fills in the missing details after checking the enrolments. To keep two subjects for the same board, publish a separate syllabus for each. A student sees only the matching published board editions in their course list. For **Other state boards**, enter the exact state board name. Published text appears on the public course page immediately. **Withdraw** removes the academy text from public view.
 
 Use **Upload syllabus document** to import a text-based PDF, Word DOC or DOCX into the draft. The syllabus form has no fixed character count or 5 MB file restriction. Very large documents can exceed available memory, processing time or hosting limits. The reader still checks PDF page count and Word archive expansion. Review the text, including formulas, lists and tables, and select **Publish syllabus**. The reader shows the published text. Original files are discarded. Image-only scans need OCR before import. Use **Sign out** next to your initials in the dashboard header to end your session.
 

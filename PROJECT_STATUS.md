@@ -1,5 +1,11 @@
 # Aptilore | 28 December 2026
 
+## Editing syllabus subjects and student profiles · 031 · local
+
+Production baseline 030 was released at 1e0d8ab. This local change keeps the default batch subject and enrolment history intact while allowing one published syllabus per subject, board and state edition in each batch. Migration 031 copies existing publication IDs and text with the original subject, then updates the student syllabus view. If a legacy batch had no subject, its publication text remains available in Settings. Any live release requires approval, a new verified backup and a zero-cost check.
+
+Owners and administrators can edit contact details and student names. A corrected name updates the linked student account display name. Student numbers, sign-in emails, access, original admission forms and passwords are preserved.
+
 ## Student courses and syllabuses · local only
 
 Release candidate 030 includes migration 029 for long syllabuses and 030 for the 2027–2028 intake and student syllabus view. The view joins each student’s current enrolments to publications by institute, batch and board. It avoids storing duplicate text. Staff can set a session during registration and approval. Cards show batch names. My subjects links to the syllabus, class routine and homework.

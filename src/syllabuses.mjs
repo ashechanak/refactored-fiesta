@@ -42,5 +42,7 @@ export function syllabusLibrary(store, tenant) {
 }
 
 export function courseParams(course) {
-  return new URLSearchParams(course.id ? {batch:course.id} : {class:course.class_id,subject:course.subject_id});
+  const params=new URLSearchParams(course.id ? {batch:course.id} : {class:course.class_id,subject:course.subject_id});
+  if(course.guide && course.subject_id!==course.batch_subject_id)params.set('subject',course.subject_id);
+  return params;
 }
