@@ -1,5 +1,11 @@
 # Aptilore verification | 28 December 2026
 
+## Photo upload production verification · 29 December 2026
+
+Before deployment, the encrypted backup passed an independent restore comparison, checksum, SQLite integrity and foreign key checks, all 34 migration entries and the daily recovery check. The temporary SSH key was revoked and removed and the CLI signed out. The packaged checker passed again after deployment.
+
+Railway marked 553519e successful and verified the live SQLite database and daily recovery point. Both domains passed TLS, with www redirecting to the same path on the apex domain for home, admissions and student sign-in. The production files matched the reviewed release. Health, registration and signed-out access checks passed. Authenticated uploads were tested locally only.
+
 ## Student photo shortcuts · local
 
 All 108 Node tests, Chrome workflow and local production build passed using fictional accounts. The student opened the photo form from the top bar, sidebar, mobile menu and My profile. Chrome accepted a 15 MiB PNG, refused a file one byte larger, submitted only a photo for review and withdrew it. The educator saved an updated photo through Student Accounts. Approved photos were verified in the header, sidebar, profile and ID card. Session and HTTP tests confirmed the photo is unavailable before approval and unauthenticated access is denied. Layout checks passed at 320, 390, 768 and 1440 pixels.

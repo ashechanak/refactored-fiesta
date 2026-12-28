@@ -1,12 +1,12 @@
 # Aptilore | 29 December 2026
 
-## Student photo shortcuts · local
+## Student photo shortcuts · live
 
-The student header, sidebar and My profile have direct camera controls. The owner and administrator can also update a student's picture directly from Student Accounts. Photo inputs accept up to 15 MB and use the existing cropped photo and approval workflow. No migration or new dependency. Production remains at 96ae514. A new release requires owner approval, a fresh verified backup and a zero-cost check.
+The student header, sidebar and My profile have direct camera controls. The owner and administrator can also update a student's picture directly from Student Accounts. Photo inputs accept up to 15 MB and use the existing cropped photo and approval workflow. No migration or new dependency. Production now runs 553519e. The fresh encrypted backup Aptilore-before-photo-20261229-012816.dpapi and verification toolkit Aptilore-verify-photo.zip are in the local outputs directory. The live database passed the startup check and both HTTPS addresses serve the tested photo controls.
 
 ## Student profile requests · 034 · live
 
-Students can use the header and sidebar controls to open their profile, request changes and check the owner's decision. Operations → Student Accounts shows pending requests to the owner. Migration 034 adds a separate request table and indexes. Production now runs 96ae514. The encrypted Aptilore-before-034-20261229-011604.dpapi snapshot and Aptilore-verify-034.zip recovery toolkit are in the local outputs directory. The migration rehearsal preserved every original field and row. Railway verified the live database and a second snapshot before migration. Both HTTPS addresses serve the tested profile files.
+Students can use the header and sidebar controls to open their profile, request changes and check the owner's decision. Operations → Student Accounts shows pending requests to the owner. Migration 034 adds a separate request table and indexes. Release 034 ran at 96ae514. The encrypted Aptilore-before-034-20261229-011604.dpapi snapshot and Aptilore-verify-034.zip recovery toolkit are in the local outputs directory. The migration rehearsal preserved every original field and row. Railway verified the live database and a second snapshot before migration. Both HTTPS addresses serve the tested profile files.
 
 ## Student sign-in welcome · 29 December 2026 · live
 
