@@ -1,3 +1,4 @@
+import {bindSyllabusFields, syllabusFields} from './syllabus-form.js';
 import * as registration from './registration.js';
 import {familyAction} from './family.js';
 import {classroomView,classroomAction} from './classroom.js';
@@ -654,17 +655,8 @@ async function handle(action, id) {
     const current = state.data?.find(p => p.id === id);
     if(id && !current)throw Error('Publication unavailable.');
     const draft=current?await api('/api/syllabuses/'+encodeURIComponent(current.id)):null;
-    const subjectField=field('Subject','subjectId',{rows:catalogue('subject'),placeholder:'Select subject',value:current?.subject_id});
-    const selection = current ? [subjectField,'<p class="wide info-line">Changing the syllabus subject keeps the batch and its enrolments unchanged.</p>'] : [
-      field('Subject batch','batchId',{rows:state.directory.batches.filter(b=>b.active&&(!b.ends_on||b.ends_on>=state.session.today)),placeholder:'Select batch'}),
-      field('Class','classId',{rows:catalogue('class'),placeholder:'Select class'}),
-      subjectField,
-      field('Educational board','boardId',{rows:catalogue('board'),placeholder:'Select board'}),
-      '<p class="wide info-line" id="course-hint" role="status"></p>',
-      field('State board name','stateName',{required:false,maxlength:100,wide:true}),
-    ];
-    showDialog(current ? 'Edit public syllabus' : 'Publish a syllabus',current ? [current.batch,current.class_name,current.board,current.state_name].filter(Boolean).join(' · ') : 'Students will see this syllabus in Find your class.',
-      formGrid(...selection,
+    showDialog(current ? 'Edit public syllabus' : 'Publish a syllabus',current ? [current.batch,current.class_name,current.board,current.state_name].filter(Boolean).join(' · ') : 'Choose a class, subject, board and one or more batches. This syllabus will be public.',
+      formGrid(...syllabusFields(catalogue,current),
         '<div class="wide syllabus-file-box"><label class="field"><span>'+(draft?.filename?'Replace syllabus document':'Upload syllabus document')+'</span><input type="file" data-syllabus-upload accept=".pdf,.doc,.docx" aria-describedby="syllabus-import-status"></label>'+
         '<strong data-attached-document>'+esc(draft?.filename?'Current original · '+draft.filename:current?'Text only · Attach the original to preserve its layout.':'')+'</strong>'+
         '<button type="button" class="button secondary" data-undo-document hidden>Undo file selection</button>'+
@@ -672,9 +664,11 @@ async function handle(action, id) {
         '<p id="syllabus-import-status" role="status">Students can read the text online and download a PDF. Without an original PDF, the download uses the text below.</p></div>',
         field('Full syllabus · online text','content',{type:'textarea',wide:true,value:draft?.content || ''})),
       {wide:true,label:'Publish syllabus',submit:async (data,form) => {
-        if(!current){
-          const fields=modal.querySelector('form').elements;
-          data.classId=fields.classId.value;data.subjectId=fields.subjectId.value;
+        const extra=new FormData(form).getAll('extraBatch');
+        if(extra.length){
+          data.batchIds=[data.batchId,...extra];
+          delete data.batchId;
+          delete data.extraBatch;
         }
         let payload=data;
         if(form.syllabusFile){
@@ -683,30 +677,11 @@ async function handle(action, id) {
           payload.set('document',form.syllabusFile);
         }
         await api('/api/syllabuses' + (current ? '/' + current.id : ''),current ? 'PATCH' : 'POST',payload);
-        notice('Course syllabus published.');
+        notice(extra.length ? `Syllabus published for ${extra.length+1} batches.` : 'Course syllabus published.');
       }});
-    bindSyllabusUpload(modal.querySelector('form'));
-    if (!current) {
-      const {boardId,stateName,batchId,classId,subjectId} = modal.querySelector('form').elements;
-      const updateCourse=()=>{
-        const batch=state.directory.batches.find(b=>b.id===batchId.value);
-        classId.value=batch?.class_id||'';
-        classId.disabled=!!batch?.class_id;
-        subjectId.value=batch?.subject_id||'';
-        modal.querySelector('#course-hint').textContent=!batch?'Choose a batch to see its class and subject.':
-          !batch.class_id||!batch.subject_id?'Publishing will save the missing details to this batch and its enrolled students.':
-          [batch.session,'You can change the subject for this syllabus without changing batch enrolments.'].filter(Boolean).join(' · ');
-        if(batch?.board_id) boardId.value=batch.board_id;
-        updateState();
-      };
-      batchId.addEventListener('change',updateCourse);
-      const updateState = () => {
-        stateName.required = boardId.selectedOptions[0]?.textContent === 'Other state boards';
-        stateName.closest('label').hidden = !stateName.required;
-      };
-      boardId.addEventListener('change',updateState);
-      updateCourse();
-    }
+    const form=modal.querySelector('form');
+    bindSyllabusFields(form,state.directory,state.session.today,current);
+    bindSyllabusUpload(form);
     return;
   }
   if (action === 'withdraw-syllabus') return confirmAction('Withdraw public syllabus','Remove this academy publication from the course page?','Withdraw',async () => {

@@ -1,5 +1,9 @@
 # Aptilore verification | 28 December 2026
 
+## Syllabus upload selections · development branch
+
+All 106 Node tests and the local production build passed on Node 24. The new test checks duplicate, inactive, cross-institute, wrong-board and wrong-class batches, rollback of incomplete batch details, existing publication conflicts, board filtering, moving an edition and independent withdrawal. The browser workflow covers class-first and batch-first selection, editing a Word publication and attaching a single PDF to two batches with a mobile width check. All records are fictional.
+
 ## Student Accounts and gender · 033 · local
 
 All 105 tests passed across the full run and targeted reruns. The first run hit the eight-attempt limit in one HTTP test. The missing-gender case was moved to a separate fixture without changing throttling. All 13 tests in that file passed on rerun. A separate migration check confirmed that existing students and pending applications have no inferred gender and that a corrected name and gender survive restart with the original login.

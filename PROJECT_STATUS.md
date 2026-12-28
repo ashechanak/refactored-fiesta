@@ -1,5 +1,11 @@
 # Aptilore | 28 December 2026
 
+## Syllabus upload selections · separate development branch
+
+Owners can choose class, subject, educational board and one or more compatible batches for a new upload. Each copy can be edited independently. One transaction covers all selected batches, attachments and any missing course details. This uses the existing schema through 033. No new migration or paid service is needed.
+
+The live site remains unchanged by this branch. A release requires owner approval, confirmation of zero additional cost and a fresh verified backup. Check available storage because each selected batch stores a separate copy of the file.
+
 ## Student Accounts and registration gender · 033 · local
 
 Student Accounts labels each student name and gender and opens the editable fields from the account or Details. Owners and administrators can correct approved profiles. Public registration requires a gender selection. Staff can record it later. Migration 033 adds nullable fields for applications and student accounts without guessing any values. Approval copies gender to the student profile. Subsequent profile corrections preserve the admission record, account number and credentials.

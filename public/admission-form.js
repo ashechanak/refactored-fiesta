@@ -5,6 +5,18 @@ export function offersBatchForBoard(board, batch) {
   return !combinedScience || !/^(?:Physics|Chemistry|Biology)$/i.test(batch.subject);
 }
 
+const numerals = ['VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+export function gradeOf(name) {
+  const level = name.trim().replace(/^class\s+/i, '').toUpperCase();
+  return numerals.includes(level) ? numerals.indexOf(level) + 6 : Number(level);
+}
+
+export function offersSyllabusBoard(board, course) {
+  const grade = gradeOf(course.class_name);
+  return offersBatchForBoard(board, course)
+    && !(board === 'ISC' && grade < 11) && !(board === 'ICSE' && grade > 10);
+}
+
 export function offersRequestedSubject(board, course) {
   if (/^(?:Class\s+)?(?:XI|XII|11|12)$/i.test(course.class_name) && /^Science$/i.test(course.subject)) return false;
   return offersBatchForBoard(board,course);

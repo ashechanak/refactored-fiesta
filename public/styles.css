@@ -564,3 +564,10 @@ dialog::backdrop { background: #14203c7d; }
 .course-syllabus{border-top:1px solid var(--line);margin-top:5px;padding-top:11px;font-size:.85rem}
 .course-syllabus>div{display:flex;gap:4px 17px;flex-wrap:wrap}
 .course-syllabus a{min-height:32px}
+
+.syllabus-batches{min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--surface-muted)}
+.syllabus-batches summary{padding:11px 14px;font-size:.85rem;font-weight:650;color:var(--accent);cursor:pointer}
+.syllabus-batches>div{max-height:180px;overflow:auto;padding:0 14px 8px}
+.syllabus-batches .checkbox{min-height:40px;overflow-wrap:anywhere;cursor:pointer}
+.syllabus-batches input{flex-shrink:0;width:17px;height:17px;accent-color:var(--accent)}
+#course-hint{margin:0;line-height:1.5;overflow-wrap:anywhere}

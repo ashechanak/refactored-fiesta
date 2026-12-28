@@ -525,3 +525,44 @@ test('Gender is mandatory for student registration and editable with the name in
  core.saveAdmission(s,a,form({name:'Amended application',gender:'Female'}),pending);
  assert.equal(core.getStudent(s,a.tenant,grant(pending)).gender,'Female');
 });
+
+test('Syllabus uploads share one class, subject and board and roll back every batch on conflict',t=>{
+ const {s,a,apply,grant,login}=fixture(t);
+ const student=grant(apply({email,password:pwd,boardId:'cbse'}));
+ const blank=core.saveBatch(s,a,{name:'New group'}).id;
+ core.enrol(s,a,student,{batchId:blank});
+ const batch=details=>core.saveBatch(s,a,{classId:'ix',subjectId:'math',...details}).id;
+ const other=batch({boardId:'cbse'}),wrongClass=batch({classId:'x'}),wrongBoard=batch({boardId:'icse'});
+ const inactive=batch({lifecycle:'archived'});
+ const outside=randomUUID();
+ s.run("INSERT INTO institutes(id,name,tagline,timezone,accent) VALUES ('other','Other school','','Asia/Kolkata','#3759d7')");
+ s.run("INSERT INTO batches(tenant,id) VALUES ('other',?)",outside);
+ const fields={classId:'ix',subjectId:'english',boardId:'cbse',content:'English unit one'};
+ const doc={bytes:readFileSync(new URL('./fixtures/syllabus.pdf',import.meta.url)),format:'pdf',filename:'English.pdf'};
+ const publish=batchIds=>savePublication(s,a,{...fields,batchIds},null,doc);
+ for(const ids of [[],[blank,blank],[blank,wrongClass],[blank,wrongBoard],[blank,inactive],[blank,outside]]){
+   assert.throws(()=>publish(ids),/batch|board|class/i);
+   assert.equal(s.one('SELECT class_id FROM batches WHERE tenant=? AND id=?',a.tenant,blank).class_id,null);
+   assert.equal(s.one('SELECT class_id FROM students WHERE tenant=? AND id=?',a.tenant,student).class_id,null);
+   assert.equal(s.one('SELECT count(*) n FROM syllabus_documents').n,0);
+ }
+ const {ids}=publish([blank,other]);
+ assert.equal(new Set(ids).size,2);
+ assert.equal(s.one('SELECT subject_id FROM batches WHERE id=?',other).subject_id,'math');
+ const learner=login();
+ const visible=()=>familyPortal(s,learner).children[0].courses.flatMap(b=>b.syllabuses.map(g=>g.publication_id));
+ assert.deepEqual(visible(),[ids[0]]);
+ const next=batch({});
+ assert.throws(()=>publish([next,other]),/already exists/);
+ assert.equal(s.one('SELECT count(*) n FROM syllabus_documents').n,2);
+ assert.throws(()=>savePublication(s,a,{...fields,batchId:other},ids[0]),/already exists/);
+ assert.throws(()=>savePublication(s,a,{...fields,batchId:wrongClass},ids[0]),/class/);
+ assert.deepEqual(visible(),[ids[0]]);
+ savePublication(s,a,{...fields,batchId:wrongBoard,boardId:'icse',content:'New edition'},ids[0]);
+ assert.deepEqual(visible(),[]);
+ assert.equal(s.one('SELECT batch_id FROM public_syllabuses WHERE id=?',ids[0]).batch_id,wrongBoard);
+ assert.equal(s.one('SELECT content FROM public_syllabuses WHERE id=?',ids[1]).content,fields.content);
+ withdrawPublication(s,a,ids[0]);
+ assert.ok(doc.bytes.equals(s.one('SELECT content FROM syllabus_documents WHERE publication_id=?',ids[1]).content));
+ assert.deepEqual(s.all('PRAGMA foreign_key_check'),[]);
+});

@@ -316,7 +316,7 @@ export function settingsView(state, syllabuses = []) {
     <section class="panel">${subhead('Academic catalogue', 'Classes, boards, subjects, sessions, branches and rooms', button('Add item', 'catalogue', { symbol: 'plus' }))}
     ${table(['Type', 'Name'], state.directory.catalogue.map(row => [esc(cap(row.kind)), esc(row.name)]), 'Add catalogue items before recording admissions or creating batches.')}
     </section></div>
-    <section class="panel">${subhead('Public course syllabuses', 'Publish the full academy syllabus for a batch and board.',button('Publish syllabus','publish-syllabus',{symbol:'plus'}))}
+    <section class="panel">${subhead('Public course syllabuses', 'Choose a class, subject and board, then upload once for one or more batches.',button('Publish syllabus','publish-syllabus',{symbol:'plus'}))}
     ${table(['Batch','Class','Subject','Board','Actions'],syllabuses.map(p => [esc(p.batch||'Unnamed batch'),text(p.class_name),text(p.subject),esc(p.state_name || p.board),action('Edit','publish-syllabus',p.id) + action('Withdraw','withdraw-syllabus',p.id)]),'Students can read the available board syllabus on each course page. Add an academy syllabus here.')}</section>
     <section class="panel">${subhead('User accounts', 'Manage access for faculty, students, parents and staff', button('Create account', 'account', { symbol: 'plus', type: 'primary' }))}
     ${table(['Name', 'Email', 'Role','Access','Action'], accounts.map((row, i) => [person(row.name, '', i), esc(row.email), esc(roleLabel(row.role)), row.active?'Enabled':'Disabled',row.role==='owner'?'—':action(row.active?'Disable':'Enable','account-access',row.id)]))}</section>`;

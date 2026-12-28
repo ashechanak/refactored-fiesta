@@ -52,7 +52,7 @@ const assets = {
   '/share.png':['share.png','image/png'],
   '/aptilore.css':['aptilore.css','text/css; charset=utf-8'],
   '/favicon.ico':['icon.svg','image/svg+xml'],
-  ...Object.fromEntries(['experience','academy-options','publication','sky','studio-tools','studio-math','lab-extension','library-search'].map(name=>['/'+name+'.js',[name+'.js','text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['syllabus-form','experience','academy-options','publication','sky','studio-tools','studio-math','lab-extension','library-search'].map(name=>['/'+name+'.js',[name+'.js','text/javascript; charset=utf-8']])),
   '/experience.css':['experience.css','text/css; charset=utf-8'],
   ...Object.fromEntries(['earth','neptune','earthrise'].map(name=>['/'+name+'.jpg',[name+'.jpg','image/jpeg']])),
   '/portal': ['index.html', 'text/html; charset=utf-8'],
@@ -159,7 +159,7 @@ const routes = [
   route('POST', /^\/api\/editorial$/,owner,({s,a,b})=>savePage(s,a,b)),
   route('GET', /^\/api\/editorial\/([a-z0-9-]+)$/,owner,({s,a,id})=>history(s,a,id)),
   route('POST', /^\/api\/enquiries\/([\w-]+)$/,owner,({s,a,id,b})=>{check(['New','In progress','Closed'].includes(b.status),'Invalid enquiry status');check(s.run('UPDATE website_enquiries SET status=? WHERE tenant=? AND id=?',b.status,a.tenant,id).changes,'Enquiry unavailable',404);return {ok:true};}),
-  route('GET', /^\/api\/syllabuses$/, ['owner'], ({s,a,q}) => s.all(`SELECT p.id,p.batch_id,p.subject_id,p.state_name,${q.has('summary')?'':'p.content,'}b.name AS batch,c.name AS board,
+  route('GET', /^\/api\/syllabuses$/, ['owner'], ({s,a,q}) => s.all(`SELECT p.id,p.batch_id,b.class_id,p.board_id,p.subject_id,p.state_name,${q.has('summary')?'':'p.content,'}b.name AS batch,c.name AS board,
       level.name AS class_name,sub.name AS subject FROM public_syllabuses p
     JOIN batches b ON (p.tenant,p.batch_id)=(b.tenant,b.id) JOIN catalogue c ON (p.tenant,p.board_id)=(c.tenant,c.id)
     LEFT JOIN catalogue level ON (level.tenant,level.id)=(b.tenant,b.class_id)

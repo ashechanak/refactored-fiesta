@@ -1,19 +1,11 @@
-import { offersBatchForBoard } from '../public/admission-form.js';
+import { gradeOf, offersSyllabusBoard } from '../public/admission-form.js';
 import { cbse } from './curricula/cbse.mjs';
 import { cisce } from './curricula/cisce.mjs';
 import { nios, westBengal } from './curricula/regional.mjs';
 
 export const syllabusSession = '2026–27';
-const numerals = ['VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-function gradeOf(name) {
-  const level = name.trim().replace(/^class\s+/i, '').toUpperCase();
-  return numerals.includes(level) ? numerals.indexOf(level) + 6 : Number(level);
-}
-
 export function syllabusBoards(catalogue, course) {
-  const grade = gradeOf(course.class_name);
-  return catalogue.filter(board => board.kind === 'board' && offersBatchForBoard(board.name, course)
-    && !(board.name === 'ISC' && grade < 11) && !(board.name === 'ICSE' && grade > 10));
+  return catalogue.filter(board => board.kind === 'board' && offersSyllabusBoard(board.name, course));
 }
 
 export function boardReading(course, board, session) {

@@ -1,3 +1,4 @@
+import { syllabusBudget } from './syllabus-import.mjs';
 import { randomUUID } from 'node:crypto';
 import {requested,recordEnrolment} from './registration.mjs';
 import { audit, localDate } from './core.mjs';
@@ -61,38 +62,56 @@ export function savePublication(store, actor, input, id, document) {
   check(actor.role === 'owner', 'Only an educator account can publish a syllabus.', 403);
   const content = syllabusText(input.content);
   return store.transaction(() => {
-    const t=actor.tenant;
-    const previous=id && store.one('SELECT batch_id,board_id,state_name,subject_id FROM public_syllabuses WHERE tenant=? AND id=?',t,id);
-    check(!id||previous,'Publication unavailable.',404);
-    if(previous && (input.subjectId===undefined || input.subjectId===previous.subject_id)){
-      store.run('UPDATE public_syllabuses SET content=? WHERE tenant=? AND id=?',content,t,id);
-    }else{
-      const batchId=previous?.batch_id??str(input.batchId,'Batch');
-      const boardId=previous?.board_id??str(input.boardId,'Board');
-      const board=store.one("SELECT id,name,kind FROM catalogue WHERE tenant=? AND id=? AND kind='board'",t,boardId);
-      check(board,'Choose a board.');
-      const course=publicationBatch(store,actor,{...input,batchId,boardId});
-      check(syllabusBoards([board],course).length,'Choose a board offered for the selected class and subject.');
-      const state=previous?.state_name??(board.name==='Other state boards'?str(input.stateName,'State board name',{max:100}):'');
-      const existing=store.one('SELECT id,content FROM public_syllabuses WHERE tenant=? AND batch_id=? AND subject_id=? AND board_id=? AND state_name=?',t,batchId,course.subject_id,board.id,state);
-      if(!id && existing?.content===content && !document)return {id:existing.id};
-      check(!existing,'A syllabus already exists for this subject and board. Edit the existing publication.',409);
-      if(previous){
-        store.run('UPDATE public_syllabuses SET subject_id=?,content=? WHERE tenant=? AND id=?',course.subject_id,content,t,id);
-      }else{
-        id=randomUUID();
-        store.run('INSERT INTO public_syllabuses(tenant,id,batch_id,board_id,state_name,content,subject_id) VALUES (?,?,?,?,?,?,?)',t,id,batchId,board.id,state,content,course.subject_id);
-      }
-    }
-    if(document){
-      store.run(`INSERT INTO syllabus_documents(tenant,publication_id,filename,format,content) VALUES (?,?,?,?,?)
-        ON CONFLICT(tenant,publication_id) DO UPDATE SET
-        filename=excluded.filename,format=excluded.format,content=excluded.content`,
-        t,id,document.filename,document.format,document.bytes);
-    }
-    audit(store,actor,'published','syllabus',id,'Published public course syllabus');
-    return { id };
+    if (input.batchIds === undefined) return saveEdition(store,actor,input,id,document,content);
+    check(!id && input.batchId === undefined && Array.isArray(input.batchIds) && input.batchIds.length,
+      'Select one or more batches for a new syllabus.');
+    const batches=input.batchIds.map(value=>str(value,'Batch'));
+    check(new Set(batches).size===batches.length,'Choose each batch only once.');
+    check(input.classId && input.subjectId,'Choose a class and subject for all batches.');
+    // Each edition owns its attachment, so account for the total size of the write.
+    check((Buffer.byteLength(content)+(document?.bytes.length||0))*batches.length<=syllabusBudget(),
+      'This upload is too large for this many batches. Choose fewer batches and retry.',413);
+    const ids=batches.map(batchId=>saveEdition(store,actor,{...input,batchId},null,document,content).id);
+    return {id:ids[0],ids};
   });
+}
+
+// The caller owns the transaction, including any changes to incomplete batches.
+function saveEdition(store,actor,input,id,document,content) {
+  const t=actor.tenant;
+  const previous=id && store.one(`SELECT p.batch_id,p.board_id,p.state_name,p.subject_id,b.class_id FROM public_syllabuses p
+    JOIN batches b ON (b.tenant,b.id)=(p.tenant,p.batch_id) WHERE p.tenant=? AND p.id=?`,t,id);
+  check(!id||previous,'Publication unavailable.',404);
+  const batchId=str(input.batchId??previous?.batch_id,'Batch');
+  const boardId=str(input.boardId??previous?.board_id,'Board');
+  const subjectId=input.subjectId??previous?.subject_id;
+  const board=store.one("SELECT id,name,kind FROM catalogue WHERE tenant=? AND id=? AND kind='board'",t,boardId);
+  check(board,'Choose a board.');
+  const state=board.name==='Other state boards'?str(input.stateName??previous?.state_name,'State board name',{max:100}):'';
+  if(previous && batchId===previous.batch_id && boardId===previous.board_id && state===previous.state_name
+      && subjectId===previous.subject_id && (input.classId===undefined || input.classId===previous.class_id)){
+    store.run('UPDATE public_syllabuses SET content=? WHERE tenant=? AND id=?',content,t,id);
+  }else{
+    const course=publicationBatch(store,actor,{...input,batchId,boardId,subjectId});
+    check(syllabusBoards([board],course).length,'Choose a board offered for the selected class and subject.');
+    const existing=store.one('SELECT id,content FROM public_syllabuses WHERE tenant=? AND batch_id=? AND subject_id=? AND board_id=? AND state_name=?',t,batchId,course.subject_id,board.id,state);
+    if(!id && existing?.content===content && !document && !input.batchIds)return {id:existing.id};
+    check(!existing||existing.id===id,'A syllabus already exists for this subject and board. Edit the existing publication.',409);
+    if(previous){
+      store.run('UPDATE public_syllabuses SET batch_id=?,board_id=?,state_name=?,subject_id=?,content=? WHERE tenant=? AND id=?',batchId,boardId,state,course.subject_id,content,t,id);
+    }else{
+      id=randomUUID();
+      store.run('INSERT INTO public_syllabuses(tenant,id,batch_id,board_id,state_name,content,subject_id) VALUES (?,?,?,?,?,?,?)',t,id,batchId,board.id,state,content,course.subject_id);
+    }
+  }
+  if(document){
+    store.run(`INSERT INTO syllabus_documents(tenant,publication_id,filename,format,content) VALUES (?,?,?,?,?)
+      ON CONFLICT(tenant,publication_id) DO UPDATE SET
+      filename=excluded.filename,format=excluded.format,content=excluded.content`,
+      t,id,document.filename,document.format,document.bytes);
+  }
+  audit(store,actor,'published','syllabus',id,'Published public course syllabus');
+  return { id };
 }
 
 export function withdrawPublication(store, actor, id) {

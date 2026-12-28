@@ -458,7 +458,7 @@ try {
   await navigate('settings', 'Settings');
   await click('[data-action="publish-syllabus"]');
   await evaluate(`{const e=document.querySelector('[data-modal-form]').elements;
-    e.batchId.value=[...e.batchId.options].find(o=>o.textContent==='IX Mathematics').value;
+    e.batchId.value=[...e.batchId.options].find(o=>o.textContent.startsWith('IX Mathematics')).value;
     e.batchId.dispatchEvent(new Event('change'));
     e.subjectId.value='english';e.boardId.value='cbse';}`);
   await screenshot('edit-subject-031');
@@ -472,7 +472,7 @@ try {
   await wait('document.querySelector("[name=content]")?.value.includes("Fictional syllabus unit one")');
   const publishedBatch=await evaluate(`(() => {const f=document.querySelector('[data-modal-form]');
     if(f.elements.content.maxLength!==-1 || f.elements.content.value.length!==${fullText.length}) throw Error('Syllabus text was limited');
-    f.elements.batchId.value=[...f.elements.batchId.options].find(o=>o.textContent==='IX Mathematics').value;
+    f.elements.batchId.value=[...f.elements.batchId.options].find(o=>o.textContent.startsWith('IX Mathematics')).value;
     f.elements.batchId.dispatchEvent(new Event('change'));
     if(f.elements.classId.value!=='ix'||f.elements.subjectId.value!=='math') throw Error('Missing class or subject');
     if(f.elements.subjectId.disabled)throw Error('The subject must remain editable after selecting a batch.');
@@ -493,6 +493,7 @@ try {
   assert.ok(await evaluate(`(() => {
     const f=document.querySelector('[data-modal-form]');
     if(f.elements.subjectId.disabled||f.elements.subjectId.value!=='english')return false;
+    if(f.elements.classId.value!=='ix'||f.elements.boardId.value!=='other-state'||f.elements.batchId.value!==${JSON.stringify(publishedBatch)}||f.elements.stateName.value!=='Fictional Board')return false;
     f.elements.subjectId.value='science';f.requestSubmit();return true;
   })()`));
   await wait('!document.querySelector("dialog").open && [...document.querySelectorAll("tr")].some(r=>r.textContent.includes("Fictional Board")&&r.textContent.includes("Science"))');
@@ -501,17 +502,34 @@ try {
   const pdf64=readFileSync(new URL('../test/fixtures/syllabus.pdf',import.meta.url)).toString('base64');
   await evaluate(`(() => {
     const f=document.querySelector('[data-modal-form]');
-    f.elements.batchId.value=${JSON.stringify(publishedBatch)};
-    f.elements.batchId.dispatchEvent(new Event('change'));
-    f.elements.subjectId.value='english';f.elements.boardId.value='icse';
+    const choose=(name,value)=>{const control=f.elements[name];control.value=value;control.dispatchEvent(new Event('change'))};
+    choose('classId','ix');choose('subjectId','english');choose('boardId','icse');
+    if([...f.elements.batchId.options].some(o=>o.textContent.startsWith('XI Physics')))throw Error('Wrong class offered');
+    choose('batchId',${JSON.stringify(publishedBatch)});
+    if(f.elements.classId.disabled||f.elements.subjectId.value!=='english')throw Error('Lost chosen subject or locked class');
+    choose('classId','x');
+    if(f.elements.batchId.value || f.querySelector('[name=extraBatch]:checked'))throw Error('Stale batch selection');
+    choose('classId','ix');choose('batchId',${JSON.stringify(publishedBatch)});
+    const panel=f.querySelector('.syllabus-batches');
+    if(panel.hidden)throw Error('Missing multi-batch selection');
+    panel.open=true;
+    const target=[...panel.querySelectorAll('label')].find(l=>l.textContent.startsWith('IX English'));
+    target.querySelector('input').click();
+    if(!f.querySelector('#course-hint').textContent.includes('2 batches'))throw Error('No selection count');
     const input=f.querySelector('[data-syllabus-upload]'),transfer=new DataTransfer();
     transfer.items.add(new File([Uint8Array.from(atob(${JSON.stringify(pdf64)}),c=>c.charCodeAt(0))],'English syllabus.pdf',{type:'application/pdf'}));
     input.files=transfer.files;input.dispatchEvent(new Event('change'));
   })()`);
   await wait('document.querySelector("dialog[open] [name=content]")?.value.includes("Fictional syllabus unit one")');
   await screenshot('syllabus-attachment-032');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  assert.ok(await evaluate('document.querySelector("dialog").scrollWidth<=document.querySelector("dialog").clientWidth'));
+  await screenshot('syllabus-batches-mobile');
+  await cdp('Emulation.clearDeviceMetricsOverride');
   await evaluate(`{const f=document.querySelector('[data-modal-form]');f.elements.content.value='Fictional student guide';f.requestSubmit()}`);
   await wait('!document.querySelector("dialog").open && !!document.querySelector("[data-action=publish-syllabus][data-id]")');
+  assert.equal(store.one(`SELECT count(*) n FROM public_syllabuses p JOIN syllabus_documents d ON (d.tenant,d.publication_id)=(p.tenant,p.id)
+    WHERE p.tenant=? AND p.subject_id='english' AND p.board_id='icse' AND p.content='Fictional student guide' AND d.format='pdf'`,fixtureOwner.tenant).n,2);
   await navigate('notices', 'Notifications');
   await navigate('dashboard', 'Command centre');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
