@@ -84,7 +84,7 @@ export function saveCatalogue(store, actor, input) {
 export function saveBrand(store, actor, input) {
   check(actor.role === 'owner','Owner access is required.',403);
   const name = str(input.name, 'Institute name', { max: 80 });
-  const tagline = str(input.tagline, 'Tagline', { max: 120 });
+  const tagline = str(input.tagline, 'Tagline', { max: 120, optional: true });
   const timezone = str(input.timezone, 'Time zone', { max: 80 });
   try { today(timezone); } catch { check(false, 'Enter an IANA time zone, such as Asia/Kolkata.'); }
   const accent = str(input.accent, 'Accent');
@@ -104,7 +104,7 @@ export function saveBrand(store, actor, input) {
   });
 }
 
-function admissionFields(store, tenant, input) {
+function admissionFields(store, tenant, input, staff) {
   const name = str(input.name, 'Student name');
   const dob = input.dob ? date(input.dob, 'Date of birth') : null;
   check(!dob || dob <= today(institute(store, tenant).timezone), 'Date of birth cannot be in the future.');
@@ -114,7 +114,7 @@ function admissionFields(store, tenant, input) {
   const guardianPhone = str(input.guardianPhone, 'Parent’s phone number', { max: 25 });
   check(validPhone(guardianPhone), 'Enter a parent’s phone number with 7 to 15 digits.');
   check(!phone || validPhone(phone), 'Enter a valid student phone number.');
-  const policy=reg.rules(store,tenant);
+  const policy=staff?{multiple:true}:reg.rules(store,tenant);
   const schoolName = str(input.schoolName,'School name',{optional:true}) || null;
   check(!policy.school||schoolName,'Enter the school name.');
   const classId = input.classId ? reference(store,tenant,input.classId,'class') : null;
@@ -159,7 +159,7 @@ export function saveAdmission(store, actor, input, existingId = '') {
     const row = existingId && store.one('SELECT * FROM admissions WHERE tenant=? AND id=?', t, existingId);
     if (existingId) check(row, 'Application not found.', 404);
     if (row) check(['pending', 'correction'].includes(row.status), 'This application is closed.', 409);
-    const {fields,asked} = admissionFields(store,t,input);
+    const {fields,asked} = admissionFields(store,t,input,!!actor.id&&['owner','administrator'].includes(actor.role));
     checkDuplicate(store, t, fields, existingId);
     const id = existingId || randomUUID();
     if(row&&actor.role==='receptionist'){
@@ -393,7 +393,7 @@ export function saveSession(store, actor, input, id = undefined) {
   const teacherId = teacher(store, t, input.teacherId || batch.teacher_id);
   const room = input.roomId ? reference(store, t, input.roomId, 'room') : null;
   const label = str(input.label, 'Session label', { optional: true, max: 100 });
-  const repeats = whole(input.repeats ?? 1, 'Number of weeks', 1, id ? 1 : 24);
+  const repeats = whole(input.repeats === '' ? 1 : input.repeats ?? 1, 'Number of weeks', 1, id ? 1 : 24);
   return store.transaction(() => {
     if (id) {
       const old = store.one('SELECT status FROM class_sessions WHERE tenant=? AND id=?', t, id);
@@ -584,7 +584,7 @@ export function creditInvoice(store, actor, id, input) {
 
 export function recordExpense(store, actor, input) {
   const category = str(input.category, 'Expense category', { max: 80 });
-  const description = str(input.description, 'Description', { max: 240 });
+  const description = str(input.description, 'Description', { max: 240, optional:true });
   const amount = paise(input.amount);
   const paid = date(input.paidOn, 'Expense date');
   check(paid <= localDate(store, actor), 'Expense date cannot be in the future.');

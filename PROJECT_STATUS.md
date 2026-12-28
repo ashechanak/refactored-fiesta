@@ -35,3 +35,7 @@ The recovery reference is 812e9a4. This branch separates profile approval, sign-
 ## Homepage admissions welcome
 
 Restored the automatic welcome on the first unanchored homepage visit per tab session. The New admissions link also opens it on demand. Closing public registration suppresses the automatic prompt and directs manual enquiries to Contact. Release remains paused. No new schema changes.
+
+## Authorized registration release
+
+The release includes the homepage welcome, multiple subjects, account-only approval, optional administrative details and migration 026. The separate changes for clicking the portal logo and creating unnamed active batches require separate approval. Do not publish migration 027 as part of this release.

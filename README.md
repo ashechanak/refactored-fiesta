@@ -97,3 +97,7 @@ Read [feature coverage](FEATURES.md), [test results](TESTING.md), [deployment an
 - Faculty publish text-based study materials, assignments and multiple-choice examinations in **Learning**. Students can resume an open exam, save answers and submit. The server enforces the deadline and scores the last accepted answers. Assignment feedback and marks are visible to the student and linked parents.
 - One database snapshot per local calendar day is retained for 30 days. Backups default to a sibling `backups` directory next to the database. A monthly financial CSV is generated at the first maintenance run after month end and appears in **Reports**.
 - The local web server uses loopback. The separate [cloud deployment guide](deploy/PRODUCTION.md) describes custom-domain HTTPS, persistent volumes, private owner bootstrap and remaining production verification.
+
+### Pause a form without submitting it
+
+Owners and authorized educators can use **Save for later** when starting an admission, batch, timetable entry, notice or classroom note. All fields may be blank at this stage. Resume from the banner within this tab. Reloading, closing the tab or signing out clears these temporary forms. Choose **Save batch** with a batch name and Draft status for a persistent draft. Guardian consent, access, financial and scheduling checks still apply when submitting.

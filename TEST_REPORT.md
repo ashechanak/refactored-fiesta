@@ -36,3 +36,7 @@ Run node --test, node scripts/build.mjs and node scripts/browser-smoke.mjs. For 
 ## Homepage admissions welcome
 
 All 88 Node tests passed, including the homepage response with public registration open and closed. The local production build and broad Chrome workflow passed. Chrome and Edge verified first visit, section-link bypass, Escape, focus return, reload suppression, manual reopening and the link to the registration form. Screenshots cover 390, 768 and 1440 pixels. A 320 pixel dialog overflow check also passed. No live application submission or production release.
+
+## Release through migration 026
+
+89 tests passed. The browser registration workflow confirmed that both subjects arrived on one application, blank forms can be paused, a batch can resume after changing pages and student recovery works. SQLite rehearsal compared 757 synthetic rows across 49 tables, then verified four existing role logins after restart.

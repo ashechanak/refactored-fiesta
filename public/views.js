@@ -301,7 +301,7 @@ export function settingsView(state, syllabuses = []) {
   <div class="settings-grid">
     <section class="panel">${subhead('Institute profile', 'Branding and operational defaults')}
       <form class="inline-form" data-save-settings><div class="form-grid">
-      ${field('Institute name', 'name', { value: i.name })}${field('Tagline', 'tagline', { value: i.tagline })}
+      ${field('Institute name', 'name', { value: i.name })}${field('Tagline (optional)', 'tagline', { value: i.tagline, required:false })}
       ${field('Email or phone', 'contact', { value: i.contact, required: false })}${field('Time zone', 'timezone', { value: i.timezone })}
       ${field('Address', 'address', { value: i.address, required: false, wide: true })}${field('HTTPS logo URL', 'logoUrl', { value: i.logo_url, type: 'url', required: false, wide: true })}
       ${field('Accent colour', 'accent', { type: 'color', value: i.accent })}

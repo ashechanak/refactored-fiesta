@@ -16,6 +16,8 @@ export function shortcuts(s){
   const {open,asks}=counts(s);
   return `<section class="panel reg-shortcuts"><div class="reg-tools">
     ${nav('Student Accounts','registrations')}${button('New admission','admission')}${button('Create batch','batch')}
+    ${button('Pending approvals','student-quick',{id:'pending'})}${button('Subject requests','student-quick',{id:'requests'})}
+    ${owner(s)?button('Create student login','student-quick',{id:'needs login'}):''}${button('Assign batch','student-quick',{id:'students'})}${button('Student activity','student-quick',{id:'activity'})}
     ${nav('Manage fees','fees')}${owner(s)?nav('Manage faculty','settings'):''}${nav('Courses','editorial')}${nav('Learning materials','learning')}
     </div>${s.reg.rules.notifications&&(open||asks)?`<p role="status">${open} open registration${open===1?'':'s'} · ${asks} new subject request${asks===1?'':'s'} · ${nav('Review requests','registrations')}</p>`:''}</section>`;
 }
@@ -107,7 +109,7 @@ export function action(action,id,{state:s,api,showDialog,notice}){
       const {code}=await api('/api/accounts/'+id+'/reset','POST');
       return ()=>showDialog('One-time reset code','Valid for 15 minutes. Share privately, then close this window.',`<code style="overflow-wrap:anywhere">${esc(code)}</code><p>Open Student login → Reset password. After the reset all old sessions expire.</p>`);
     }});
-  if(action==='reg-settings')return showDialog('Registration and Administrative Requirements','Unchecked fields stay optional. Guardian consent and authorization checks always apply. Automatic approval only activates accounts with an email and password. Document checks are confirmed by staff offline.',grid(
+  if(action==='reg-settings')return showDialog('Registration and Administrative Requirements','Registration fields apply to families. Staff can fill academic details later. Guardian consent and authorization checks always apply. Automatic approval only activates accounts with an email and password. Document checks are confirmed by staff offline.',grid(
     ...Object.entries(requirements).map(([k,v])=>flag(v,k,s.reg.rules[k]))),{wide:true,label:'Save requirements',submit:async(_,f)=>{
       await api('/api/registration-settings','POST',Object.fromEntries(Object.keys(requirements).map(k=>[k,checked(f,k)])));
       notice('Registration requirements saved.');
@@ -142,7 +144,7 @@ export function action(action,id,{state:s,api,showDialog,notice}){
       field('Monthly fee (INR)','fee',{type:'number',min:0,step:'.01',value:p.fee_paise==null?'':p.fee_paise/100,placeholder:'0 for free or leave blank',required:false}),
       field('Starts on','startsOn',{type:'date',required:false,value:p.starts_on}),field('Ends on','endsOn',{type:'date',required:false,value:p.ends_on}),
       p.enrolled?flag('Confirm fee change for future invoices','confirmFee'):''
-    ),{wide:true,label:'Save batch',submit:async (b,f)=>{
+    ),{pausable:!p.id,wide:true,label:'Save batch',submit:async (b,f)=>{
       await api('/api/batches'+(id?'/'+id:''),id?'PATCH':'POST',{...b,confirmFee:checked(f,'confirmFee')});notice('Batch saved.');
     }});
   }

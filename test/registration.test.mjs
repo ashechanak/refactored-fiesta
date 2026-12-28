@@ -301,3 +301,18 @@ test('The homepage welcome follows public registration settings and stays off ot
  reg.configure(s,a,{free:true});
  assert.match(await welcome(),/data-auto="true"/);
 });
+
+test('Staff records can omit public academic fields and optional notes without weakening consent or fee checks',t=>{
+ const {s,a,apply,grant}=fixture(t);
+ reg.configure(s,a,{email:true,subject:true,session:true,batch:true,board:true,level:true,school:true});
+ assert.throws(()=>apply({}),/school/i);
+ assert.throws(()=>core.saveAdmission(s,a,form({consent:false})),/consent/);
+ const {id}=core.saveAdmission(s,a,form());
+ assert.ok(grant(id));
+ assert.equal(s.one('SELECT count(*) n FROM enrolments').n,0);
+ const payment={category:'Stationery',amount:'10',paidOn:core.localDate(s,a)};
+ core.recordExpense(s,a,payment);
+ assert.equal(s.one('SELECT description FROM expenses').description,'');
+ assert.throws(()=>core.recordExpense(s,a,{...payment,amount:''}));
+ assert.equal(s.one('SELECT count(*) n FROM expenses').n,1);
+});

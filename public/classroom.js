@@ -10,5 +10,5 @@ export function classroomView(state,data){
 export function classroomAction(kind,{state,api,showDialog,notice}){
  const data=state.data,id=crypto.randomUUID(),whole=kind==='Lesson plan';
  const rows=whole?data.batches:data.pairs.map(p=>[p.batch_id+'|'+p.id,p.name+' · '+data.batches.find(b=>b.id===p.batch_id).name]);
- showDialog(kind,whole?'Visible to authorised educators.':kind==='Family message'?'Visible to the linked family and authorised educators.':'Visible to authorised educators.',field(whole?'Class':'Student and class','target',{rows})+field('Note','content',{type:'textarea',maxlength:3000}),{submit:async b=>{const [batch,student]=b.target.split('|');await api('/api/classroom','POST',{id,batch,student,kind,content:b.content});notice('Note saved.');}});
+ showDialog(kind,whole?'Visible to authorised educators.':kind==='Family message'?'Visible to the linked family and authorised educators.':'Visible to authorised educators.',field(whole?'Class':'Student and class','target',{rows})+field('Note','content',{type:'textarea',maxlength:3000}),{pausable:true,submit:async b=>{const [batch,student]=b.target.split('|');await api('/api/classroom','POST',{id,batch,student,kind,content:b.content});notice('Note saved.');}});
 }

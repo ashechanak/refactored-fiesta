@@ -16,3 +16,7 @@ On 28 December Railway reported a no-invoice trial and zero current and projecte
 ## Registration update
 
 Local development and fictional testing cost ₹0 extra. No new provider, build service, paid resource, subscription or recurring charge was activated. No approval to release or change hosting is implied.
+
+## Registration release through migration 026
+
+Owner authorized a verified backup, production merge, migration and release exclusively at ₹0 additional cost. No plan, renewal, paid resource, extra service or subscription authorized. Check the existing no-invoice trial immediately before release.

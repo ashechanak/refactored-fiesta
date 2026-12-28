@@ -21,6 +21,46 @@ const roleEntry = () => location.pathname.startsWith('/login/') ? location.pathn
 const matchesEntry = (role,entry) => !entry || ({owner:['owner'],administrator:['administrator','accountant','receptionist'],teacher:['faculty'],student:['student'],parent:['parent']})[entry]?.includes(role);
 let renderId = 0;
 let modalHandler;
+// Unsubmitted staff work stays in this tab's memory. Never retain passwords, recovery codes or payment forms.
+const pausedForms=new Map();
+const canPause=()=>['owner','administrator','faculty'].includes(state.session?.user?.role);
+function renderPaused(){
+  const main=app.querySelector('#main-content');
+  main?.querySelector('.paused-work')?.remove();
+  if (!main||!canPause()||!pausedForms.size) return;
+  const area=document.createElement('aside');
+  area.className='panel reg-tools paused-work';
+  area.innerHTML='<strong>Saved in this tab</strong>'+[...pausedForms].map(([id,x])=>button('Resume '+x.title,'resume-work',{id})).join('');
+  main.prepend(area);
+}
+function pauseForm(){
+  const form=modal.querySelector('form[data-pausable]');
+  if(!canPause()||!form||form.dataset.pending||form.querySelector('input[type=password],input[type=file]'))return;
+  const id=crypto.randomUUID(),title=modal.getAttribute('aria-label');
+  pausedForms.set(id,{title,page:state.page,owner:state.session.user.id,wide:modal.className,submit:modalHandler,children:[...modal.childNodes]});
+  modal.close();
+  modal.replaceChildren();
+  renderPaused();
+  notice('Saved in this tab until you reload or sign out.');
+}
+async function resumeForm(id){
+  const job=pausedForms.get(id);
+  if(!canPause()||!job||modal.open)return;
+  await refreshSession();
+  if(!canPause()||state.session.user.id!==job.owner||!pausedForms.has(id))return render();
+  if(state.page!==job.page){
+    history.replaceState(null,'','#'+job.page);
+    await render();
+  }
+  if(!pausedForms.has(id)||state.page!==job.page||modal.open)return;
+  pausedForms.delete(id);
+  modalHandler=job.submit;
+  modal.className=job.wide;
+  modal.setAttribute('aria-label',job.title);
+  modal.replaceChildren(...job.children);
+  renderPaused();
+  modal.showModal();
+}
 let toastTimer;
 
 class RequestError extends Error {
@@ -94,6 +134,7 @@ async function refreshSession() {
 }
 
 function clearWorkspace() {
+  pausedForms.clear();state.quickView='';
   ++renderId;
   Object.assign(state,{session:null,directory:null,reg:null,personal:null,data:null,page:'',month:'',filters:{},calendarDate:'',rosterId:'',childId:''});
   if (modal.open) modal.close();
@@ -175,14 +216,20 @@ async function render() {
     content = `<section class="panel retry-panel">${empty(error.message, 'info')}${button('Retry', 'retry', { type: 'primary' })}</section>`;
   }
   app.innerHTML = shell(state, content);
+  renderPaused();
+  if(page==='registrations'&&state.quickView){
+    const view=state.quickView;state.quickView='';
+    if(view==='activity')document.querySelector('.reg-history')?.scrollIntoView();
+    else registration.filterRecords(view);
+    if(view!=='activity')window.scrollTo(0,0);
+    document.title='Student Accounts · Aptilore';
+    return;
+  }
   document.title = `${permitted.find(row => row[0] === page)[1]} · Aptilore`;
   if (changed) window.scrollTo(0, 0);
 }
 
-modal.addEventListener('close',()=>{
-  if(!modal.open){modal.replaceChildren();modalHandler=undefined;}
-});
-function showDialog(title, copy, contents, { label, submit, wide = false, footer = '' } = {}) {
+function showDialog(title, copy, contents, { label, submit, wide = false, footer = '', pausable=false } = {}) {
   modalHandler = submit;
   modal.className = wide ? 'modal-wide' : '';
   modal.innerHTML = `<div class="modal-head"><div><h2>${esc(title)}</h2>${copy ? `<p>${esc(copy)}</p>` : ''}</div>
@@ -190,6 +237,12 @@ function showDialog(title, copy, contents, { label, submit, wide = false, footer
     ${submit ? `<form data-modal-form><div class="modal-body">${contents}<p class="form-error" role="alert" hidden></p></div>
       <div class="modal-foot">${button('Cancel', 'close')}<button type="submit" class="button primary">${esc(label || 'Save')}</button></div></form>`
       : `<div class="modal-body">${contents}</div><div class="modal-foot">${footer || button('Close', 'close')}</div>`}`;
+  if(pausable&&submit&&canPause()){
+    const form=modal.querySelector('form');
+    form.dataset.pausable='yes';
+    form.querySelector('.modal-body').insertAdjacentHTML('afterbegin','<p class="info-line draft-hint">All fields are optional for now. Save for later keeps this form in this tab until you reload or sign out. Complete the required details before submitting.</p>');
+    form.querySelector('.modal-foot').insertAdjacentHTML('afterbegin',button('Save for later','pause-work'));
+  }
   modal.setAttribute('aria-label', title);
   if (!modal.open) modal.showModal();
 }
@@ -207,22 +260,22 @@ async function admissionDialog(id) {
   const records = await dir();
   const row = selected(records.applications, id);
   showDialog(row ? 'Edit application' : 'New admission', 'Add guardian details and consent. Academic information can be completed later.',
-    formGrid(field('Student name', 'name', { value: row?.name, maxlength: 150 }), field('School name', 'schoolName', { value: row?.school_name, required:!!state.reg?.rules.school, maxlength: 150 }),
+    formGrid(field('Student name', 'name', { value: row?.name, maxlength: 150 }), field('School name', 'schoolName', { value: row?.school_name, required:false, maxlength: 150 }),
       field('Date of birth (optional)', 'dob', { type: 'date', value: row?.dob ?? '', required: false }),
       field('Student email (optional)', 'email', { type: 'email', value: row?.email ?? '', required: false }), field('Student phone (optional)', 'phone', { type: 'tel', value: row?.phone, required: false }),
       field('Parent’s name', 'guardian', { value: row?.guardian, maxlength: 150 }), field('Parent’s phone number', 'guardianPhone', { type: 'tel', value: row?.guardian_phone, maxlength: 25 }),
-      field('Class', 'classId', { rows: catalogue('class'), value: row?.class_id, required:!!state.reg?.rules.level, placeholder: 'Select class' }),
-      field('Educational board', 'boardId', { rows: catalogue('board'), value: row?.board_id, required:!!state.reg?.rules.board, placeholder: 'Select board' }),
+      field('Class', 'classId', { rows: catalogue('class'), value: row?.class_id, required:false, placeholder: 'Select class' }),
+      field('Educational board', 'boardId', { rows: catalogue('board'), value: row?.board_id, required:false, placeholder: 'Select board' }),
       field('Academic session', 'sessionId', { rows: catalogue('session'), value: row?.session_id, required:false, placeholder: 'To be confirmed' }),
       field('Subject batch', 'batchId', { rows: [], required:false, placeholder: 'Choose a scheduled batch' }),
       field('Requested subject','subjectId',{rows:catalogue('subject'),value:row?.subject_id,placeholder:'Select subject'}),
       field('Parent consent recorded', 'consent', { type: 'checkbox', value: row?.consent, wide: true })),
-    { label: row ? 'Save application' : 'Submit application', submit: async (data, form) => {
+    { pausable:!row, label: row ? 'Save application' : 'Submit application', submit: async (data, form) => {
       await api('/api/admissions' + (row ? '/' + row.id : ''), row ? 'PATCH' : 'POST', { ...data,...form.selection(), consent: form.elements.consent.checked });
       notice(row ? 'Application updated.' : 'Admission application recorded.');
     } });
   const batches = records.batches.filter(batch => batch.active && (!batch.ends_on||batch.ends_on >= state.session.today));
-  bindAdmissionForm(modal.querySelector('form'), batches, row?.batch_id, row?.subject_id,row?.requests||[],state.reg?.rules);
+  bindAdmissionForm(modal.querySelector('form'), batches, row?.batch_id, row?.subject_id,row?.requests||[],office()?{multiple:true}:state.reg?.rules);
 }
 
 function admissionDetail(id) {
@@ -311,8 +364,8 @@ async function scheduleDialog(id) {
     field('Room', 'roomId', { rows: catalogue('room'), value: row?.room_id, placeholder: 'Unassigned', required: false }),
     field('Starts at', 'starts', { type: 'time', value: row?.starts }), field('Ends at', 'ends', { type: 'time', value: row?.ends }),
     field('Faculty or substitute', 'teacherId', { rows: records.accounts.filter(account => account.role === 'faculty'), value: row?.teacher_id, required: false, placeholder: 'Use batch faculty' }),
-    ...(row ? [] : [field('Weekly occurrences', 'repeats', { type: 'number', value: 1, min: 1, max: 24 })])),
-  { label: row ? 'Save schedule' : 'Schedule class', submit: async data => {
+    ...(row ? [] : [field('Weekly occurrences', 'repeats', { type: 'number', value: 1, min: 1, max: 24, required:false })])),
+  { pausable:!row, label: row ? 'Save schedule' : 'Schedule class', submit: async data => {
     const result = await api('/api/schedule' + (row ? '/' + id : ''), row ? 'PATCH' : 'POST', data);
     state.calendarDate = data.date;
     notice(`${result.ids.length} ${result.ids.length === 1 ? 'session' : 'sessions'} saved.`);
@@ -404,6 +457,13 @@ function bindSyllabusUpload(form,path='/api/syllabuses/import',content=form.elem
 }
 
 async function handle(action, id) {
+  if(action==='pause-work')return pauseForm();
+  if(action==='resume-work')return resumeForm(id);
+  if(action==='student-quick'&&office()){
+    state.quickView=id;
+    if(location.hash==='#registrations')return render();
+    location.hash='registrations';return;
+  }
   if(action.startsWith('reg-'))return registration.action(action,id,{state,api,notice,showDialog});
   if(action.startsWith('family-'))return familyAction(action,id,{state,api,showDialog,notice,render});
   if(action==='classnote-new')return classroomAction(id,{state,api,showDialog,notice});
@@ -527,12 +587,12 @@ async function handle(action, id) {
   }
   if (action === 'expense') return showDialog('Record expense', 'Add an operating expense to the institute ledger.', formGrid(
     field('Category', 'category'), field('Amount (INR)', 'amount', { type: 'number', min: '.01', step: '.01' }),
-    field('Paid on', 'paidOn', { type: 'date', value: state.session.today }), field('Description', 'description', { wide: true })),
+    field('Paid on', 'paidOn', { type: 'date', value: state.session.today }), field('Description (optional)', 'description', { wide: true, required:false })),
   { submit: async data => { await api('/api/fees/expenses', 'POST', data); notice('Expense recorded.'); } });
   if (action === 'notice') return showDialog('Publish notice', 'The selected audience will see this announcement in Aptilore.', formGrid(
     field('Title', 'title', { wide: true }), field('Audience', 'audience', { rows: [['all','Everyone'],['student','Students'],['parent','Parents'],['faculty','Faculty']], wide: true }),
     field('Message', 'body', { type: 'textarea', wide: true })),
-  { label: 'Publish notice', submit: async data => { await api('/api/notices', 'POST', data); notice('In-app notice published.'); } });
+  { pausable:true, label: 'Publish notice', submit: async data => { await api('/api/notices', 'POST', data); notice('In-app notice published.'); } });
   if (action === 'publish-syllabus') {
     const current = state.data?.find(p => p.id === id);
     const selection = current ? [] : [
