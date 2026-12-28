@@ -1,5 +1,5 @@
 import {button,esc,field} from './ui.js';
-import {portrait,bindPortrait} from './academics.js';
+import {portrait,bindPortrait,photoLimitMB} from './academics.js';
 import {genderOptions} from './admission-form.js';
 
 const labels={name:'Student name',loginEmail:'Sign-in email',email:'Contact email',phone:'Student phone',schoolName:'School',gender:'Gender',dob:'Date of birth'};
@@ -9,9 +9,9 @@ export const profileDate=(value,session)=>new Intl.DateTimeFormat('en-IN',{
 }).format(new Date(value));
 const byId=id=>'/api/profile-requests/'+encodeURIComponent(id);
 
-function identity(p){
+function identity(p,photoControl=''){
   return `<div class="my-identity">${portrait(p)}<div><small>Student · ${esc(p.number)}</small>
-    <h3>${esc(p.name)}</h3><span>Sign-in email · ${esc(p.loginEmail)}</span></div></div>`;
+    <div class="profile-name"><h3>${esc(p.name)}</h3>${photoControl}</div><span>Sign-in email · ${esc(p.loginEmail)}</span></div></div>`;
 }
 function comparison(p,r){
   const line=(label,before,after)=>`<div><strong>${label}</strong>
@@ -26,27 +26,29 @@ function profileView({profile:p,request:r},{showDialog,session}){
     ${r.note?'<p>'+esc(r.note)+'</p>':''}${pending?comparison(p,r):''}</section>`:'';
   const details=['className','schoolName','email','phone','gender','dob'].map(k=>`<div><dt>${k==='className'?'Class':labels[k]}</dt><dd>${display(p[k])}</dd></div>`).join('');
   showDialog('My profile','Your profile picture also appears on your student ID card.',
-    identity(p)+decision+`<dl class="detail-grid my-fields">${details}</dl>
+    identity(p,pending?'':button(p.has_photo?'Change photo':'Add photo','profile-photo',{symbol:'camera'}))+decision+`<dl class="detail-grid my-fields">${details}</dl>
     <p class="profile-help"><a href="#passport" class="action-link" data-action="close">Learning Passport</a> · Your current details stay in place until the institute owner approves your request.</p>`,
     {wide:true,footer:button('Account settings','reg-personal')+
       (pending?button('Withdraw request','profile-withdraw',{id:r.id}):button('Edit profile & photo','profile-edit',{type:'primary'}))});
 }
 
-function edit(p,ctx){
+function edit(p,ctx,photoOnly=false){
   const {showDialog,api,notice,session}=ctx;
   const text=(k,options={})=>field(labels[k],k,{value:p[k]||'',maxlength:150,required:false,...options});
-  showDialog('Request profile changes','Only the details you change will be sent to the owner.',
-    `<div class="portrait-editor my-upload">${portrait(p)}<canvas width="240" height="240" hidden aria-label="New profile picture preview"></canvas>
-    <div><label class="field"><span>New profile picture (optional)</span><input type="file" accept="image/png,image/jpeg,image/webp"></label>
-    <p class="photo-result" role="status">PNG, JPEG or WebP up to 5 MB. Preview the square crop before sending.</p>
-    <label class="checkbox" hidden><input type="checkbox" name="photoConsent">I have permission to use this picture on my profile and ID card.</label></div></div>
-    <div class="form-grid">${text('name',{required:true})}${text('gender',{rows:genderOptions,placeholder:'Not recorded',required:!!p.gender})}
+  const upload=`<div class="portrait-editor my-upload${photoOnly?' photo-only':''}">${portrait(p)}<canvas width="240" height="240" hidden aria-label="New profile picture preview"></canvas>
+    <div><label class="field"><span>${photoOnly?'Choose a profile picture':'New profile picture (optional)'}</span><input type="file" accept="image/png,image/jpeg,image/webp" ${photoOnly?'required':''}></label>
+    <p class="photo-result" role="status">PNG, JPEG or WebP up to ${photoLimitMB} MB. Preview the square crop before sending.</p>
+    <label class="checkbox" hidden><input type="checkbox" name="photoConsent">I have permission to use this picture on my profile and ID card.</label></div></div>`;
+  const fields=photoOnly?'':`<div class="form-grid">${text('name',{required:true})}${text('gender',{rows:genderOptions,placeholder:'Not recorded',required:!!p.gender})}
     ${text('loginEmail',{type:'email',required:true,maxlength:180})}${text('email',{type:'email',maxlength:180})}
     <p class="wide profile-help">A new sign-in email will sign you out on approval. Use the new email or your student number with your existing password. Contact email is separate.</p>
-    ${text('phone',{type:'tel',maxlength:25})}${text('dob',{type:'date',max:session.today})}${text('schoolName',{wide:true})}</div>`,
-    {wide:true,label:'Send for owner approval',submit:async(data,f)=>{
+    ${text('phone',{type:'tel',maxlength:25})}${text('dob',{type:'date',max:session.today})}${text('schoolName',{wide:true})}</div>`;
+  showDialog(photoOnly?(p.has_photo?'Change profile picture':'Add profile picture'):'Request profile changes',
+    photoOnly?p.name+' · Your picture will appear on your profile and ID card after owner approval.':'Only the details you change will be sent to the owner.',
+    upload+fields,
+    {wide:!photoOnly,label:'Send for owner approval',submit:async(data,f)=>{
       const changes={};
-      for(const k of Object.keys(labels)){
+      if(!photoOnly)for(const k of Object.keys(labels)){
         if(data[k].trim()!==(p[k]||''))changes[k]=data[k].trim();
       }
       const canvas=f.querySelector('canvas');
@@ -77,7 +79,14 @@ function edit(p,ctx){
 export async function profileAction(action,id,ctx){
   const {api,showDialog,notice}=ctx;
   if(action==='my-profile')return profileView(await api('/api/my-profile'),ctx);
-  if(action==='profile-edit')return edit((await api('/api/my-profile')).profile,ctx);
+  if(action==='profile-photo'||action==='profile-edit'){
+    const info=await api('/api/my-profile');
+    if(info.request?.status==='pending'){
+      notice('A request is pending. Wait for review or withdraw it to submit a new photo.');
+      return profileView(info,ctx);
+    }
+    return edit(info.profile,ctx,action==='profile-photo');
+  }
   if(action==='profile-withdraw')return showDialog('Withdraw this request?','Your current details and profile picture will stay the same.','',{
     label:'Withdraw request',submit:async()=>{
       await api(byId(id),'POST',{status:'withdrawn'});

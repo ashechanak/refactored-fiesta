@@ -61,7 +61,8 @@ export function accountsView(s){
         <div class="reg-student"><small>Student name</small><strong>${esc(r.name)}</strong><small>${esc(r.email||'No email yet')} · ${dt(r.when)}</small></div>
         <div class="reg-gender"><small>Gender</small><strong>${esc((st||a).gender||'Not recorded')}</strong></div>
         ${status(r.label)}</div>
-        ${st?button('Edit name & gender','reg-profile',{id:st.id,type:'primary'}):open?button('Edit name & gender','admission',{id:a.id,type:'primary'}):''}
+        ${st?`<div class="reg-tools">${button('Edit name & gender','reg-profile',{id:st.id,type:'primary'})}
+          ${button(st.has_photo?'Change photo':'Add photo','student-photo',{id:st.id,symbol:'camera'})}</div>`:open?button('Edit name & gender','admission',{id:a.id,type:'primary'}):''}
         ${r.login?.email&&r.login.email!==r.email?'<small>Sign-in email · '+esc(r.login.email)+'</small>':''}
         <small>Academic session · ${esc(st?.session||a?.session||'To be confirmed')}</small>
         <div class="reg-pills">${r.items.map(x=>`<span>${esc(x.name)} · ${esc(x.status)}</span>`).join('')||'<small>No subject selected</small>'}</div>

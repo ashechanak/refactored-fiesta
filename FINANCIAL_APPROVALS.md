@@ -46,3 +46,5 @@ On 28 December 2026 the owner approved production changes and migrations 031–0
 Student profile requests for 034 were developed locally at ₹0 with fictional accounts. No paid email service, hosting change or new dependency. Pending pictures temporarily increase database and backup storage. Recheck volume capacity and costs before releasing.
 
 29 December 2026 · The owner approved Student Profile and migration 034 at ₹0. Railway reported a non-invoiced trial with current and projected bills of zero before and after deployment. Storage headroom exceeded eight database copies plus 64 MiB at backup. No upgrade, purchase, new resource or subscription was activated.
+
+Student photo shortcuts were developed locally at ₹0. The 15 MB allowance applies to the source file on the device. The existing 240 × 240 private picture format and storage limits remain in effect. No production change or additional service.

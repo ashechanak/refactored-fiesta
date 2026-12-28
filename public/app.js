@@ -202,6 +202,10 @@ async function render() {
     let roster;
     if (page === 'attendance' && state.rosterId && data.some(row => row.id === state.rosterId)) roster = await api('/api/attendance/' + state.rosterId);
     if (sequence !== renderId) return;
+    if(page==='portal' && state.session.user.role==='student'){
+      const student=data.children.find(row=>row.id===data.selectedId)||data.children[0];
+      state.session.portraitId=student?.has_photo?student.id:null;
+    }
     state.data = data;
     const views = { registrations: registration.accountsView, dashboard: dashboardView, admissions: admissionsView, students: studentsView, batches: batchesView,
       timetable: timetableView, attendance: attendanceView, fees: feesView, reports: reportsView,
@@ -807,7 +811,7 @@ document.addEventListener('click', event => {
   const metric=event.target.closest('[data-filter-reg]');if(metric)registration.filterRecords(metric.dataset.filterReg);
   const control = event.target.closest('[data-action]');
   if (control) handle(control.dataset.action, control.dataset.id).catch(error => notice(error.message, true));
-  if (event.target.closest('.sidebar .nav-link,.sidebar .portal-home,.student-profile-link')) {
+  if (event.target.closest('.sidebar .nav-link,.sidebar .portal-home,.student-profile-link,.sidebar .photo-shortcut')) {
     app.querySelector('.layout')?.classList.remove('menu-open');
     app.querySelector('.mobile-menu')?.setAttribute('aria-expanded', false);
   }

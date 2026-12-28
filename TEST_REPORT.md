@@ -1,5 +1,9 @@
 # Aptilore verification | 28 December 2026
 
+## Student photo shortcuts · local
+
+All 108 Node tests, Chrome workflow and local production build passed using fictional accounts. The student opened the photo form from the top bar, sidebar, mobile menu and My profile. Chrome accepted a 15 MiB PNG, refused a file one byte larger, submitted only a photo for review and withdrew it. The educator saved an updated photo through Student Accounts. Approved photos were verified in the header, sidebar, profile and ID card. Session and HTTP tests confirmed the photo is unavailable before approval and unauthenticated access is denied. Layout checks passed at 320, 390, 768 and 1440 pixels.
+
 ## Production release 034 · 29 December 2026
 
 Before publishing 96ae514, a fresh encrypted backup passed checksum and isolated restore checks with 53 additional files, including 30 verified SQLite copies. Migration 034 ran on a separate in-memory copy. Per-row comparisons confirmed all prior values were preserved. The empty request table and both indexes were present and foreign keys and SQLite integrity passed. The memory-only backup key was revoked and rechecked, and the CLI signed out.

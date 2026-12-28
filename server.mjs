@@ -419,7 +419,11 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       if (path === '/api/session' && req.method === 'GET') {
         const preview = store.one('SELECT name,tagline,accent,logo_url FROM institutes LIMIT 1');
         const demo = isDemo(store);
-        return json(res, a ? { user: a, institute: core.institute(store, a.tenant), today: core.localDate(store, a), demo }
+        const portraitId=a?.role==='student' && store.one(`SELECT st.id FROM students st
+          JOIN student_photos ph ON (ph.tenant,ph.student_id)=(st.tenant,st.id)
+          WHERE st.tenant=? AND st.user_id=?`,a.tenant,a.id)?.id;
+        return json(res, a ? { user: a, institute: core.institute(store, a.tenant), today: core.localDate(store, a), demo,
+          ...(portraitId?{portraitId}:{}) }
           : { user: null, institute: displayInstitute(preview) ?? null, demo, ...(demo ? demoDetails(store) : {}) });
       }
       if (path === '/api/login' && req.method === 'POST') {

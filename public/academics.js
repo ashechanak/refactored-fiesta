@@ -1,6 +1,7 @@
 import {esc,field,initials,table} from './ui.js';
 
-const photoPath=id=>'/api/students/'+encodeURIComponent(id)+'/photo';
+export const photoLimitMB=15;
+export const photoPath=id=>'/api/students/'+encodeURIComponent(id)+'/photo';
 export const portrait=p=>p.has_photo
   ? `<img class="student-picture" src="${photoPath(p.id)}" alt="Student photo" width="96" height="96">`
   : `<span class="student-picture portrait-initials" aria-label="Photo not supplied">${esc(initials(p.name))}</span>`;
@@ -24,7 +25,7 @@ export function photoEditor(p,showDialog,notice,reopen){
   showDialog('Student photo',p.name+' · '+p.number,`<div class="portrait-editor">
     <canvas width="240" height="240" hidden aria-label="Square photo preview"></canvas>
     <label class="field">Choose a portrait<input type="file" accept="image/png,image/jpeg,image/webp" required></label>
-    <p>The centre square is saved. Choose a clear portrait up to 5 MB. This photo stays private and appears on the ID card.</p>
+    <p>The centre square is saved. Choose a clear portrait up to ${photoLimitMB} MB. This photo stays private and appears on the ID card.</p>
     <label class="checkbox"><input type="checkbox" name="confirmed" required> I have permission to use this student’s photo.</label>
     <p role="status" class="photo-result"></p></div>`,{
     label:'Save photo',submit:async(_,form)=>{
@@ -45,7 +46,11 @@ export function bindPortrait(box){
     const file=input.files[0];
     canvas.hidden=true;msg.textContent='';
     if(!file)return;
-    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024){input.value='';msg.textContent='Select a PNG, JPEG or WebP file up to 5 MB.';return}
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>photoLimitMB*1024*1024){
+      input.value='';
+      msg.textContent=`Select a PNG, JPEG or WebP file up to ${photoLimitMB} MB.`;
+      return;
+    }
     try{
       const bitmap=await createImageBitmap(file);
       try{

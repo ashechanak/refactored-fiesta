@@ -641,3 +641,25 @@ button.top-avatar:hover { box-shadow:0 0 0 3px #8599de66; }
   .my-identity h3 { font-size:1rem; }
   .modal-foot:has([data-action="profile-edit"],[data-action="profile-withdraw"]) { flex-wrap:wrap; }
 }
+
+/* Keep the profile, camera and sign-out actions separate on small screens. */
+.profile:has(.photo-shortcut) { grid-template-columns:34px minmax(0,1fr) 32px 30px; column-gap:5px; }
+.student-profile-link>span:last-child { min-width:0; }
+.profile-avatar img, .top-avatar img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
+.photo-shortcut { flex:none; display:grid; place-items:center; width:34px; height:34px; border:1px solid var(--line); border-radius:50%; background:var(--surface-muted); color:var(--ink); }
+.photo-shortcut:hover { color:var(--accent); border-color:currentColor; }
+.profile .photo-shortcut { width:32px; height:32px; background:#233656; color:#95e7dc; border-color:#385073; }
+.profile .photo-shortcut:hover { color:#fff; background:#314975; }
+.profile-name { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; }
+.profile-name .button { padding:4px 9px; min-height:32px; font-size:.8rem; }
+.my-upload.photo-only { display:block; margin:4px 0 8px; }
+.my-upload.photo-only>.student-picture,.my-upload.photo-only canvas:not([hidden]) { width:140px; height:140px; margin:0 auto 18px; border-radius:50%; font-size:2.6rem; }
+.my-upload.photo-only canvas:not([hidden]) { border-radius:18px; }
+.my-upload.photo-only .checkbox { margin-top:12px; }
+@media(max-width:480px){
+  .top-actions:has(.photo-shortcut) .header-signout svg { display:none; }
+  .top-actions:has(.photo-shortcut) .header-signout { padding:0 6px; }
+  .top-actions .photo-shortcut { margin:0 2px; }
+  .my-identity:has(.profile-name .button) { align-items:flex-start; }
+  .profile-name .button { margin-bottom:4px; }
+}

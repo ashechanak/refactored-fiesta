@@ -96,6 +96,27 @@ test('Owner metrics, filters and standard export headers reflect database record
   assert.equal(Buffer.from(await exported.arrayBuffer()).subarray(0,2).toString(),'PK');
   assert.match(await (await as('owner','/api/reports/students.csv')).text(),/Mira Sen/);
 });
+test('Only an approved photo is available to the student navigation',async()=>{
+  const session=async role=>(await (await as(role,'/api/session')).json());
+  const {profile}=await (await as('student','/api/my-profile')).json();
+  assert.equal((await session('student')).portraitId,undefined);
+  const request=await as('student','/api/my-profile',{method:'POST',
+    payload:{pixels:Buffer.alloc(240*240*4,127).toString('base64'),consent:true}});
+  assert.equal(request.status,200);
+  const {id}=await request.json();
+  const path='/api/students/'+profile.id+'/photo';
+  assert.equal((await session('student')).portraitId,undefined);
+  assert.equal((await as('student',path)).status,404);
+  const approval=await as('owner','/api/profile-requests/'+id,{method:'POST',payload:{status:'approved'}});
+  assert.equal(approval.status,200);
+  assert.equal((await session('student')).portraitId,profile.id);
+  const photo=await as('student',path);
+  assert.equal(photo.status,200);
+  assert.match(photo.headers.get('cache-control'),/no-store/);
+  assert.equal((await session('parent')).portraitId,undefined);
+  assert.equal((await session('owner')).portraitId,undefined);
+  assert.equal((await connect(path)).status,401);
+});
 test('In-app notices filter the audience; logout invalidates an existing session', async () => {
   await as('owner','/api/notices',{method:'POST',payload:{title:'Parent-only test',body:'Fictional message',audience:'parent'}});
   assert.ok((await (await as('parent','/api/notices')).json()).some(r=>r.title==='Parent-only test'));
