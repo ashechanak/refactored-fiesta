@@ -24,7 +24,9 @@ In the student or linked parent overview, **Student ID card** opens the printabl
 
 ## Correct a student profile
 
-Owners can open **Students → Edit profile**. Owners and administrators can also use **Student Accounts → Edit profile**. Correct the name, student phone, contact email, date of birth, school, guardian contacts and academic fields, then select **Save changes**. The name appears on the ID card and student account. The login email and student number stay unchanged. The original application remains a historical record.
+Owners can open **Students → Edit profile**. Owners and administrators can also use **Operations → Student Accounts → Edit name & gender** directly on an account or from **Details**. Correct the name, gender, student phone, contact email, date of birth, school, guardian contacts and academic fields, then select **Save changes**. The name appears on the ID card and student account. The login email and student number stay unchanged. The original application remains a historical record.
+
+Student registration requires a gender selection. Staff may leave gender blank on a new admission. Existing records show **Not recorded** until corrected. To correct a pending application, use **Edit name & gender** on its Student Accounts card and save the application.
 
 ## Find a syllabus
 

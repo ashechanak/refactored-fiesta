@@ -73,7 +73,7 @@ test('Demo requests respect consent, slot conflicts, role checks and retry ident
 test('Publish a confirmed programme, revise future rates and protect application tracking',async t=>{
  const {s,a,tenant,req}=await fixture(t);
  const batch=programmes(s,tenant,false,true).find(b=>b.name==='IX Mathematics');
- const b={name:'Synthetic applicant',guardian:'Synthetic family',guardianPhone:'0000000033',classId:'ix',schoolName:'Example School',boardId:'cbse',batchId:batch.id,consent:true,requirements:'Revision'};
+ const b={name:'Synthetic applicant',gender:'Female',guardian:'Synthetic family',guardianPhone:'0000000033',classId:'ix',schoolName:'Example School',boardId:'cbse',batchId:batch.id,consent:true,requirements:'Revision'};
  assert.equal(programmes(s,tenant,false).length,0);
  assert.throws(()=>publicApplication(s,tenant,b,false),/published batch/);
  const details={category:'Secondary Education',mode:'Online',schedule:'Saturdays',objectives:'Properties of triangles',syllabus:'Congruence '.repeat(4000).trim(),live:true,revision:0,consent:true,fee:'200.25',capacity:100};

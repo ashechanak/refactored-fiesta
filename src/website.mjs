@@ -1,3 +1,4 @@
+import {genderOptions} from '../public/admission-form.js';
 import {displayInstitute} from './identity.mjs';
 import {informationPage,signupInformation} from './signup-information.mjs';
 import {chapters,sectionPages} from './academy-copy.mjs';
@@ -260,6 +261,7 @@ function admissions(institute, catalogue, demo, courses, signup,policy={}) {
       ${signup?.session?'<input type="hidden" name="signup" value="'+html(signup.session.formId)+'">':''}
       <fieldset><legend>Student details</legend><div class="form-grid">
         <label>Student name<input name="name" maxlength="150" required autocomplete="off"></label>
+        ${select('Gender','gender',genderOptions.map(name=>({id:name,name})))}
         <label>School name${policy.school?'':' (optional)'}<input name="schoolName" maxlength="150"${policy.school?" required":""}></label>
         ${select('Class','classId',byKind('class'),!!policy.level)}${select('Board','boardId',byKind('board'),!!policy.board)}${select('Academic session','sessionId',byKind('session'),!!policy.session)}
         <label${courses.length ? '' : ' hidden'}>Preferred batch<select name="batchId"${policy.batch?" required":""}><option value="">Request a subject without choosing a batch</option>${courses.map(b =>

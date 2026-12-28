@@ -47,7 +47,7 @@ test('Public applicants become separate student logins, including classmates and
   for (const [index,level] of ['vi','vii','vi'].entries()) {
     const name=index===2?'Test classmate':'Test namesake';
     const email='applicant'+index+'@example.test';
-    const input={name,email,schoolName:'Fictional school',guardian:'Test parent '+index,guardianPhone:'00000000'+(10+index),
+    const input={name,email,gender:'Female',schoolName:'Fictional school',guardian:'Test parent '+index,guardianPhone:'00000000'+(10+index),
       sessionId:session,classId:level,boardId:'cbse',batchId:courses[level].id,consent:true};
     await request('/api/public/applications',{body:input,status:202});
     await request('/api/public/applications',{body:input,status:202});

@@ -5,7 +5,7 @@ import {projectsView,projectAction} from './projects.js';
 import {passportView,passportAction} from './passport.js';
 import {editorView,editorAction} from './editor.js';
 import { button, cap, currency, dt, empty, esc, field, icon, monthLabel, options, status, table } from './ui.js';
-import { bindAdmissionForm, offersBatchForBoard } from './admission-form.js';
+import { bindAdmissionForm, genderOptions, offersBatchForBoard } from './admission-form.js';
 import { admissionsView, attendanceView, batchesView, dashboardView, feesView, loginView, notificationsView,
   pagesFor, portalView, reportsView, settingsView, shell, studentsView, timetableView } from './views.js';
 
@@ -261,7 +261,9 @@ async function admissionDialog(id) {
   const records = await dir();
   const row = selected(records.applications, id);
   showDialog(row ? 'Edit application' : 'New admission', 'Add guardian details and consent. Academic information can be completed later.',
-    formGrid(field('Student name', 'name', { value: row?.name, maxlength: 150 }), field('School name', 'schoolName', { value: row?.school_name, required:false, maxlength: 150 }),
+    formGrid(field('Student name', 'name', { value: row?.name, maxlength: 150 }),
+      field('Gender','gender',{rows:genderOptions,value:row?.gender,required:false,placeholder:'Not recorded'}),
+      field('School name', 'schoolName', { value: row?.school_name, required:false, maxlength: 150 }),
       field('Date of birth (optional)', 'dob', { type: 'date', value: row?.dob ?? '', required: false }),
       field('Student email (optional)', 'email', { type: 'email', value: row?.email ?? '', required: false }), field('Student phone (optional)', 'phone', { type: 'tel', value: row?.phone, required: false }),
       field('Parent’s name', 'guardian', { value: row?.guardian, maxlength: 150 }), field('Parent’s phone number', 'guardianPhone', { type: 'tel', value: row?.guardian_phone, maxlength: 25 }),
@@ -283,7 +285,13 @@ async function admissionDialog(id) {
 function admissionDetail(id) {
   const row = selected(state.directory.applications, id);
   const asks=row.requests||[];
-  const detail = `<div class="reg-pills">${asks.map(x=>'<span>'+esc(x.name)+' · '+esc(x.status)+'</span>').join('')||'No subject selected'}</div>${office()&&row.status!=='rejected'?button('Manage subjects','reg-subjects',{id:row.student_id||row.id}):''}<dl class="detail-grid"><div><dt>School name</dt><dd>${esc(row.school_name || 'Not recorded')}</dd></div>
+  const student = row.status === 'approved' && selected(state.directory.students,row.student_id);
+  const editIdentity=office() && student ? button('Edit name & gender','reg-profile',{id:student.id}) :
+    office() && ['pending','correction'].includes(row.status) ? button('Edit name & gender','admission',{id:row.id}) : '';
+  const detail = `<div class="reg-pills">${asks.map(x=>'<span>'+esc(x.name)+' · '+esc(x.status)+'</span>').join('')||'No subject selected'}</div>${office()&&row.status!=='rejected'?button('Manage subjects','reg-subjects',{id:row.student_id||row.id}):''}${editIdentity}<dl class="detail-grid">
+    <div><dt>Student name</dt><dd>${esc(student?.name||row.name)}</dd></div>
+    <div><dt>Gender</dt><dd>${esc((student||row).gender||'Not recorded')}</dd></div>
+    <div><dt>School name</dt><dd>${esc(row.school_name || 'Not recorded')}</dd></div>
     <div><dt>Parent’s name</dt><dd>${esc(row.guardian)}</dd></div><div><dt>Parent’s phone number</dt><dd>${esc(row.guardian_phone)}</dd></div>
     <div><dt>Class and board</dt><dd>${esc(row.class_name||'Class undecided')} · ${esc(row.board||'Board undecided')}</dd></div><div><dt>Account</dt><dd>${row.prepared?'Sign-in details supplied':row.status==='approved'?'Approved':'Login can be set up later'}</dd></div>
     <div><dt>Academic session</dt><dd>${esc(row.session||'To be confirmed')}</dd></div>
@@ -291,14 +299,13 @@ function admissionDetail(id) {
     <div><dt>Consent</dt><dd>${row.consent ? 'Recorded' : 'Pending'}</dd></div><div><dt>Status</dt><dd>${esc(row.stage||row.status)}</dd></div><div><dt>Academic requirements</dt><dd>${esc(row.requirements||'None supplied')}</dd></div><div><dt>Consultation</dt><dd>${esc(row.consultation?.replace('T',' ')||'Unscheduled')}</dd></div></dl>
     ${row.note ? `<p class="info-line">${esc(row.note)}</p>` : ''}`;
   if (!office() || !['pending', 'correction'].includes(row.status)) {
-    const student = row.status === 'approved' && selected(state.directory.students,row.student_id);
     const canProvision = student && state.session.user.role === 'owner';
     const identity = student ? `<p>Admission number: <strong>${esc(student.number)}</strong></p>` : '';
     const access = canProvision && student.has_login ? '<p>A student login has been created.</p>' : '';
     const footer = canProvision && !student.has_login
       ? button('Close','close') + button('Create student login','student-login',{id:student.id,type:'primary'})
       : button('Close','close');
-    showDialog(row.name, 'Admission application', detail + identity + access,{footer});
+    showDialog(student?.name||row.name, 'Admission application', detail + identity + access,{footer});
     return;
   }
   const eligible = state.directory.batches.filter(batch=>batch.active&&(!batch.ends_on||batch.ends_on>=state.session.today)&&(batch.capacity==null||batch.enrolled<batch.capacity)
@@ -576,7 +583,7 @@ async function handle(action, id) {
     const card = action === 'student-card';
     const details = [['Student ID',student.number],['Admitted on',dt(student.admitted_on)],['Class',student.class_name],['Board',student.board],
         ['Academic session',student.session],['Batches',student.batches],['Status',cap(student.status)],
-        ...('phone' in student ? [['Student phone',student.phone],['Date of birth',student.dob?dt(student.dob):'']] : []),
+        ...('phone' in student ? [['Student name',student.name],['Gender',student.gender||'Not recorded'],['Student phone',student.phone],['Date of birth',student.dob?dt(student.dob):'']] : []),
         ...('guardian' in student ? [['School name',student.school_name],['Parent’s name',student.guardian],['Parent’s phone number',student.guardian_phone],['Email',student.email]] : [])];
     const doc = card?idCard(student,institute):`<article class="print-document"><div class="receipt-brand">
       <img src="${esc(institute.logo_url || '/icon.svg')}" width="44" height="44" alt=""><div><h2>${esc(institute.name)}</h2>

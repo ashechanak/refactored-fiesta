@@ -21,7 +21,7 @@ const pwd='Acorn!Moth-482',email='child@fictional.example';
 function fixture(t){
  const s=openStore(':memory:');t.after(()=>s.db.close());
  const a=createInstitute(s,{name:'Owner Example',email:'owner@fictional.example',password:randomUUID()});
- const apply=x=>{publicApplication(s,a.tenant,form(x));return s.one('SELECT id FROM admissions ORDER BY rowid DESC').id};
+ const apply=x=>{publicApplication(s,a.tenant,form({gender:'Female',...x}));return s.one('SELECT id FROM admissions ORDER BY rowid DESC').id};
  const grant=(id,x={})=>core.reviewAdmission(s,a,id,{status:'account',...x}).studentId;
  const login=()=>getUser(s,authenticate(s,{email,password:pwd}));
  return {s,a,apply,grant,login};
@@ -175,9 +175,15 @@ test('A file from migration 25 retains its pending application, previous login a
  const a=getUser(s,authenticate(s,{email:'owner@example.test',password:pass}));
  assert.equal(familyPortal(s,previous).children[0].id,'old');
  assert.equal(reg.subjects(s,'demo','old-app')[0].subject_id,'math');
+ assert.equal(directory(s,a).students[0].gender,null);
+ assert.equal(directory(s,a).applications[0].gender,null);
+ core.profile(s,a,'old',{name:'Corrected learner',gender:'Other'});
  assert.equal(reg.studentHome(s,previous).requests[0].status,'Enrolled');
  const newId=core.reviewAdmission(s,a,'old-app',{status:'account',email,password:pwd}).studentId;
  s.db.close();s=openStore(path);t.after(()=>s.db.close());
+ assert.equal(core.getStudent(s,a.tenant,'old').gender,'Other');
+ assert.equal(core.getStudent(s,a.tenant,newId).gender,null);
+ assert.equal(getUser(s,authenticate(s,{email:'student@example.test',password:pass})).name,'Corrected learner');
  assert.equal(s.one('PRAGMA foreign_keys').foreign_keys,1);assert.deepEqual(s.all('PRAGMA foreign_key_check'),[]);
  assert.equal(s.one('PRAGMA integrity_check').integrity_check,'ok');
  assert.equal(s.one('SELECT COUNT(*) n FROM public_admission_sources').n,1);
@@ -484,4 +490,38 @@ test('Syllabus subjects can differ from an enrolled batch without changing stude
  assert.equal(course().subject,'Science');
  assert.deepEqual(reg.studentHome(s,learner).requests.map(r=>r.subject_id),['science']);
  assert.deepEqual(s.all('PRAGMA foreign_key_check'),[]);
+});
+
+test('Gender is mandatory for student registration and editable with the name in Student Accounts',t=>{
+ const {s,a,apply,grant,login}=fixture(t);
+ for(const gender of [undefined,null,'',' ',false,'Unlisted',['Male']])
+   assert.throws(()=>apply({gender}),/gender/i);
+ assert.equal(directory(s,a).applications.length,0);
+ const id=apply({email,password:pwd,gender:'Non-binary'});
+ assert.equal(directory(s,a).applications[0].gender,'Non-binary');
+ const student=grant(id);
+ const account=()=>directory(s,a).students.find(x=>x.id===student);
+ assert.equal(account().gender,'Non-binary');
+ const {number,user_id}=account();
+ const admin={...a,role:'administrator'};
+ core.profile(s,admin,student,{name:'New Example',gender:'Male'});
+ assert.equal(login().name,'New Example');
+ assert.equal(directory(s,admin).students[0].gender,'Male');
+ assert.equal(account().number,number);
+ assert.equal(account().user_id,user_id);
+ assert.equal(directory(s,a).applications[0].gender,'Non-binary');
+ assert.throws(()=>core.profile(s,login(),student,{gender:'Other'}),/staff/i);
+ assert.throws(()=>core.profile(s,a,student,{gender:'invalid',name:'Rejected'}),/gender/i);
+ core.profile(s,a,student,{schoolName:'Sample school'});
+ assert.equal(account().gender,'Male');
+ assert.equal(account().name,'New Example');
+ core.profile(s,a,student,{gender:''});
+ assert.equal(account().gender,null);
+ const staffId=core.saveAdmission(s,a,form({name:'Staff entry'})).id;
+ assert.equal(core.getStudent(s,a.tenant,grant(staffId)).gender,null);
+ const pending=apply({name:'New application',gender:'Other'});
+ core.saveAdmission(s,a,form({name:'Amended application'}),pending);
+ assert.equal(directory(s,a).applications.find(x=>x.id===pending).gender,'Other');
+ core.saveAdmission(s,a,form({name:'Amended application',gender:'Female'}),pending);
+ assert.equal(core.getStudent(s,a.tenant,grant(pending)).gender,'Female');
 });

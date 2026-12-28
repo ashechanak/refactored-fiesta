@@ -1,3 +1,5 @@
+export const genderOptions = ['Female','Male','Non-binary','Other'];
+
 export function offersBatchForBoard(board, batch) {
   const combinedScience = /^CBSE$/i.test(board) && /^(?:Class\s+)?(?:VI|VII|VIII|IX|X|[6-9]|10)$/i.test(batch.class_name);
   return !combinedScience || !/^(?:Physics|Chemistry|Biology)$/i.test(batch.subject);

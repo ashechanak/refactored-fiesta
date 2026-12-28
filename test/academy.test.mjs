@@ -88,10 +88,11 @@ test('A fresh private academy publishes the syllabus library without opening fic
   assert.equal((await fetch(root+'/syllabus?class=xii&subject=science&board=cbse')).status,404);
   assert.match(await (await fetch(root+'/admissions')).text(),/id="application-form"/);
   assert.equal(store.one('SELECT COUNT(*) AS n FROM batches').n,0);
-  const fields={name:'Fictional applicant',schoolName:'Fictional school',guardian:'Fictional parent',
+  const fields={name:'Fictional applicant',gender:'Male',schoolName:'Fictional school',guardian:'Fictional parent',
     guardianPhone:'0000001234',classId:'vi',boardId:'cbse',subjectId:'science',consent:true};
   const submit=overrides=>fetch(root+'/api/public/applications',{method:'POST',headers:{Origin:root,'Content-Type':'application/json'},
     body:JSON.stringify({...fields,...overrides})});
+  assert.equal((await submit({gender:undefined})).status,400);
   assert.equal((await submit({subjectId:'physics'})).status,400);
   assert.equal((await submit({classId:'xii'})).status,400);
   assert.equal((await submit({subjectId:'invalid-subject'})).status,400);
@@ -124,7 +125,7 @@ test('Public website and online admission work without leaking records or permit
   const origin='http://127.0.0.1:'+app.address().port;
   const landing=await (await fetch(origin)).text();
   assert.ok(landing.includes('/login/owner') && landing.includes('/admissions') && !landing.includes('Mira Sen'));
-  const input={name:'Public Applicant',schoolName:'Fictional School',guardian:'Fictional Parent',guardianPhone:'0000123456',classId:'ix',boardId:'other-state',sessionId:'current',batchId:batch,consent:true,status:'approved',role:'owner'};
+  const input={name:'Public Applicant',gender:'Other',schoolName:'Fictional School',guardian:'Fictional Parent',guardianPhone:'0000123456',classId:'ix',boardId:'other-state',sessionId:'current',batchId:batch,consent:true,status:'approved',role:'owner'};
   const send=payload=>fetch(origin+'/api/public/applications',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(payload)});
   assert.equal((await send({...input,consent:false})).status,400);
   for (const invalid of [{schoolName:'s'.repeat(151)},{guardian:''},{guardianPhone:'-------'},{batchId:'invalid'},{classId:'vii'}]) {

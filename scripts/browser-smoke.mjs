@@ -324,6 +324,10 @@ try {
       if (fields.batchId.value || names().length !== 4 || !['Science','Mathematics','English','Computer'].every(subject => names().includes('X '+subject))) return false;
       change(fields.classId, 'xi');
       if (!names().includes('XI Physics')) return false;
+      if(f.id==='application-form'){
+        if(!fields.gender.required || fields.gender.checkValidity())return false;
+        fields.gender.value='Female';
+      }else if(fields.gender.required || !fields.gender.checkValidity())return false;
       fields.name.value = ${JSON.stringify(name)};
       change(fields.classId, ${JSON.stringify(level)});
       change(fields.boardId, 'other-state');
@@ -341,6 +345,8 @@ try {
     })()`);
     assert.ok(ready, 'Complete school, parent and subject details in ' + selector);
   }
+  await evaluate('document.querySelector("#application-form [name=gender]").scrollIntoView({block:"center",behavior:"instant"})');
+  await screenshot('registration-gender-033');
   await completeAdmission('#application-form','Web Applicant','vi','VI Science');
   await wait('document.querySelector("#application-feedback").innerText.includes("Thank you")');
   await evaluate(`{const f=document.querySelector('#track');f.elements.reference.value=document.querySelector('#application-feedback').innerText.split(' ').pop();f.requestSubmit()}`);
@@ -642,13 +648,31 @@ try {
   assert.ok(await evaluate('document.querySelector("#modal").innerText.includes("Web Applicant") && document.querySelector("#modal").innerText.includes("Class VI")'));
   await evaluate(`{const f=document.querySelector('[data-modal-form]');f.elements.email.value='registered@example.test';f.elements.password.value='Birch!018-Sun';f.requestSubmit()}`);
   await wait('!document.querySelector("dialog").open');
+  await evaluate('location.hash="registrations"');
+  const accountSelector='#reg-list article[data-name="Web Applicant"]';
+  await wait(select(accountSelector+' [data-action=reg-profile]')+' != null');
+  assert.equal(await evaluate(select(accountSelector+' .reg-gender strong')+'.textContent'),'Female');
+  await evaluate(select('#reg-search')+'.value="Web Applicant";'+select('#reg-search')+'.dispatchEvent(new Event("input",{bubbles:true}))');
+  await evaluate(select(accountSelector)+'.scrollIntoView({block:"center",behavior:"instant"})');
+  await screenshot('accounts-name-033');
+  await click(accountSelector+' [data-action=reg-profile]');
+  await wait('document.querySelector("dialog [name=gender]")?.value==="Female"');
+  await screenshot('edit-account-033');
+  await evaluate(`{const f=document.querySelector('[data-modal-form]');f.elements.name.value='Corrected Applicant';f.elements.gender.value='Other';f.requestSubmit()}`);
+  const corrected='#reg-list article[data-name="Corrected Applicant"]';
+  await wait(select(corrected+' .reg-gender strong')+'?.textContent==="Other"');
+  await click(corrected+' [data-action=admission-detail]');
+  await wait('document.querySelector("dialog[open]")?.innerText.includes("Corrected Applicant")');
+  await click('dialog [data-action=reg-profile]');
+  await wait('document.querySelector("dialog [name=gender]")?.value==="Other" && document.querySelector("dialog [name=name]")?.value==="Corrected Applicant"');
+  await click('dialog [data-action=close]');
   await click('[data-action="logout"]');
   await wait(select('#login-form')+' != null');
   await cdp('Page.navigate',{url:origin+'/login/student'});
   await wait(select('#login-form')+' != null');
   await evaluate(`{const f=document.querySelector('#login-form');f.elements.email.value='registered@example.test';f.elements.password.value='Birch!018-Sun';f.requestSubmit()}`);
   await wait('document.querySelector(".page-heading h1")?.textContent === "Learning portal"');
-  assert.equal(await evaluate('document.querySelector(".portal-hero h2")?.textContent'),'Web Applicant');
+  assert.equal(await evaluate('document.querySelector(".portal-hero h2")?.textContent'),'Corrected Applicant');
   await checkSectionArt();
   assert.equal(new Set(sectionArt.values()).size,12,'Each workspace page has a distinct illustration');
   assert.match(await evaluate('document.querySelector(".portal-hero .eyebrow")?.textContent'),/Class VI · VI Science/);
@@ -729,7 +753,7 @@ try {
       if(!e.sessionId.selectedOptions[0].textContent.includes('2027–2028'))return false;
       if([...e.subjectId.options].some(option=>option.text==='Physics')) return false;
       e.name.value='Intake Applicant'; e.schoolName.value='Fictional School'; e.guardian.value='Fictional Parent';
-      e.guardianPhone.value='0000012345'; e.consent.checked=true;
+      e.gender.value='Male'; e.guardianPhone.value='0000012345'; e.consent.checked=true;
       if(!f.checkValidity()) return false;
       f.requestSubmit(); return true;
     })()`));

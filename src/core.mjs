@@ -3,7 +3,7 @@ import {displayInstitute} from './identity.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createIdentity } from './auth.mjs';
 import { profileLinks } from './social.mjs';
-import { offersBatchForBoard, offersRequestedSubject } from '../public/admission-form.js';
+import { genderOptions, offersBatchForBoard, offersRequestedSubject } from '../public/admission-form.js';
 import { addDays, check, choice, date, email, paise, period, shiftMonth, str, time, today, whole } from './validation.mjs';
 
 export const catalogueKinds = ['class', 'board', 'subject', 'session', 'branch', 'room'];
@@ -104,7 +104,12 @@ export function saveBrand(store, actor, input) {
   });
 }
 
-function admissionFields(store, tenant, input, staff) {
+function studentGender(value, optional) {
+  if (optional && (value == null || value === '')) return null;
+  return choice(value,genderOptions,'gender');
+}
+
+function admissionFields(store, tenant, input, staff, gender) {
   const name = str(input.name, 'Student name');
   const dob = input.dob ? date(input.dob, 'Date of birth') : null;
   check(!dob || dob <= today(institute(store, tenant).timezone), 'Date of birth cannot be in the future.');
@@ -136,7 +141,7 @@ function admissionFields(store, tenant, input, staff) {
   const asked=reg.requested(store,tenant,input,classId||batch?.class_id,boardId,batch?.subject_id,policy);
   const subjectId=batch?.subject_id||asked.find(x=>x.id)?.id||null;
   check(input.consent===true,'Parent consent is required.');
-  return {fields:[name,dob,address,phone,guardian,guardianPhone,classId,boardId,sessionId,batch?.id||null,1,schoolName,subjectId],asked};
+  return {fields:[name,dob,address,phone,guardian,guardianPhone,classId,boardId,sessionId,batch?.id||null,1,schoolName,subjectId,gender],asked};
 }
 
 function validPhone(value) {
@@ -165,7 +170,9 @@ export function saveAdmission(store, actor, input, existingId = '') {
       const {id}=saveCatalogue(store,actor,{kind:'session',name:input.newSession});
       input={...input,sessionId:id};
     }
-    const {fields,asked} = admissionFields(store,t,input,!!actor.id&&['owner','administrator'].includes(actor.role));
+    const staffEntry=!!actor.id&&['owner','administrator','receptionist'].includes(actor.role);
+    const gender=row && input.gender===undefined && staffEntry ? row.gender : studentGender(input.gender,staffEntry);
+    const {fields,asked} = admissionFields(store,t,input,staffEntry && actor.role!=='receptionist',gender);
     checkDuplicate(store, t, fields, existingId);
     const id = existingId || randomUUID();
     if(row&&actor.role==='receptionist'){
@@ -173,9 +180,9 @@ export function saveAdmission(store, actor, input, existingId = '') {
       check(prior.filter(x=>x.status!=='Requested').every(x=>asked.some(y=>y.id===x.subject_id&&y.label===x.label)),'Only an administrator can amend reviewed subjects.',403);
     }
     if (row) store.run(`UPDATE admissions SET name=?,dob=?,email=?,phone=?,guardian=?,guardian_phone=?,
-      class_id=?,board_id=?,session_id=?,batch_id=?,consent=?,school_name=?,subject_id=?,status='pending',stage='Application received',consultation='',note='' WHERE tenant=? AND id=?`, ...fields, t, id);
-    else store.run(`INSERT INTO admissions(tenant,id,name,dob,email,phone,guardian,guardian_phone,class_id,board_id,session_id,batch_id,consent,school_name,subject_id,status,created_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?)`, t, id, ...fields, now());
+      class_id=?,board_id=?,session_id=?,batch_id=?,consent=?,school_name=?,subject_id=?,gender=?,status='pending',stage='Application received',consultation='',note='' WHERE tenant=? AND id=?`, ...fields, t, id);
+    else store.run(`INSERT INTO admissions(tenant,id,name,dob,email,phone,guardian,guardian_phone,class_id,board_id,session_id,batch_id,consent,school_name,subject_id,gender,status,created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?)`, t, id, ...fields, now());
     if(row&&row.email!==fields[2])store.run('DELETE FROM signup_secrets WHERE tenant=? AND application=?',t,id);
     reg.syncRequests(store,actor,id,asked);
     if (actor.id) audit(store, actor, row ? 'updated' : 'created', 'admission', id, `${fields[0]} application ${row ? 'updated' : 'received'}`);
@@ -220,9 +227,9 @@ export function reviewAdmission(store, actor, id, input) {
       studentId=randomUUID();
       const day=localDate(store,actor);
       const number='AP-'+day.slice(0,4)+'-'+String(counter(store,t,'student')).padStart(4,'0');
-      store.run(`INSERT INTO students(tenant,id,number,name,dob,email,phone,guardian,guardian_phone,class_id,board_id,session_id,status,admitted_on,school_name)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?)`,t,studentId,number,a.name,a.dob,a.email,a.phone,a.guardian,a.guardian_phone,
-        a.class_id,a.board_id,a.session_id,day,a.school_name);
+      store.run(`INSERT INTO students(tenant,id,number,name,dob,email,phone,guardian,guardian_phone,class_id,board_id,session_id,status,admitted_on,school_name,gender)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?,?)`,t,studentId,number,a.name,a.dob,a.email,a.phone,a.guardian,a.guardian_phone,
+        a.class_id,a.board_id,a.session_id,day,a.school_name,a.gender);
       store.run('UPDATE subject_requests SET student_id=? WHERE tenant=? AND application=?',studentId,t,id);
       activated=reg.activate(store,actor,a,studentId);
       if(!activated&&input.password){
@@ -653,6 +660,7 @@ export function profile(store,actor,id,b){
   return store.transaction(()=>{
     const t=actor.tenant,old=getStudent(store,t,id);
     const name=b.name===undefined?old.name:str(b.name,'Student name');
+    const gender=b.gender===undefined?old.gender:studentGender(b.gender,true);
     const dob=b.dob===undefined?old.dob:b.dob?date(b.dob,'Date of birth'):null;
     check(!dob||dob<=localDate(store,actor),'Date of birth cannot be in the future.');
     const phone=b.phone===undefined?old.phone:str(b.phone,'Student phone',{optional:true,max:25});
@@ -672,8 +680,8 @@ export function profile(store,actor,id,b){
     check(!address||(!store.one('SELECT id FROM students WHERE tenant=? AND email=? AND id<>?',t,address,id)
       && !store.one('SELECT st.id FROM students st JOIN users u ON (u.tenant,u.id)=(st.tenant,st.user_id) WHERE st.tenant=? AND u.email=? AND st.id<>?',t,address,id)),'This email is linked to another student.',409);
     store.run(`UPDATE students SET class_id=?,board_id=?,session_id=?,school_name=?,email=?,
-      name=?,dob=?,phone=?,guardian=?,guardian_phone=? WHERE tenant=? AND id=?`,
-      level,board,session,school,address,name,dob,phone,guardian,guardianPhone,t,id);
+      name=?,dob=?,phone=?,guardian=?,guardian_phone=?,gender=? WHERE tenant=? AND id=?`,
+      level,board,session,school,address,name,dob,phone,guardian,guardianPhone,gender,t,id);
     if(old.user_id && name!==old.name){
       check(store.run("UPDATE users SET name=? WHERE tenant=? AND id=? AND role='student'",name,t,old.user_id).changes,
         'Student login unavailable.',409);

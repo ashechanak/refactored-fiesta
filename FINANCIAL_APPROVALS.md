@@ -34,3 +34,5 @@ Student portal and syllabus changes through 030 were developed and tested locall
 Release 030 was deployed within the no-invoice allowance. The separate subject and profile edits for 031 are local only, with ₹0 additional expenditure. No further live deployment or migration is included.
 
 Original syllabus downloads for 032 cost ₹0 in local development. PDFKit and bundled Noto fonts generate reading copies locally. No external conversion service, new subscription or hosted resource was activated. Stored originals increase SQLite and backup sizes. Verify storage headroom and continued zero additional cost before release.
+
+Student Accounts and gender fields in 033 were implemented locally at ₹0 with existing dependencies and fictional records. No deployment, subscription or production database change was made.

@@ -1,5 +1,5 @@
 import {button,esc,field,dt,status} from './ui.js';
-import {offersRequestedSubject} from './admission-form.js';
+import {genderOptions,offersRequestedSubject} from './admission-form.js';
 
 const owner=s=>s.session.user.role==='owner';
 const flag=(text,name,value=false)=>field(text,name,{type:'checkbox',value,required:false});
@@ -53,19 +53,21 @@ export function accountsView(s){
       const tags=[r.label,st?'students':'',st&&!r.courses.length?'unassigned':'',r.multi?'multi':'',open?'pending':'',st&&r.items.some(x=>x.status==='Requested')?'requests':''];
       return `<article class="reg-row" data-tags="${tags.join('|')}" data-name="${esc(r.name)}" data-when="${esc(r.when)}">
         <div class="reg-title">${isOwner&&(open||st)?`<input type="checkbox" data-kind="${open?'account':'enrol'}" aria-label="Select ${esc(r.name)}" value="${esc(r.id)}">`:''}
-        <div><strong>${esc(r.name)}</strong><small>${esc(r.email||'No email yet')} · ${dt(r.when)}</small></div>${status(r.label)}</div>
+        <div class="reg-student"><small>Student name</small><strong>${esc(r.name)}</strong><small>${esc(r.email||'No email yet')} · ${dt(r.when)}</small></div>
+        <div class="reg-gender"><small>Gender</small><strong>${esc((st||a).gender||'Not recorded')}</strong></div>
+        ${status(r.label)}</div>
+        ${st?button('Edit name & gender','reg-profile',{id:st.id,type:'primary'}):open?button('Edit name & gender','admission',{id:a.id,type:'primary'}):''}
         ${r.login?.email&&r.login.email!==r.email?'<small>Sign-in email · '+esc(r.login.email)+'</small>':''}
         <small>Academic session · ${esc(st?.session||a?.session||'To be confirmed')}</small>
         <div class="reg-pills">${r.items.map(x=>`<span>${esc(x.name)} · ${esc(x.status)}</span>`).join('')||'<small>No subject selected</small>'}</div>
         ${st?`<small>${esc(r.courses.map(b=>b.name||('Unnamed batch #'+b.id)).join(' · ')||'No batch assigned')}</small>`:''}
         <div class="reg-tools">
         ${a?button(open?'Review & approve':'Details','admission-detail',{id:a.id}):''}
-        ${open?button('Edit','admission',{id:a.id}):''}
         ${open||st?button('Subjects','reg-subjects',{id:r.id}):''}
-        ${st?button('Assign batch','enrol',{id:st.id})+button('Edit profile','reg-profile',{id:st.id})+button('Photo & ID','student-profile',{id:st.id}):''}
+        ${st?button('Assign batch','enrol',{id:st.id})+button('Photo & ID','student-profile',{id:st.id}):''}
         ${st&&isOwner?(r.login?button(r.login.active?'Suspend':'Reactivate','account-access',{id:r.login.id})+(r.login.active?button('Reset access','reg-reset',{id:r.login.id}):''):button('Create student login','student-login',{id:st.id,type:'primary'})):''}</div></article>`;
     }).join('')}</div></section>
-    <div class="reg-history"><section class="panel"><h2>Recent registrations</h2>${s.directory.applications.slice(0,6).map(x=>`<p>${esc(x.name)} · ${dt(x.created_at)}</p>`).join('')||'No registrations yet.'}</section>
+    <div class="reg-history"><section class="panel"><h2>Recent registrations</h2>${s.directory.applications.slice(0,6).map(x=>`<p>${esc(s.directory.students.find(st=>st.id===x.student_id)?.name||x.name)} · ${dt(x.created_at)}</p>`).join('')||'No registrations yet.'}</section>
     <section class="panel"><h2>Account activity</h2>${s.reg.activity.slice(0,10).map(x=>`<p><strong>${esc(x.name||'Academy')}</strong> · ${esc(x.event)}<small>${esc(new Date(x.created_at).toLocaleString('en-IN'))}</small></p>`).join('')||'No changes yet.'}</section></div>`;
 }
 export function filterRecords(which){
@@ -132,6 +134,7 @@ export function action(action,id,{state:s,api,showDialog,notice}){
     const p=d.students.find(x=>x.id===id);
     return showDialog('Edit student profile','The student number and sign-in email stay the same.',grid(
       field('Student name','name',{value:p.name,maxlength:150}),
+      ref('Gender','gender',genderOptions,p.gender,'Not recorded'),
       field('Date of birth','dob',{type:'date',value:p.dob||'',max:s.session.today,required:false}),
       field('Student phone','phone',{type:'tel',value:p.phone,required:false,maxlength:25}),
       field('Contact email','email',{type:'email',value:p.email,required:false,maxlength:180}),

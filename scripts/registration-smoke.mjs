@@ -93,7 +93,7 @@ try {
   const closed=()=>wait('!document.querySelector("dialog").open');
   const settle=()=>delay(320);
   const pin=async sel=>{await evaluate(select(sel)+'.scrollIntoView({block:"center"})');await settle()};
-  const fixture={name:'Riya Example',guardian:'Parent Example',guardianPhone:'0000001776',consent:true,email:'riya@fictional.example',password:'Cedar#Dawn!481'};
+  const fixture={name:'Riya Example',gender:'Female',guardian:'Parent Example',guardianPhone:'0000001776',consent:true,email:'riya@fictional.example',password:'Cedar#Dawn!481'};
   await visit('/#main','[data-welcome][aria-haspopup]');
   assert.equal(await evaluate('document.querySelector("#admissions-welcome").open'),false);
   await visit('/?first-visit','#admissions-welcome[open]');

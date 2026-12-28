@@ -468,6 +468,8 @@ dialog::backdrop { background: #14203c7d; }
 #reg-list{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr))}
 .reg-row{border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;align-items:flex-start;flex-direction:column;gap:10px;min-width:0}
 .reg-row[hidden]{display:none}
+.reg-student{flex:1 1 190px;overflow-wrap:anywhere}
+.reg-gender{flex:0 1 auto}
 .reg-title{width:100%}.reg-title>div{margin-right:auto;min-width:0}
 .reg-row small,.reg-history small{display:block;color:var(--muted);font-size:13px;margin-top:3px}
 .reg-title input{width:18px;height:18px;accent-color:var(--accent)}

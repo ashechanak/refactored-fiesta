@@ -1,5 +1,11 @@
 # Aptilore verification | 28 December 2026
 
+## Student Accounts and gender · 033 · local
+
+All 105 tests passed across the full run and targeted reruns. The first run hit the eight-attempt limit in one HTTP test. The missing-gender case was moved to a separate fixture without changing throttling. All 13 tests in that file passed on rerun. A separate migration check confirmed that existing students and pending applications have no inferred gender and that a corrected name and gender survive restart with the original login.
+
+The packaged build and local headless Chrome workflow passed. Chrome checked the public required selection and optional staff entry, approved an application, opened the account editor from Operations, changed the name and gender, checked the saved fields through Details, then signed in with the original credentials and verified the corrected name. Tests used fictional data.
+
 ## Syllabus originals and reading copies · 032 · local
 
 All 104 Node tests, the local production build and Chrome workflow passed with fictional data. A packaged worker produced a three-page reading copy. Rendered pages were inspected for page flow, headings, footers and mixed-script text.

@@ -92,7 +92,7 @@ export function publicApplication(s,t,b,demo,identity){
  return s.transaction(()=>{
    const policy=reg.rules(s,t);
    check(policy.free,'Online registration is closed. Contact the academy.');
-   const {id}=saveAdmission(s,{tenant:t},{name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,subjectId,email,consent:true,subjectIds:b.subjectIds,other:b.other,otherSubject:b.otherSubject});
+   const {id}=saveAdmission(s,{tenant:t},{name,gender:b.gender,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,subjectId,email,consent:true,subjectIds:b.subjectIds,other:b.other,otherSubject:b.otherSubject});
    s.run('UPDATE admissions SET requirements=? WHERE tenant=? AND id=?',requirements,t,id);
    reg.saveSecret(s,t,id,b);
    if(policy.automatic&&b.password&&(!policy.profile||(classId&&schoolName&&boardId&&email)))reviewAdmission(s,{tenant:t,automatic:true},id,{status:'account'});

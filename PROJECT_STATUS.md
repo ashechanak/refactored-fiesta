@@ -1,5 +1,11 @@
 # Aptilore | 28 December 2026
 
+## Student Accounts and registration gender · 033 · local
+
+Student Accounts labels each student name and gender and opens the editable fields from the account or Details. Owners and administrators can correct approved profiles. Public registration requires a gender selection. Staff can record it later. Migration 033 adds nullable fields for applications and student accounts without guessing any values. Approval copies gender to the student profile. Subsequent profile corrections preserve the admission record, account number and credentials.
+
+Changes 031–033 remain local. Any release requires explicit approval, a fresh verified backup and a zero-cost check.
+
 ## Original syllabus downloads · 032 · local
 
 Migration 032 adds an optional original document to each published syllabus. Students and linked parents can read the editable text or download the PDF. The public syllabus reader also offers the file, so the publishing form warns owners to review document metadata. For Word uploads, the original file is available alongside the PDF generated from the online text. Old publications still work with no file. Reattach an original to recover its layout.

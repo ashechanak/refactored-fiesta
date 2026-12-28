@@ -12,7 +12,7 @@ const signupEnv={
   VEDZORA_GOOGLE_SIGNUP_ENABLED:'1',VEDZORA_GOOGLE_CLIENT_ID:'test-google',VEDZORA_GOOGLE_CLIENT_SECRET:'test-only-secret',
   VEDZORA_FACEBOOK_SIGNUP_ENABLED:'1',VEDZORA_FACEBOOK_CLIENT_ID:'test-facebook',VEDZORA_FACEBOOK_CLIENT_SECRET:'test-only-secret',
 };
-const applicant={name:'Fictional applicant',schoolName:'Fictional school',guardian:'Fictional parent',
+const applicant={name:'Fictional applicant',gender:'Female',schoolName:'Fictional school',guardian:'Fictional parent',
   guardianPhone:'0000001234',classId:'vi',boardId:'cbse',subjectId:'science',consent:true};
 async function setup(t,env={},signupFetch=async()=>{throw Error('No provider connection expected')}) {
   const store=openStore(':memory:');
