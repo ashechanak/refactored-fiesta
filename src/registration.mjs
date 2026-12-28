@@ -177,10 +177,10 @@ export function useReset(s,b){
 export function studentHome(s,a){
   check(a.role==='student','Student login required.',403);
   const t=a.tenant;
-  const st=s.one(`SELECT s.id,s.name,s.number,s.school_name,s.class_id,s.board_id,s.status,a.id AS application,a.stage
+  const st=s.one(`SELECT s.id,s.name,s.number,s.school_name,s.class_id,s.board_id,s.session_id,s.status,a.id AS application,a.stage
     FROM students s LEFT JOIN admissions a ON (s.tenant,s.id)=(a.tenant,a.student_id) WHERE s.tenant=? AND s.user_id=?`,t,a.id);
   check(st,'Student unavailable.',404);
-  return {profile:st,requests:subjects(s,t,st.application,st.id),catalogue:s.all("SELECT id,name,kind FROM catalogue WHERE tenant=? AND kind IN ('subject','class','board')",t),
+  return {profile:st,requests:subjects(s,t,st.application,st.id),catalogue:s.all("SELECT id,name,kind FROM catalogue WHERE tenant=? AND kind IN ('subject','class','board','session')",t),
     updates:s.all('SELECT event,created_at FROM registration_history WHERE tenant=? AND (student=? OR application=?) ORDER BY seq DESC LIMIT 8',t,st.id,st.application),
     multiple:rules(s,t).multiple};
 }

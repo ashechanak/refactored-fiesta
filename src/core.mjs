@@ -159,6 +159,12 @@ export function saveAdmission(store, actor, input, existingId = '') {
     const row = existingId && store.one('SELECT * FROM admissions WHERE tenant=? AND id=?', t, existingId);
     if (existingId) check(row, 'Application not found.', 404);
     if (row) check(['pending', 'correction'].includes(row.status), 'This application is closed.', 409);
+    if(input.newSession){
+      check(actor.id && ['owner','administrator'].includes(actor.role),'Staff only.',403);
+      check(!input.sessionId,'Select a session or add one, not both.');
+      const {id}=saveCatalogue(store,actor,{kind:'session',name:input.newSession});
+      input={...input,sessionId:id};
+    }
     const {fields,asked} = admissionFields(store,t,input,!!actor.id&&['owner','administrator'].includes(actor.role));
     checkDuplicate(store, t, fields, existingId);
     const id = existingId || randomUUID();
@@ -191,6 +197,10 @@ export function reviewAdmission(store, actor, id, input) {
     check(['pending','correction'].includes(a.status),'This application is closed.',409);
     let studentId=null,activated=false;
     if(status==='approved'){
+      if(!auto && input.sessionId && input.sessionId!==a.session_id){
+        a.session_id=reference(store,t,input.sessionId,'session');
+        store.run('UPDATE admissions SET session_id=? WHERE tenant=? AND id=?',a.session_id,t,id);
+      }
       const policy=reg.rules(store,t);
       check(a.consent,'Record parent consent before approval.');
       check(a.guardian.trim()&&validPhone(a.guardian_phone),'Complete the parent details before approval.');
@@ -280,6 +290,10 @@ export function saveBatch(store,actor,input,existing=''){
     if(name)check(!store.one('SELECT id FROM batches WHERE tenant=? AND session_id IS ? AND branch_id IS ? AND name=? AND id<>?',t,session,branch,name,id),'This batch already exists in the session and branch.',409);
     const data=[name,level,subject,faculty,branch,session,capacity,fee,starts,ends,active,board,lifecycle];
     if(old){
+      if(level!==old.class_id||subject!==old.subject_id||board!==old.board_id){
+        check(!store.one('SELECT 1 FROM public_syllabuses WHERE tenant=? AND batch_id=?',t,id),
+          'Withdraw the published syllabus before changing the class, subject or board.',409);
+      }
       const count=store.one('SELECT count(*) n FROM enrolments WHERE tenant=? AND batch_id=? AND ends_on IS NULL',t,id).n;
       check(capacity===null||capacity>=count,'Capacity cannot be smaller than the current roster.');
       if(count||store.one('SELECT 1 FROM enrolments WHERE tenant=? AND batch_id=?',t,id)){

@@ -13,7 +13,7 @@ export function csv(headers, rows) {
   return '\ufeff' + [headers, ...rows].map(row => row.map(safe).join(',')).join('\r\n') + '\r\n';
 }
 
-function zip(files) {
+export function zip(files) {
   const locals = [];
   const central = [];
   let offset = 0;

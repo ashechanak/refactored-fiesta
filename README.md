@@ -16,13 +16,19 @@ Aptilore has a public course catalogue and online admission form connected to a 
 
 See [the transformation checklist](TRANSFORMATION.md) for the local preview, website editor, learning tools, release status and the Railway review procedure. [Verification and security findings](REVIEW-TESTS.md) cover the tested workflows and remaining checks.
 
+## Registration and student access
+
+Open **Student Accounts → New registration**. Select an academic session or enter a new one. Leave both blank to defer it. The upcoming 2027–2028 session is available without changing existing assignments. A batch with a session must match the student. Staff can also select the session when approving an application.
+
+In the student or linked parent overview, **Student ID card** opens the printable card with the student's enrolled batch names. The underlying account number is unchanged. **My subjects** shows class, teacher and published syllabus links. **View routine** goes to the next 30 days of scheduled classes. **Homework** shows upcoming work and missed deadlines this week. Open **Learning** for older assignments, exams, submissions and results.
+
 ## Find a syllabus
 
 Under **Find your class**, select a class and board, then open **Syllabus** on the subject card. Read the topics directly on the academy website. Choose another board in the reader to compare its course. A newly configured academy shows the syllabus library for Classes VI–XII and accepts applications before it schedules its first batch.
 
-From **Educator login → Settings → Public course syllabuses**, publish or edit the full academy syllabus for a batch. For **Other state boards**, enter the exact state board name. Published text appears on the public course page immediately. **Withdraw** removes the academy text from public view.
+From **Educator login → Settings → Public course syllabuses**, publish or edit the full academy syllabus for a batch. The selected batch supplies its class and subject. If either is blank, fill it in before publishing. The new details are saved to the batch and checked against its enrolments. A student sees only the matching published board editions in their course list. For **Other state boards**, enter the exact state board name. Published text appears on the public course page immediately. **Withdraw** removes the academy text from public view.
 
-Use **Upload syllabus document** to import a text-based PDF, Word DOC or DOCX up to 5 MB into the draft. Review the text, including formulas, lists and tables, and select **Publish syllabus**. The reader shows the published text. Original files are discarded. Image-only scans need OCR before import. Use **Sign out** next to your initials in the dashboard header to end your session.
+Use **Upload syllabus document** to import a text-based PDF, Word DOC or DOCX into the draft. The syllabus form has no fixed character count or 5 MB file restriction. Very large documents can exceed available memory, processing time or hosting limits. The reader still checks PDF page count and Word archive expansion. Review the text, including formulas, lists and tables, and select **Publish syllabus**. The reader shows the published text. Original files are discarded. Image-only scans need OCR before import. Use **Sign out** next to your initials in the dashboard header to end your session.
 
 ## Owner sign-in
 

@@ -86,7 +86,6 @@ export function bindAdmissionForm(form,batches,initialBatch='',initialSubject=''
   };
   form.selection=()=>({subjectIds:[...chosen],other,otherSubject:other?form.elements.otherSubject.value:''});
   for(const el of [classId,boardId,sessionId,batchId])el.addEventListener('change',()=>refresh());
-  sessionId.closest('label').hidden=sessionId.options.length<2;
   guardianPhone.pattern=String.raw`(?=(?:\D*\d){7,15}\D*$)\+?[\d\s\(\)\-]+`;
   consent.required=true;
   if(form.elements.password)form.elements.password.addEventListener('input',()=>{form.elements.email.required=!!form.elements.password.value||form.dataset.email==='true'});

@@ -536,3 +536,20 @@ dialog::backdrop { background: #14203c7d; }
   .scholar-card small{letter-spacing:.06em}
 }
 @media print{.print-document.scholar-card{width:100mm;max-width:100%}.scholar-card .id-seal{opacity:.09}}
+.course-desk{display:grid;gap:14px;min-width:0;padding:17px}
+.course-desk .panel-head{padding:0}
+.course-desk .panel-head p{margin-top:4px}
+.course-desk .course-list+.panel-head{padding-top:8px}
+.portal-hero .orbit-mark span{inset:10px;width:auto;height:auto;background:url('/icon.svg') center/contain no-repeat;clip-path:none;border-radius:14px}
+.portal-hero .orbit-mark i{display:none}
+.course-desk p,.course-list h3{margin:0}
+.course-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.course-list article{display:grid;align-content:start;gap:8px;padding:16px;border-radius:14px;border:1px solid var(--line);border-top:3px solid var(--accent);overflow-wrap:anywhere}
+.course-list small,.course-list span,.course-desk p{color:var(--muted);font-size:13px}
+.course-list .action-link{white-space:normal;margin-top:5px}
+.course-work{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere}
+#class-routine{scroll-margin-top:88px}
+.scholar-name>div{min-width:0;overflow-wrap:anywhere}
+.portal-hero .hero-copy{min-width:0;overflow-wrap:anywhere}
+.portal-hero .button{margin-top:14px;background:#fff;color:#152847;border-color:transparent}
+.portal-hero .eyebrow{white-space:normal;flex-wrap:wrap}

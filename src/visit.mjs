@@ -11,7 +11,7 @@ export function admissionPopup(institute, policy={}) {
   return `<dialog id="admissions-welcome" data-auto="${open}" aria-labelledby="welcome-title" aria-describedby="welcome-help">
     <button class="welcome-close" type="button" aria-label="Close admissions pop-up">×</button>
     <div class="welcome-intro">
-      <div><p class="eyebrow">Classes VI–XII</p><h2 id="welcome-title" tabindex="-1" autofocus>New admissions</h2>
+      <div><p class="eyebrow">Classes VI–XII · Session 2027–2028</p><h2 id="welcome-title" tabindex="-1" autofocus>New admissions</h2>
         <p id="welcome-help">${open?'Register online or try a class before you decide.':'Contact the academy about enrolment or try a class.'}</p></div>
       ${counsellor}
     </div>

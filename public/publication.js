@@ -29,7 +29,7 @@ export function managePublication(action,id,{state,showDialog,api,notice}){
   const form='<div class="form-grid">'+field('Programme','category',{rows:programmeTypes,value:p.category})+field('Mode','mode',{rows:['Online','Offline','Hybrid'],value:p.mode})+
     field('Monthly fee in rupees','fee',{required:false,value:p.fee_paise==null?'':(p.fee_paise/100).toFixed(2)})+field('Batch capacity','capacity',{type:'number',required:false,value:p.capacity})+
     field('Apply changed fee and capacity to the actual batch, even when saving privately. Existing invoices stay unchanged.','confirmTerms',{type:'checkbox'})+
-    ['schedule','objectives','syllabus'].map((k,i)=>field(['Public schedule','Learning objectives','Course syllabus'][i],k,{type:'textarea',value:p[k],maxlength:i===2?20000:800,wide:true,required:false})).join('')+
+    ['schedule','objectives','syllabus'].map((k,i)=>field(['Public schedule','Learning objectives','Course syllabus'][i],k,{type:'textarea',value:p[k],maxlength:k==='syllabus'?undefined:800,wide:true,required:false})).join('')+
     field('Publication','publication',{rows:[['private','Save privately / unpublish'],['public','Publish']],value:p.live?'public':'private'})+
     field('I confirm the programme, public fee and educator permission','consent',{type:'checkbox'})+'</div><details><summary>Preview programme</summary><p data-course-preview style="white-space:pre-line"></p></details>';
   showDialog('Publish a programme',p.name+' · '+(p.educator||'Assign an educator first'),form,{wide:true,submit:async(b,f)=>{

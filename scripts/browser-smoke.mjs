@@ -1,3 +1,4 @@
+import {longWord, fullText} from './syllabus-fixture.mjs';
 import assert from 'node:assert/strict';
 import {experienceSmoke} from './experience-smoke.mjs';
 import { spawn } from 'node:child_process';
@@ -100,6 +101,7 @@ try {
   await wait(select('.studio-nav')+'?.hidden === false');
   assert.equal(await evaluate('document.querySelector("#admissions-welcome").open'),true);
   assert.equal(await evaluate('document.querySelector("#admissions-welcome .ink").getAttribute("href")'),'/admissions#registration');
+  assert.ok(await evaluate('document.querySelector("#admissions-welcome").textContent.includes("2027–2028")'));
   await wait('document.querySelector("#admissions-welcome[open] .counsellor")?.naturalWidth > 0');
   assert.equal(await evaluate('document.querySelector("#admissions-welcome .academy-phone").getAttribute("href")'),'tel:+918240777796');
   await wait('document.querySelector(".cover-controls")?.hidden === false');
@@ -368,8 +370,14 @@ try {
   await click('[data-action="close"]');
   await click('[data-action="admission"]');
   await wait('document.querySelector("dialog").open');
+  assert.ok(await evaluate(`(() => {
+    const f=document.querySelector('[data-modal-form]'),session=f.elements.sessionId;
+    if(session.closest('label').hidden||!session.querySelector('[value=academic-2027]')||!f.elements.newSession)return false;
+    session.value='current';session.dispatchEvent(new Event('change'));return true;
+  })()`));
   await completeAdmission('[data-modal-form]','UI Test Student','xii','XII Computer');
   await wait('!document.querySelector("dialog").open');
+  assert.equal(store.one("SELECT session_id FROM admissions WHERE name='UI Test Student'").session_id,'current');
   await navigate('admissions', 'Admissions');
   await wait('document.body.innerText.includes("Web Applicant")');
   await wait('document.body.innerText.includes("UI Test Student")');
@@ -427,7 +435,7 @@ try {
   await wait('!document.querySelector("dialog").open');
   await navigate('settings', 'Settings');
   await click('[data-action="publish-syllabus"]');
-  const fileBytes=readFileSync(new URL('../test/fixtures/syllabus.docx',import.meta.url)).toString('base64');
+  const fileBytes=longWord(fullText,5*1024*1024).toString('base64');
   await evaluate(`(() => {
     const input=document.querySelector('[data-syllabus-upload]');
     const transfer=new DataTransfer();
@@ -436,15 +444,22 @@ try {
   })()`);
   await wait('document.querySelector("[name=content]")?.value.includes("Fictional syllabus unit one")');
   const publishedBatch=await evaluate(`(() => {const f=document.querySelector('[data-modal-form]');
+    if(f.elements.content.maxLength!==-1 || f.elements.content.value.length!==${fullText.length}) throw Error('Syllabus text was limited');
     f.elements.batchId.value=[...f.elements.batchId.options].find(o=>o.textContent==='IX Mathematics').value;
+    f.elements.batchId.dispatchEvent(new Event('change'));
+    if(f.elements.classId.value!=='ix'||f.elements.subjectId.value!=='math') throw Error('Missing class or subject');
     f.elements.boardId.value='other-state';f.elements.boardId.dispatchEvent(new Event('change'));
     if(!f.elements.stateName.required) throw Error('A state board name is required');
     f.elements.stateName.value='Fictional Board';f.elements.content.value+=' — Edited by educator';
     const id=f.elements.batchId.value;f.requestSubmit();return id;})()`);
   await wait('!document.querySelector("dialog").open && document.body.textContent.includes("Fictional Board")');
   const published=await evaluate(`fetch('/syllabus?board=other-state&batch='+encodeURIComponent(${JSON.stringify(publishedBatch)})).then(r=>r.text())`);
-  assert.match(published,/Fictional syllabus unit one/);
+  assert.ok(published.includes(fullText));
   assert.match(published,/Edited by educator/);
+  await click('[data-action="publish-syllabus"][data-id]');
+  await wait('document.querySelector("dialog[open] [name=content]")?.value.endsWith("Edited by educator")');
+  await click('[data-action=close]');
+  assert.ok(await evaluate(`fetch('/api/syllabuses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({batchId:${JSON.stringify(publishedBatch)},boardId:'icse',content:'Fictional student guide'})}).then(r=>r.ok)`));
   await navigate('notices', 'Notifications');
   await navigate('dashboard', 'Command centre');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -469,6 +484,29 @@ try {
   };
   await checkPhoneWidths();
   await screenshot('student-my-day-mobile');
+  await evaluate('document.querySelector(".course-desk").scrollIntoView({block:"center"})');
+  await screenshot('student-courses-mobile');
+  await click('[data-action=family-id]');
+  await wait('document.querySelector("dialog[open] .identity-card")?.innerText.includes("IX Mathematics")');
+  await screenshot('student-card-mobile');
+  assert.ok(await evaluate(`(async()=>{
+    const save=window.print;let printed=false;
+    try{
+      window.print=()=>{printed=true};
+      document.querySelector('dialog[open] [data-action=print]').click();
+      for(let i=0;i<50&&!printed;i++)await new Promise(done=>setTimeout(done,40));
+      return printed&&document.querySelector('#print-area .identity-card')?.textContent.includes('IX Mathematics');
+    } finally {window.print=save}
+  })()`));
+  assert.ok(await evaluate('!document.querySelector("dialog[open]").textContent.includes("AP-") && !!document.querySelector("dialog[open] [data-action=print]")'));
+  await click('[data-action=close]');
+  await wait('document.querySelector(".course-list h3")?.textContent==="Mathematics"');
+  assert.ok(await evaluate('document.querySelector(".course-list").textContent.includes("Class IX")'));
+  assert.ok(await evaluate('fetch(document.querySelector(".course-list a").href).then(r=>r.text()).then(t=>t.includes("Fictional student guide"))'));
+  await click('[data-action=show-routine]');
+  await wait('document.activeElement.id==="class-routine"');
+  assert.ok(await evaluate('document.querySelector("#class-routine").textContent.includes("Mathematics")'));
+  assert.ok(await evaluate('!!document.querySelector(".course-work [data-action=family-work]")'));
   await click('[data-action=family-class]');
   await wait('document.querySelector("dialog[open]")?.innerText.includes("IX Mathematics")');
   await click('[data-action=close]');
@@ -503,6 +541,10 @@ try {
   await click('[data-action="demo"][data-id="parent"]');
   await wait('document.querySelector(".page-heading h1")?.textContent === "Family portal"');
   assert.equal(await evaluate('document.querySelector("[data-change=child]").options.length'), 2);
+  await click('[data-action=family-id]');
+  await wait('!!document.querySelector("dialog[open] .identity-card")');
+  assert.ok(await evaluate('document.querySelector(".identity-card h3").textContent===document.querySelector(".portal-hero h2").textContent'));
+  await click('[data-action=close]');
   await wait('document.querySelector(".family-overview h2")?.textContent==="My Child This Week"');
   assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth && document.body.textContent.includes("Home explanation bn")'));
   assert.ok(await evaluate('!document.body.textContent.includes("The period doubled.")'));
@@ -558,7 +600,7 @@ try {
   assert.equal(await evaluate('document.querySelector(".portal-hero h2")?.textContent'),'Web Applicant');
   await checkSectionArt();
   assert.equal(new Set(sectionArt.values()).size,12,'Each workspace page has a distinct illustration');
-  assert.match(await evaluate('document.querySelector(".portal-hero .eyebrow")?.textContent'),/Class VI · AP-/);
+  assert.match(await evaluate('document.querySelector(".portal-hero .eyebrow")?.textContent'),/Class VI · VI Science/);
   await navigate('learning','Learning');
   assert.ok(await evaluate('!document.body.innerText.includes("Browser practice exam")'));
   await evaluate("location.hash='passport'");
@@ -631,7 +673,9 @@ try {
     await wait('document.querySelector("#application-form")?.elements.subjectId.value === "science"');
     assert.ok(await evaluate(`(() => {
       const f=document.querySelector('#application-form'), e=f.elements;
-      if(!e.batchId.closest('label').hidden || !e.sessionId.closest('label').hidden || e.subjectId.required) return false;
+      if(!e.batchId.closest('label').hidden || e.sessionId.closest('label').hidden || e.subjectId.required) return false;
+      e.sessionId.value='academic-2027';
+      if(!e.sessionId.selectedOptions[0].textContent.includes('2027–2028'))return false;
       if([...e.subjectId.options].some(option=>option.text==='Physics')) return false;
       e.name.value='Intake Applicant'; e.schoolName.value='Fictional School'; e.guardian.value='Fictional Parent';
       e.guardianPhone.value='0000012345'; e.consent.checked=true;
@@ -640,7 +684,7 @@ try {
     })()`));
     await wait('document.querySelector("#application-feedback").textContent.includes("Thank you")');
     assert.deepEqual({...intakeStore.one('SELECT subject_id,batch_id,session_id,status FROM admissions')},
-      {subject_id:'science',batch_id:null,session_id:null,status:'pending'});
+      {subject_id:'science',batch_id:null,session_id:'academic-2027',status:'pending'});
   } finally {
     intakeApp.closeAllConnections();
     if(intakeApp.listening) await new Promise(done=>intakeApp.close(done));

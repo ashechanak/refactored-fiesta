@@ -11,6 +11,7 @@ export function createInstitute(store, owner) {
     if (store.one('SELECT 1 FROM institutes LIMIT 1')) throw new Error('This database already has an institute. Choose a fresh database.');
     store.run('INSERT INTO institutes(id,name,tagline,timezone,accent,contact) VALUES (?,?,?,?,?,?)', tenant, 'Aptilore', 'Your classes, assignments and progress in one place.', 'Asia/Kolkata', '#3759d7', '8240777796');
     store.run('INSERT INTO catalogue(tenant,id,kind,name) SELECT ?,id,kind,name FROM standard_catalogue', tenant);
+    store.run("INSERT INTO catalogue VALUES (?,'academic-2027','session','2027–2028')",tenant);
     return createIdentity(store, tenant, { ...owner, role: 'owner' });
   });
 }

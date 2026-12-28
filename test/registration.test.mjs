@@ -8,6 +8,7 @@ import {randomUUID} from 'node:crypto';
 import {openStore} from '../src/db.mjs';
 import {createInstitute,seedDemo,demoPassword} from '../src/seed.mjs';
 import {changeStudentPassword,getUser,authenticate,changeAccess,newPasswordHash} from '../src/auth.mjs';
+import {savePublication,withdrawPublication} from '../src/published-syllabuses.mjs';
 import * as core from '../src/core.mjs';
 import * as reg from '../src/registration.mjs';
 import {progress,publicApplication,programmes} from '../src/intake.mjs';
@@ -40,7 +41,9 @@ test('General approval activates one login without academic setup, charges or ac
  assert.throws(()=>grant(id),/closed/);
  assert.throws(()=>apply({email,password:pwd}),/matching/);
  for(const table of ['batches','invoices','enrolments','signup_secrets','class_sessions'])assert.equal(s.one('SELECT count(*) n FROM '+table).n,0);
- assert.equal(s.one("SELECT count(*) n FROM catalogue WHERE kind IN ('session','branch')").n,0);
+ assert.equal(s.one("SELECT count(*) n FROM catalogue WHERE kind='branch'").n,0);
+ assert.equal(s.one("SELECT name FROM catalogue WHERE kind='session'").name,'2027–2028');
+ assert.equal(reg.studentHome(s,learner).profile.session_id,null);
  const b=core.saveBatch(s,a,{name:'Math',classId:'xi',subjectId:'math'}).id;
  publishLearning(s,a,{kind:'material',batchId:b,title:'Class only',body:'Private assignment'});
  reg.decideSubjects(s,learner,{subjectIds:['math'],student:'someone-else'});
@@ -368,4 +371,56 @@ test('Blank batch persists across SQLite restart',async()=>{
     if(s)s.db.close();
     rmSync(dir,{recursive:true,force:true});
   }
+});
+
+test('Session selection and custom staff sessions survive approval and stay optional',t=>{
+ const {s,a,grant}=fixture(t);
+ const id=core.saveAdmission(s,a,form({sessionId:'academic-2027'})).id;
+ const student=grant(id);
+ assert.equal(directory(s,a).students.find(x=>x.id===student).session,'2027–2028');
+ const other=core.saveAdmission(s,a,form({name:'Second student',newSession:'2028–2029'})).id;
+ assert.equal(directory(s,a).applications.find(x=>x.id===other).session,'2028–2029');
+ assert.throws(()=>core.saveAdmission(s,{tenant:a.tenant},form({newSession:'Unauthorized'})),/Staff/);
+ assert.throws(()=>core.saveAdmission(s,a,form({newSession:'Not saved'})),/matching/);
+ assert.equal(s.one("SELECT 1 FROM catalogue WHERE name='Not saved'"),undefined);
+ assert.throws(()=>grant(other,{sessionId:'math'}),/session/);
+ grant(other,{sessionId:'academic-2027'});
+ assert.equal(directory(s,a).students.filter(x=>x.session_id==='academic-2027').length,2);
+});
+
+test('Publication fills a blank course transactionally and follows the enrolled learner and board',t=>{
+ const {s,a,apply,grant,login}=fixture(t);
+ const student=grant(apply({email,password:pwd,boardId:'cbse',sessionId:'academic-2027'}));
+ const learner=login();
+ const batchId=core.saveBatch(s,a,{name:'Example batch'}).id;
+ core.enrol(s,a,student,{batchId});
+ const data={batchId,classId:'viii',subjectId:'math',content:'Fictional first term',boardId:'cbse'};
+ const portal=()=>familyPortal(s,learner).children[0];
+ assert.throws(()=>savePublication(s,a,{...data,boardId:'isc'}),/board/);
+ assert.equal(portal().class_name,null);
+ assert.equal(reg.studentHome(s,learner).requests.length,0);
+ assert.throws(()=>savePublication(s,a,{...data,subjectId:''}),/class and subject/);
+ const {id}=savePublication(s,a,data);
+ const p=portal();
+ assert.equal(p.class_name,'Class VIII');
+ assert.equal(p.batches,'Example batch');
+ assert.equal(p.courses[0].subject,'Mathematics');
+ assert.equal(p.courses[0].syllabuses[0].publication_id,id);
+ assert.equal(reg.studentHome(s,learner).requests[0].status,'Enrolled');
+ assert.equal(reg.studentHome(s,learner).profile.session_id,'academic-2027');
+ assert.throws(()=>savePublication(s,a,{...data,classId:'xi'}),/differs/);
+ assert.throws(()=>savePublication(s,learner,data),/educator/);
+ savePublication(s,a,{...data,boardId:'icse'});
+ assert.equal(portal().courses[0].syllabuses.length,1);
+ savePublication(s,a,{content:'Revised text'},id);
+ assert.equal(s.one('SELECT p.content FROM student_syllabuses v JOIN public_syllabuses p ON (p.tenant,p.id)=(v.tenant,v.publication_id) WHERE v.tenant=? AND v.student_id=?',a.tenant,student).content,'Revised text');
+ const next=core.saveBatch(s,a,{name:'Example English',classId:'viii',subjectId:'english'}).id;
+ savePublication(s,a,{...data,batchId:next,subjectId:'english'});
+ assert.equal(portal().courses.length,1);
+ core.enrol(s,a,student,{batchId:next});
+ assert.equal(portal().courses.length,2);
+ assert.match(portal().batches,/Example English/);
+ withdrawPublication(s,a,id);
+ assert.equal(portal().courses.find(b=>b.id===batchId).syllabuses.length,0);
+ assert.deepEqual(s.all('PRAGMA foreign_key_check'),[]);
 });

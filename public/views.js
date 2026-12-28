@@ -317,24 +317,55 @@ export function settingsView(state, syllabuses = []) {
     ${table(['Type', 'Name'], state.directory.catalogue.map(row => [esc(cap(row.kind)), esc(row.name)]), 'Add catalogue items before recording admissions or creating batches.')}
     </section></div>
     <section class="panel">${subhead('Public course syllabuses', 'Publish the full academy syllabus for a batch and board.',button('Publish syllabus','publish-syllabus',{symbol:'plus'}))}
-    ${table(['Batch','Board','Actions'],syllabuses.map(p => [esc(p.batch),esc(p.state_name || p.board),action('Edit','publish-syllabus',p.id) + action('Withdraw','withdraw-syllabus',p.id)]),'Students can read the available board syllabus on each course page. Add an academy syllabus here.')}</section>
+    ${table(['Batch','Class','Subject','Board','Actions'],syllabuses.map(p => [esc(p.batch||'Unnamed batch'),text(p.class_name),text(p.subject),esc(p.state_name || p.board),action('Edit','publish-syllabus',p.id) + action('Withdraw','withdraw-syllabus',p.id)]),'Students can read the available board syllabus on each course page. Add an academy syllabus here.')}</section>
     <section class="panel">${subhead('User accounts', 'Manage access for faculty, students, parents and staff', button('Create account', 'account', { symbol: 'plus', type: 'primary' }))}
     ${table(['Name', 'Email', 'Role','Access','Action'], accounts.map((row, i) => [person(row.name, '', i), esc(row.email), esc(roleLabel(row.role)), row.active?'Enabled':'Disabled',row.role==='owner'?'—':action(row.active?'Disable':'Enable','account-access',row.id)]))}</section>`;
 }
 
 import {familyView} from './family.js';
+function coursePanel(child, insights, role) {
+  const courses=child.courses||[];
+  const programme=course=>{
+    const query=new URLSearchParams({batch:course.id});
+    if(course.board_id)query.set('board',course.board_id);
+    return '<a class="action-link" href="/syllabus?'+esc(query.toString())+'" target="_blank" rel="noopener">Read course syllabus'+icon('arrow',16)+'</a>';
+  };
+  const syllabus=g=>{
+    const query=new URLSearchParams({batch:g.batch_id,board:g.board_id,edition:g.publication_id});
+    return `<a class="action-link" href="/syllabus?${esc(query.toString())}" target="_blank" rel="noopener">Read syllabus · ${esc(g.state_name||g.board)}${icon('arrow',16)}</a>`;
+  };
+  const cards=courses.map(course=>`<article>
+    <small>${esc(course.class_name||child.class_name||'Class pending')} · ${esc(course.session||child.session||'Session pending')}</small>
+    <h3>${esc(course.subject||'Subject pending')}</h3>
+    <p>${esc(course.name||'Unnamed batch')}${course.teacher?' · '+esc(course.teacher):''}</p>
+    ${course.starts_on>insights?.day?'<p>Starts '+esc(dt(course.starts_on))+'</p>':''}
+    ${course.syllabuses.map(syllabus).join('')||(course.programme?programme(course):'<span>Syllabus not published yet</span>')}
+  </article>`).join('');
+  const work=[...(insights?.pending||[]),...(insights?.overdue||[])];
+  const open=new Set(insights?.pending.map(item=>item.id));
+  return `<section class="panel course-desk">
+    ${subhead('My subjects','Enrolled batches and syllabuses',button('View routine','show-routine'))}
+    <div class="course-list">${cards||'<p>Your classes will appear here when a batch is assigned.</p>'}</div>
+    ${subhead('Homework','Upcoming assignments and work missed this week',actionLink('All work and results','learning'))}
+    ${work.length?work.map(item=>`<div class="course-work"><div><strong>${esc(item.title)}</strong>
+      <p>${esc(item.batch)} · ${open.has(item.id)?'Due':'Deadline passed'} ${esc(new Date(item.due_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:insights.zone}))}</p></div>
+      ${role==='student'&&open.has(item.id)?button('Open assignment','family-work',{id:item.id}):actionLink('View work','learning')}</div>`).join(''):'<p>No homework due. Open Learning to see past work and results.</p>'}
+    </section>`;
+}
+
 export function portalView(state, data) {
   const selected = data.children.find(row => row.id === data.selectedId) || data.children[0];
   const childControl = data.children.length > 1 ? `<label class="month-control"><span class="sr-only">Student</span><select data-change="child">${options(data.children, selected.id)}</select></label>` : '';
   if (!selected) return `${heading('Learning portal', 'Your institute manages account links.')}<section class="panel">${empty('No student profile is linked to this account.', 'users')}</section>`;
   const due = selected.invoices.reduce((sum, row) => sum + row.amount_paise - row.paid_paise - row.credit_paise, 0);
   return `${heading(state.session.user.role === 'parent' ? 'Family portal' : 'Learning portal', 'Your classes, attendance and fee history.', childControl)}
-  <section class="hero portal-hero"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name||'General account')} · ${esc(selected.number)}</span><h2>${esc(selected.name)}</h2>
-    <p>${esc(state.session.institute.name)}</p></div>${heroArt()}</section>
+  <section class="hero portal-hero"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name||'General account')} · ${esc(selected.batches||'Awaiting batch assignment')}</span><h2>${esc(selected.name)}</h2>
+    <p>${esc(state.session.institute.name)}</p>${button('Student ID card','family-id',{id:selected.id})}</div>${heroArt()}</section>
+  ${coursePanel(selected,data.insights,state.session.user.role)}
   ${registerPanel(state,selected)}${familyView(data.insights,selected,state.session.user.role)}
   <div class="summary-strip"><div><small>Upcoming classes</small><strong>${selected.schedule.filter(row => row.status === 'scheduled').length}</strong></div><div><small>Recent attendance</small><strong>${selected.rate === null ? '—' : selected.rate + '%'}</strong></div><div><small>Outstanding fees</small><strong>${currency(due)}</strong></div></div>
-  <div class="dashboard-grid"><section class="panel">${subhead('Upcoming classes', 'Next 30 days')}
-    ${table(['Date', 'Class', 'Starts', 'Room', 'Status'], selected.schedule.map(row => [esc(dt(row.date)), esc(row.batch), esc(shortTime(row.starts)), text(row.room), status(row.status)]), 'No upcoming classes.')}
+  <div class="dashboard-grid"><section id="class-routine" tabindex="-1" class="panel">${subhead('Class routine', 'Next 30 days')}
+    ${table(['Date', 'Subject and batch', 'Time', 'Room', 'Status'], selected.schedule.map(row => [esc(dt(row.date)), esc([row.subject,row.batch,row.label].filter(Boolean).join(' · ')), esc(shortTime(row.starts)+' – '+shortTime(row.ends)), text(row.room), status(row.status)]), 'No upcoming classes.')}
   </section><section class="panel">${subhead('Latest announcements', '', actionLink('View all', 'notices'))}
     ${data.notices.length ? `<div class="activity-list">${data.notices.slice(0, 4).map(row => `<div>${icon('bell', 17)}<span><strong>${esc(row.title)}</strong><small>${esc(row.body)}</small></span></div>`).join('')}</div>` : empty('No announcements yet.')}</section></div>
   <section class="panel">${subhead('Attendance history', 'Current month and previous two months')}

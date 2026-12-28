@@ -1,4 +1,4 @@
-import {button,esc,field,initials,table} from './ui.js';
+import {esc,field,initials,table} from './ui.js';
 
 const photoPath=id=>'/api/students/'+encodeURIComponent(id)+'/photo';
 export const portrait=p=>p.has_photo
@@ -12,7 +12,7 @@ export function idCard(p,institute){
     <div class="scholar-body">
       <img src="${logo}" class="id-seal" aria-hidden="true" alt="">
       <div class="scholar-name">${portrait(p)}<div><h3>${esc(p.name)}</h3>
-        <small>Student ID · User ID</small><strong>${esc(p.number)}</strong></div></div>
+        <small>Enrolled batches</small><strong>${esc(p.batches||'Awaiting assignment')}</strong></div></div>
       <div class="scholar-facts"><div><small>Class</small>${esc(p.class_name||'Unassigned')}</div>
         <div><small>Academic session</small>${esc(p.session||'Unassigned')}</div></div>
     </div>
@@ -63,7 +63,7 @@ export function registerPanel(state,child){
   return `<section class="panel academic-desk">
     <header><div><h2>${owner?'Academic register':'Weekly progress'}</h2>
     <p>${owner?'Review the institute or choose a student and batch. The workbook includes attendance, classes and assessment results.':'Choose any date to see the Monday–Sunday week for '+esc(child.name)+'.'}</p></div>
-    ${owner?'<a class="button secondary" href="/api/academic-register.xlsx?period=all">Full academic report ↓</a>':button('Student ID card','family-id',{id:child.id})}</header>
+    ${owner?'<a class="button secondary" href="/api/academic-register.xlsx?period=all">Full academic report ↓</a>':''}</header>
     <form id="academic-filter">
     ${owner?field('Period','period',{rows:periods,value:'monthly'}):'<input type="hidden" name="period" value="weekly"><input type="hidden" name="student" value="'+esc(child.id)+'">'}
     ${field(owner?'Date in period':'Date in week','date',{type:'date',value:state.session.today})}

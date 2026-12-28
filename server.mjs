@@ -34,7 +34,7 @@ import {passport,plan,finish} from './src/passport.mjs';
 import {uploadImage} from './src/editorial-media.mjs';
 import {library as websiteLibrary,savePage,history,enquire,kinds} from './src/editorial.mjs';
 import { syllabusLibrary } from './src/syllabuses.mjs';
-import { importSyllabus } from './src/syllabus-import.mjs';
+import { importSyllabus, syllabusBudget } from './src/syllabus-import.mjs';
 import * as learning from './src/learning.mjs';
 import { isDemo, startMaintenance, validateProduction,archivedReports,archivedReportPath } from './src/operations.mjs';
 import { addDays, check, date, HttpError } from './src/validation.mjs';
@@ -117,7 +117,7 @@ async function body(req,limit=128*1024) {
   return value;
 }
 
-const route = (method, path, roles, operate) => ({ method, path, roles, operate });
+const route = (method, path, roles, operate, bodyLimit) => ({ method, path, roles, operate, bodyLimit });
 const routes = [
   route('GET', /^\/api\/registrations$/, owner, ({s,a})=>reg.desk(s,a)),
   route('GET', /^\/api\/my-registration$/, ['student'], ({s,a})=>reg.studentHome(s,a)),
@@ -129,7 +129,7 @@ const routes = [
   route('PATCH', /^\/api\/batches\/([\w-]+)$/, owner, ({s,a,b,id})=>core.saveBatch(s,a,b,id)),
   route('POST', /^\/api\/demo-bookings\/([\w-]+)$/,owner,({s,a,id,b})=>intake.bookingDecision(s,a,id,b)),
   route('POST', /^\/api\/web-settings$/,owner,({s,a,b})=>intake.setupWeb(s,a,b)),
-  route('POST', /^\/api\/programme-publications\/([\w-]+)$/,owner,({s,a,id,b})=>intake.publishProgramme(s,a,id,b)),
+  route('POST', /^\/api\/programme-publications\/([\w-]+)$/,owner,({s,a,id,b})=>intake.publishProgramme(s,a,id,b), syllabusBudget),
   route('GET', /^\/api\/library-activity$/,null,({s,a})=>notebook(s,a)),
   route('POST', /^\/api\/library-activity$/,null,({s,a,b})=>notebook(s,a,b)),
   route('POST', /^\/api\/lab-reflections$/,['student'],({s,a,b})=>saveReflection(s,a,b)),
@@ -153,11 +153,19 @@ const routes = [
   route('POST', /^\/api\/editorial$/,owner,({s,a,b})=>savePage(s,a,b)),
   route('GET', /^\/api\/editorial\/([a-z0-9-]+)$/,owner,({s,a,id})=>history(s,a,id)),
   route('POST', /^\/api\/enquiries\/([\w-]+)$/,owner,({s,a,id,b})=>{check(['New','In progress','Closed'].includes(b.status),'Invalid enquiry status');check(s.run('UPDATE website_enquiries SET status=? WHERE tenant=? AND id=?',b.status,a.tenant,id).changes,'Enquiry unavailable',404);return {ok:true};}),
-  route('GET', /^\/api\/syllabuses$/, ['owner'], ({s,a}) => s.all(`SELECT p.id,p.state_name,p.content,b.name AS batch,c.name AS board FROM public_syllabuses p
+  route('GET', /^\/api\/syllabuses$/, ['owner'], ({s,a,q}) => s.all(`SELECT p.id,p.batch_id,p.state_name,${q.has('summary')?'':'p.content,'}b.name AS batch,c.name AS board,
+      level.name AS class_name,sub.name AS subject FROM public_syllabuses p
     JOIN batches b ON (p.tenant,p.batch_id)=(b.tenant,b.id) JOIN catalogue c ON (p.tenant,p.board_id)=(c.tenant,c.id)
+    LEFT JOIN catalogue level ON (level.tenant,level.id)=(b.tenant,b.class_id)
+    LEFT JOIN catalogue sub ON (sub.tenant,sub.id)=(b.tenant,b.subject_id)
     WHERE p.tenant=? ORDER BY b.name,c.name,p.state_name`,a.tenant)),
-  route('POST', /^\/api\/syllabuses$/, ['owner'], ({s,a,b}) => savePublication(s,a,b)),
-  route('PATCH', /^\/api\/syllabuses\/([\w-]+)$/, ['owner'], ({s,a,b,id}) => savePublication(s,a,b,id)),
+  route('GET', /^\/api\/syllabuses\/([\w-]+)$/, ['owner'], ({s,a,id}) => {
+    const row=s.one('SELECT content FROM public_syllabuses WHERE tenant=? AND id=?',a.tenant,id);
+    check(row,'Publication unavailable.',404);
+    return row;
+  }),
+  route('POST', /^\/api\/syllabuses$/, ['owner'], ({s,a,b}) => savePublication(s,a,b), syllabusBudget),
+  route('PATCH', /^\/api\/syllabuses\/([\w-]+)$/, ['owner'], ({s,a,b,id}) => savePublication(s,a,b,id), syllabusBudget),
   route('POST', /^\/api\/syllabuses\/([\w-]+)\/withdraw$/, ['owner'], ({s,a,id}) => withdrawPublication(s,a,id)),
   route('GET', /^\/api\/finance-archives$/,finance,({archiveDir})=>archivedReports(archiveDir)),
   route('GET', /^\/api\/finance-archives\/(\d{4}-\d{2})\.csv$/,finance,({archiveDir,id,res})=>
@@ -443,7 +451,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       if(path==='/api/editorial-image' && req.method==='POST')return json(res,await uploadImage(store,a,req,url),201);
       if (path === '/api/syllabuses/import' && req.method === 'POST') {
         check(a.role === 'owner', 'Only the educator owner can import a syllabus.', 403);
-        return json(res, await importSyllabus(req));
+        return json(res, await importSyllabus(req,false,true));
       }
       const item = routes.find(row => row.method === req.method && row.path.test(path));
       check(item, 'Page not found.', 404);
@@ -459,7 +467,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       };
       const result = await item.operate({
         s: store, a, res, q, id, extra, dates, archiveDir, month: q.get('month') || day.slice(0, 7),
-        b: ['POST', 'PATCH'].includes(req.method) ? await body(req,path==='/api/editorial'?512*1024:128*1024) : {},
+        b: ['POST', 'PATCH'].includes(req.method) ? await body(req,path==='/api/editorial'?512*1024:item.bodyLimit?.()) : {},
       });
       if (!res.writableEnded) return json(res, result);
     } catch (error) {

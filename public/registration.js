@@ -54,6 +54,7 @@ export function accountsView(s){
       return `<article class="reg-row" data-tags="${tags.join('|')}" data-name="${esc(r.name)}" data-when="${esc(r.when)}">
         <div class="reg-title">${isOwner&&(open||st)?`<input type="checkbox" data-kind="${open?'account':'enrol'}" aria-label="Select ${esc(r.name)}" value="${esc(r.id)}">`:''}
         <div><strong>${esc(r.name)}</strong><small>${esc(r.email||'No email yet')} · ${dt(r.when)}</small></div>${status(r.label)}</div>
+        <small>Academic session · ${esc(st?.session||a?.session||'To be confirmed')}</small>
         <div class="reg-pills">${r.items.map(x=>`<span>${esc(x.name)} · ${esc(x.status)}</span>`).join('')||'<small>No subject selected</small>'}</div>
         ${st?`<small>${esc(r.courses.map(b=>b.name||('Unnamed batch #'+b.id)).join(' · ')||'No batch assigned')}</small>`:''}
         <div class="reg-tools">
@@ -85,7 +86,7 @@ export const settingsPanel=()=>`<section class="panel reg-section"><h2>Registrat
 export function personal(s){
   const d=s.personal;
   return `<section class="panel reg-section"><h2>My registration</h2><p>${esc(d.profile.stage||'Account approved')} · ${esc(d.profile.name)} · ${esc(s.session.user.email)}</p>
-  <p>${esc([d.profile.school_name,...d.catalogue.filter(c=>[d.profile.class_id,d.profile.board_id].includes(c.id)).map(x=>x.name)].filter(Boolean).join(' · ')||'Academic details can be added later.')}</p><div class="reg-pills">${d.requests.map(x=>`<span>${esc(x.name)} · ${esc(x.status)}</span>`).join('')||'Choose subjects when you’re ready.'}</div>
+  <p>${esc([d.profile.school_name,...d.catalogue.filter(c=>[d.profile.class_id,d.profile.board_id,d.profile.session_id].includes(c.id)).map(x=>x.name)].filter(Boolean).join(' · ')||'Academic details can be added later.')}</p><div class="reg-pills">${d.requests.map(x=>`<span>${esc(x.name)} · ${esc(x.status)}</span>`).join('')||'Choose subjects when you’re ready.'}</div>
   <div class="reg-tools">${button('Request subjects','reg-request',{type:'primary'})}<a href="/courses">Courses</a><a href="/library">Syllabus library</a><a href="/free-study-material">Free materials</a>${nav('Announcements','notices')}${button('Account settings','reg-personal')}</div>
   <details><summary>Recent updates</summary>${d.updates.map(x=>`<p>${esc(x.event)} · ${dt(x.created_at)}</p>`).join('')}</details></section>`;
 }

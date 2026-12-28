@@ -17,6 +17,15 @@ export function str(value, label, { optional = false, max = 150 } = {}) {
   return text;
 }
 
+// Syllabuses are documents. Bound the request in bytes at the HTTP boundary.
+export function syllabusText(value, optional = false) {
+  if (optional && value == null) return '';
+  check(typeof value === 'string', 'The syllabus must be text.');
+  const text = value.trim();
+  check((optional || text.length > 0) && !text.includes('\0'), 'Enter valid syllabus text.');
+  return text;
+}
+
 export function choice(value, choices, label) {
   check(choices.includes(value), `Choose a valid ${label.toLowerCase()}.`);
   return value;

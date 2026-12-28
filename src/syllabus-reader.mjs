@@ -3,7 +3,6 @@ import WordExtractor from 'word-extractor';
 import yauzl from 'yauzl';
 
 // The upload handler runs each parser in a short-lived, memory-limited process.
-const limit = 30000;
 function rejectDocument(code) { throw Object.assign(new Error(),{exitCode:code}); }
 
 async function readPdf(bytes) {
@@ -11,14 +10,11 @@ async function readPdf(bytes) {
   try {
     if (pdf.numPages > 250) rejectDocument(5);
     const pages = [];
-    let length = 0;
     for (let n=1; n<=pdf.numPages; n++) {
       const page = await pdf.getPage(n);
       const {items} = await page.getTextContent();
       const lines = items.filter(item => typeof item.str === 'string').map(item => item.str + (item.hasEOL ? '\n' : ' '));
       const text = lines.join('').trim();
-      length += text.length;
-      if (length > limit) rejectDocument(4);
       if (text) pages.push(text);
       page.cleanup();
     }
@@ -63,6 +59,5 @@ try {
   const result = format === 'pdf' ? await readPdf(bytes) : await readWord(bytes,format);
   const text = result.replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').trim();
   if (!text) rejectDocument(3);
-  if (text.length > limit) rejectDocument(4);
   process.stdout.write(JSON.stringify(text));
 } catch (error) { process.exitCode = error.exitCode || 2; }

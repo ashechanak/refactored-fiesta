@@ -1,5 +1,20 @@
 # Aptilore verification | 28 December 2026
 
+## Student courses and registration · schema 030 · local
+
+All 101 Node tests, the Chrome workflow and the local build passed. All accounts and test records were fictional.
+
+- Chrome imported a 5,519,974-byte DOCX through the owner form, selected a batch, checked its class and subject, published it and reopened it for editing. The HTTP test imported a separate 5,521,930-byte DOCX with 5,520,880 characters and verified its text through editing and public reading. The PDF test covered 15 pages.
+- Staff admission retained the chosen session. An additional session could be created, approved and changed without automatically assigning one to a general account. Public applications selected 2027–2028. The first-visit popup displayed that intake.
+- Student and linked parent cards opened. The student print handler copied the batch to the printable card and invoked a test substitute for the print dialog. No physical print or operating-system PDF save was performed. Mobile screens were checked at widths of 320, 390 and 430 pixels.
+- The student opened the course syllabus, reached the scheduled timetable and submitted homework. Tests covered multiple enrolled subjects, board matching, rollback of invalid publication, access controls, edits and withdrawal. Migration rehearsals retained existing student numbers, sessions and published text, avoided a duplicate 2027-28 term and added the new choice in an empty session list.
+
+No production deployment or customer database migration was performed.
+
+## Long syllabuses · fictional data only
+
+All 98 tests passed on Node 24. The local Chrome workflow imported a 276,044-character DOCX, checked the unbounded textarea, published with an edit and confirmed the complete text on the public page. The HTTP tests also read a 15-page PDF above 30,000 characters, combined both texts, checked multilingual edits and HTML escaping, and confirmed the smaller request ceiling on unrelated operations. The migration rehearsal preserved both editions exactly, retained uniqueness, foreign keys and nonempty validation, and reopened a new long syllabus successfully. The production build passed locally. No live migration or deployment took place.
+
 ## Pre-deployment verification
 
 The encrypted backup of schema 026 passed an independent, in-memory restore. Both approved migrations were rehearsed privately on that copy. All prior application table values matched with the intended AP number mapping. SQLite integrity, foreign keys, active owner and historical database checks passed. Temporary key removal was verified.

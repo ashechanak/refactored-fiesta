@@ -190,7 +190,7 @@ async function render() {
     if(page==='projects')data=await api('/api/projects');
     if (page === 'passport') data=await api('/api/passport');
     if (page === 'editorial') data=await api('/api/editorial');
-    if (page === 'settings') data = await api('/api/syllabuses');
+    if (page === 'settings') data = await api('/api/syllabuses?summary');
     if(page==='reports' && ['owner','administrator','accountant'].includes(state.session.user.role)) data=await api('/api/finance-archives');
     if (page === 'timetable' || page === 'attendance') {
       auxiliary = page === 'attendance' ? monthRange(state.month) : calendarRange();
@@ -268,6 +268,7 @@ async function admissionDialog(id) {
       field('Class', 'classId', { rows: catalogue('class'), value: row?.class_id, required:false, placeholder: 'Select class' }),
       field('Educational board', 'boardId', { rows: catalogue('board'), value: row?.board_id, required:false, placeholder: 'Select board' }),
       field('Academic session', 'sessionId', { rows: catalogue('session'), value: row?.session_id, required:false, placeholder: 'To be confirmed' }),
+      office()?field('Or add a new academic session','newSession',{required:false,placeholder:'e.g. 2028–2029',maxlength:80}):'',
       field('Subject batch', 'batchId', { rows: [], required:false, placeholder: 'Choose a scheduled batch' }),
       field('Requested subject','subjectId',{rows:catalogue('subject'),value:row?.subject_id,placeholder:'Select subject'}),
       field('Parent consent recorded', 'consent', { type: 'checkbox', value: row?.consent, wide: true })),
@@ -285,6 +286,7 @@ function admissionDetail(id) {
   const detail = `<div class="reg-pills">${asks.map(x=>'<span>'+esc(x.name)+' · '+esc(x.status)+'</span>').join('')||'No subject selected'}</div>${office()&&row.status!=='rejected'?button('Manage subjects','reg-subjects',{id:row.student_id||row.id}):''}<dl class="detail-grid"><div><dt>School name</dt><dd>${esc(row.school_name || 'Not recorded')}</dd></div>
     <div><dt>Parent’s name</dt><dd>${esc(row.guardian)}</dd></div><div><dt>Parent’s phone number</dt><dd>${esc(row.guardian_phone)}</dd></div>
     <div><dt>Class and board</dt><dd>${esc(row.class_name||'Class undecided')} · ${esc(row.board||'Board undecided')}</dd></div><div><dt>Account</dt><dd>${row.prepared?'Sign-in details supplied':row.status==='approved'?'Approved':'Login can be set up later'}</dd></div>
+    <div><dt>Academic session</dt><dd>${esc(row.session||'To be confirmed')}</dd></div>
     <div><dt>Batch</dt><dd>${esc(row.batch || 'Awaiting assignment')}</dd></div>
     <div><dt>Consent</dt><dd>${row.consent ? 'Recorded' : 'Pending'}</dd></div><div><dt>Status</dt><dd>${esc(row.stage||row.status)}</dd></div><div><dt>Academic requirements</dt><dd>${esc(row.requirements||'None supplied')}</dd></div><div><dt>Consultation</dt><dd>${esc(row.consultation?.replace('T',' ')||'Unscheduled')}</dd></div></dl>
     ${row.note ? `<p class="info-line">${esc(row.note)}</p>` : ''}`;
@@ -303,7 +305,7 @@ function admissionDetail(id) {
     &&(!row.class_id||batch.class_id===row.class_id)&&(!row.session_id||!batch.session_id||batch.session_id===row.session_id)
     &&(!asks.some(x=>x.subject_id)||asks.some(x=>x.subject_id===batch.subject_id&&!['Withdrawn','Rejected','Completed'].includes(x.status)))&&offersBatchForBoard(row.board,batch));
   const assignment=eligible.length?field('Batch · only for enrolment','batchId',{rows:eligible,placeholder:'Assign later',value:row.batch_id,required:false,wide:true}):'<p class="info-line wide">You can approve this account without a batch.</p>';
-  showDialog(row.name,'Review admission application',detail + formGrid(assignment,registration.confirmChecks(state.reg.rules),
+  showDialog(row.name,'Review admission application',detail + formGrid(field('Academic session','sessionId',{rows:catalogue('session'),value:row.session_id,required:false,placeholder:'Use existing or batch session'}),assignment,registration.confirmChecks(state.reg.rules),
     field('Decision', 'status', { rows: [['pending','Keep pending'],['account','Approve account only'],['approved','Approve and enrol in batch'],['correction','Request corrections'],['rejected','Reject application'],['Consultation scheduled','Schedule consultation'],['Waitlisted','Waitlist']], wide: true }),
     !row.prepared&&state.session.user.role==='owner'?'<details class="wide"><summary>Set up sign-in now (optional)</summary><p>For approval only. Leave blank to create access later.</p>'+field('Sign-in email','email',{type:'email',value:row.email,required:false})+field('Initial password · 6–20 characters, upper and lower case, number and symbol, no spaces','password',{type:'password',required:false,maxlength:20})+'</details>':'',
     field('Consultation time in academy time zone','consultation',{type:'datetime-local',value:row.consultation,required:false,wide:true}),
@@ -433,7 +435,8 @@ function bindSyllabusUpload(form,path='/api/syllabuses/import',content=form.elem
     modal.addEventListener('close',abort,{once:true});
     try {
       if (!Object.hasOwn(types,extension)) throw new Error('Choose a PDF, DOC or DOCX file.');
-      if (!file.size || file.size > 5 * 1024 * 1024) throw new Error('Choose a non-empty document of 5 MB or less.');
+      if (!file.size) throw new Error('Choose a non-empty document.');
+      if (path!=='/api/syllabuses/import' && file.size > 5 * 1024 * 1024) throw new Error('Choose a non-empty document of 5 MB or less.');
       form.dataset.importing = 'true';
       picker.disabled = publish.disabled = true;
       status.textContent = 'Reading the document…';
@@ -442,7 +445,7 @@ function bindSyllabusUpload(form,path='/api/syllabuses/import',content=form.elem
       if (!response.ok) throw new Error(result.error || 'Document import failed.');
       if (!form.isConnected) return;
       const draft = content.value ? content.value.trimEnd() + '\n\n' + result.text : result.text;
-      if (draft.length > content.maxLength) throw new Error('The combined draft exceeds the field limit. Shorten it and upload again.');
+      if (content.maxLength >= 0 && draft.length > content.maxLength) throw new Error('The combined draft exceeds the field limit. Shorten it and upload again.');
       content.value = draft;
       content.dispatchEvent(new Event('input',{bubbles:true}));
       status.textContent = 'Text imported. Review your draft before publishing.';
@@ -466,7 +469,7 @@ async function handle(action, id) {
     location.hash='registrations';return;
   }
   if(action.startsWith('reg-'))return registration.action(action,id,{state,api,notice,showDialog});
-  if(action.startsWith('family-'))return familyAction(action,id,{state,api,showDialog,notice,render});
+  if(action!=='family-id' && action.startsWith('family-'))return familyAction(action,id,{state,api,showDialog,notice,render});
   if(action==='classnote-new')return classroomAction(id,{state,api,showDialog,notice});
   if(action.startsWith('project-'))return projectAction(action,id,{state,api,showDialog,notice});
   if(action.startsWith('passport-')) return passportAction(action,id,{state,api,showDialog,notice,render,bindSyllabusUpload});
@@ -524,10 +527,15 @@ async function handle(action, id) {
   if(action==='held-class')return confirmAction('Mark class conducted','Confirm that this session took place. Its schedule will be locked. Attendance can still be recorded.','Mark conducted',async()=>{
     await api('/api/schedule/'+id+'/conducted','POST');notice('Class marked conducted.');
   });
+  if(action==='show-routine'){
+    const routine=document.querySelector('#class-routine');
+    routine?.focus({preventScroll:true});
+    routine?.scrollIntoView({block:'start'});return;
+  }
   if(action==='family-id'){
     const child=state.data.children.find(p=>p.id===id);
     if(!child)return;
-    showDialog('Student identity card',child.number,idCard(child,state.session.institute),{footer:button('Close','close')+button('Print / Save as PDF','print',{type:'primary'})});
+    showDialog('Student identity card',child.name,idCard(child,state.session.institute),{footer:button('Close','close')+button('Print / Save as PDF','print',{type:'primary'})});
     modal.dataset.printable='true';return;
   }
   if(action==='student-photo'&&office())return photoEditor(selected(state.directory.students,id),showDialog,notice,()=>handle('student-profile',id));
@@ -543,7 +551,7 @@ async function handle(action, id) {
       <img src="${esc(institute.logo_url || '/icon.svg')}" width="44" height="44" alt=""><div><h2>${esc(institute.name)}</h2>
       <p>Student admission profile</p></div></div><div class="scholar-name profile-portrait">${state.session.user.role==='receptionist'?'':portrait(student)}<h3>${esc(student.name)}</h3></div><dl class="detail-grid">
       ${details.map(([key,value])=>`<div><dt>${esc(key)}</dt><dd>${esc(value || '—')}</dd></div>`).join('')}</dl></article>`;
-    showDialog(card ? 'Student identity card' : 'Student profile', student.number, doc, {wide:!card,footer:
+    showDialog(card ? 'Student identity card' : 'Student profile', card ? student.name : student.number, doc, {wide:!card,footer:
       (!card&&office()?button(student.has_photo?'Replace photo':'Upload photo','student-photo',{id}):'')+
       button(card ? 'Profile' : 'ID card',card ? 'student-profile' : 'student-card',{id}) +
       button('Print / Save as PDF','print',{symbol:'print',type:'primary'})});
@@ -606,29 +614,51 @@ async function handle(action, id) {
   { pausable:true, label: 'Publish notice', submit: async data => { await api('/api/notices', 'POST', data); notice('In-app notice published.'); } });
   if (action === 'publish-syllabus') {
     const current = state.data?.find(p => p.id === id);
+    if(id && !current)throw Error('Publication unavailable.');
+    const draft=current?await api('/api/syllabuses/'+encodeURIComponent(current.id)):null;
     const selection = current ? [] : [
-      field('Subject batch','batchId',{rows:state.directory.batches,placeholder:'Select batch'}),
+      field('Subject batch','batchId',{rows:state.directory.batches.filter(b=>b.active&&(!b.ends_on||b.ends_on>=state.session.today)),placeholder:'Select batch'}),
+      field('Class','classId',{rows:catalogue('class'),placeholder:'Select class'}),
+      field('Subject','subjectId',{rows:catalogue('subject'),placeholder:'Select subject'}),
+      '<p class="wide" id="course-hint" role="status"></p>',
       field('Educational board','boardId',{rows:catalogue('board'),placeholder:'Select board'}),
       field('State board name','stateName',{required:false,maxlength:100,wide:true}),
     ];
-    showDialog(current ? 'Edit public syllabus' : 'Publish a syllabus',current ? [current.batch,current.board,current.state_name].filter(Boolean).join(' · ') : 'Students will see this syllabus in Find your class.',
+    showDialog(current ? 'Edit public syllabus' : 'Publish a syllabus',current ? [current.batch,current.class_name,current.subject,current.board,current.state_name].filter(Boolean).join(' · ') : 'Students will see this syllabus in Find your class.',
       formGrid(...selection,
         '<label class="field wide"><span>Upload syllabus document</span><input type="file" data-syllabus-upload accept=".pdf,.doc,.docx" aria-describedby="syllabus-import-status"></label>',
-        '<p class="wide" id="syllabus-import-status" role="status">PDF, DOC or DOCX, up to 5 MB. Imported text is added to your draft for review.</p>',
-        field('Full syllabus','content',{type:'textarea',wide:true,maxlength:30000,value:current?.content || ''})),
+        '<p class="wide" id="syllabus-import-status" role="status">PDF, DOC or DOCX. Imported text is added to your draft for review.</p>',
+        field('Full syllabus','content',{type:'textarea',wide:true,value:draft?.content || ''})),
       {wide:true,label:'Publish syllabus',submit:async data => {
+        if(!current){
+          const fields=modal.querySelector('form').elements;
+          data.classId=fields.classId.value;data.subjectId=fields.subjectId.value;
+        }
         await api('/api/syllabuses' + (current ? '/' + current.id : ''),current ? 'PATCH' : 'POST',data);
         notice('Course syllabus published.');
       }});
     bindSyllabusUpload(modal.querySelector('form'));
     if (!current) {
-      const {boardId,stateName} = modal.querySelector('form').elements;
+      const {boardId,stateName,batchId,classId,subjectId} = modal.querySelector('form').elements;
+      const updateCourse=()=>{
+        const batch=state.directory.batches.find(b=>b.id===batchId.value);
+        for(const [field,key] of [[classId,'class_id'],[subjectId,'subject_id']]){
+          field.value=batch?.[key]||'';
+          field.disabled=!!batch?.[key];
+        }
+        modal.querySelector('#course-hint').textContent=!batch?'Choose a batch to see its class and subject.':
+          !batch.class_id||!batch.subject_id?'Publishing will save the missing details to this batch and its enrolled students.':
+          [batch.session,'Students enrolled in this batch will see the matching board syllabus.'].filter(Boolean).join(' · ');
+        if(batch?.board_id) boardId.value=batch.board_id;
+        updateState();
+      };
+      batchId.addEventListener('change',updateCourse);
       const updateState = () => {
         stateName.required = boardId.selectedOptions[0]?.textContent === 'Other state boards';
         stateName.closest('label').hidden = !stateName.required;
       };
       boardId.addEventListener('change',updateState);
-      updateState();
+      updateCourse();
     }
     return;
   }

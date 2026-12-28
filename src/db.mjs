@@ -53,7 +53,15 @@ export function openStore(path = process.env.VEDZORA_DB || 'data/vedzora.sqlite'
             AND type IN ('trigger','index') AND sql IS NOT NULL LIMIT 1`)){
           throw Error('Review custom schema objects before migrating registration');
         }
+        const syllabusMigration = file === '029_long_syllabuses.sql';
+        if (syllabusMigration && store.one("SELECT 1 FROM sqlite_schema WHERE tbl_name='public_syllabuses' AND type IN ('trigger','index') AND sql IS NOT NULL LIMIT 1")) {
+          throw Error('Review custom schema objects before migrating syllabuses');
+        }
+        const syllabusCount = () => store.one('SELECT count(*) n FROM public_syllabuses').n;
+        const previousCount = syllabusMigration && syllabusCount();
         db.exec(readFileSync(new URL(file, migrations), 'utf8'));
+        if (syllabusMigration && (previousCount !== syllabusCount() || store.one('PRAGMA foreign_key_check') ||
+            store.one('PRAGMA integrity_check').integrity_check !== 'ok')) throw Error('Syllabus migration verification failed');
         if (rebuild && (before.join() !== counts().join() || store.one('PRAGMA foreign_key_check') ||
             store.one('PRAGMA integrity_check').integrity_check !== 'ok')) throw Error('Registration migration verification failed');
         store.run('INSERT INTO schema_migrations VALUES (?)', file);

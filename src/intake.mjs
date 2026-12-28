@@ -1,7 +1,7 @@
 import * as reg from './registration.mjs';
 import {createHash,randomBytes} from 'node:crypto';
 import {audit,localDate,saveAdmission,reviewAdmission} from './core.mjs';
-import {check,str,choice,whole,date,time,email,paise} from './validation.mjs';
+import {check,str,syllabusText,choice,whole,date,time,email,paise} from './validation.mjs';
 import {enquire} from './editorial.mjs';
 import {toolNames,programmeTypes} from '../public/academy-options.js';
 
@@ -158,7 +158,8 @@ export function publishProgramme(s,a,id,b){
   check((batch.revision||0)===Number(b.revision),'This programme was changed. Reopen it.',409);
   const mode=choice(b.mode,['Online','Offline','Hybrid'],'learning mode');
   const category=choice(b.category,programmeTypes,'programme type');
-  const fields=['objectives','schedule','syllabus'].map(key=>str(b[key],key,{max:key==='syllabus'?20000:800,optional:!live}));
+  const fields=['objectives','schedule','syllabus'].map(key=>
+    key==='syllabus'?syllabusText(b[key],!live):str(b[key],key,{max:800,optional:!live}));
   check(!live||b.consent===true,'Confirm permission to publish these details.');
   check(!live||batch.educator,'Assign an active educator to this batch before publishing.');
   if(b.fee!==undefined||b.capacity!==undefined){

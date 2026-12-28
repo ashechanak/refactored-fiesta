@@ -1,5 +1,13 @@
 # Aptilore | 28 December 2026
 
+## Student courses and syllabuses · local only
+
+Release candidate 030 includes migration 029 for long syllabuses and 030 for the 2027–2028 intake and student syllabus view. The view joins each student’s current enrolments to publications by institute, batch and board. It avoids storing duplicate text. Staff can set a session during registration and approval. Cards show batch names. My subjects links to the syllabus, class routine and homework.
+
+This replaces the earlier local upload settings. The syllabus route uses available memory instead of a fixed file size or text length. The PDF page count, Word archive expansion, parser process, resource and timeout safeguards remain. Other uploads keep their own restrictions.
+
+The owner deferred deployment. Production remains on schema 028. Automatic updates and hosting rehearsals are separate. A later release needs explicit approval, a fresh verified backup and a zero-cost check.
+
 ## Academic register · approved for release
 
 This release includes two migrations. Version 027 allows partial and blank active batches. Version 028 maps prior student numbers to AP, preserves the private number history and adds student photos and class confirmations. Both sidebar entries open Overview. The owner and linked family accounts have different report permissions. The sample workbook uses only demo records.

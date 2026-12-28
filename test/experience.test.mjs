@@ -76,10 +76,10 @@ test('Publish a confirmed programme, revise future rates and protect application
  const b={name:'Synthetic applicant',guardian:'Synthetic family',guardianPhone:'0000000033',classId:'ix',schoolName:'Example School',boardId:'cbse',batchId:batch.id,consent:true,requirements:'Revision'};
  assert.equal(programmes(s,tenant,false).length,0);
  assert.throws(()=>publicApplication(s,tenant,b,false),/published batch/);
- const details={category:'Secondary Education',mode:'Online',schedule:'Saturdays',objectives:'Properties of triangles',syllabus:'Congruence',live:true,revision:0,consent:true,fee:'200.25',capacity:100};
+ const details={category:'Secondary Education',mode:'Online',schedule:'Saturdays',objectives:'Properties of triangles',syllabus:'Congruence '.repeat(4000).trim(),live:true,revision:0,consent:true,fee:'200.25',capacity:100};
  assert.throws(()=>publishProgramme(s,a,batch.id,details),/Confirm/);
  publishProgramme(s,a,batch.id,{...details,confirmTerms:true});
- const live=programmes(s,tenant,false)[0];assert.equal(live.fee_paise,20025);assert.equal(live.capacity,100);
+ const live=programmes(s,tenant,false)[0];assert.equal(live.syllabus,details.syllabus);assert.equal(live.fee_paise,20025);assert.equal(live.capacity,100);
  assert.throws(()=>publishProgramme(s,a,batch.id,details),/changed/);
  const {reference}=publicApplication(s,tenant,b,false);
  assert.match(reference,/^AP-[A-F0-9]{32}$/);

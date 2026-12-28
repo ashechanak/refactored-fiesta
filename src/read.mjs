@@ -13,7 +13,7 @@ export function directory(store, actor) {
   const students = store.all(`SELECT s.id,s.number,s.name,s.status,
     ${actor.role==="receptionist"?"0 AND ":""}EXISTS(SELECT 1 FROM student_photos ph WHERE ph.tenant=s.tenant AND ph.student_id=s.id) AS has_photo,s.class_id,s.board_id,s.session_id,s.admitted_on,
     c.name AS class_name,v.name AS board,q.name AS session,
-    (SELECT group_concat(b.name,', ') FROM enrolments e JOIN batches b ON (b.tenant,b.id)=(e.tenant,e.batch_id)
+    (SELECT group_concat(coalesce(nullif(b.name,''),'Unnamed batch'),', ' ORDER BY b.name) FROM enrolments e JOIN batches b ON (b.tenant,b.id)=(e.tenant,e.batch_id)
       WHERE e.tenant=s.tenant AND e.student_id=s.id AND e.ends_on IS NULL ${batchScope}) AS batches
     ${staff ? ',s.email,s.guardian,s.guardian_phone,s.school_name' : ''}
     ${actor.role === 'owner' ? ',s.user_id,s.user_id IS NOT NULL AS has_login' : ''}
@@ -26,7 +26,8 @@ export function directory(store, actor) {
     LEFT JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.subject_id) LEFT JOIN catalogue r ON (r.tenant,r.id)=(b.tenant,b.branch_id)
     LEFT JOIN catalogue q ON (q.tenant,q.id)=(b.tenant,b.session_id) LEFT JOIN users u ON (u.tenant,u.id)=(b.tenant,b.teacher_id)
     WHERE b.tenant=? ${batchScope} ORDER BY b.name`, actor.tenant, ...(batchScope ? [actor.id] : []));
-  const applications = staff ? store.all(`SELECT a.*,EXISTS(SELECT 1 FROM signup_secrets z WHERE z.tenant=a.tenant AND z.application=a.id) AS prepared, c.name AS class_name,b.name AS batch,q.name AS subject,v.name AS board FROM admissions a
+  const applications = staff ? store.all(`SELECT a.*,EXISTS(SELECT 1 FROM signup_secrets z WHERE z.tenant=a.tenant AND z.application=a.id) AS prepared, c.name AS class_name,b.name AS batch,q.name AS subject,v.name AS board,term.name AS session FROM admissions a
+    LEFT JOIN catalogue term ON (term.tenant,term.id)=(a.tenant,a.session_id)
     LEFT JOIN catalogue c ON (c.tenant,c.id)=(a.tenant,a.class_id)
     LEFT JOIN catalogue v ON (v.tenant,v.id)=(a.tenant,a.board_id)
     LEFT JOIN catalogue q ON (q.tenant,q.id)=(a.tenant,a.subject_id)
@@ -154,10 +155,28 @@ export function familyPortal(store, actor, requested) {
   if (requested) check(children.some(c => c.id === requested),'Student profile unavailable.',404);
   const historyFrom = shiftMonth(day, -2) + '-01';
   for (const child of children.filter(c => requested === undefined || c.id === selectedId)) {
-    child.schedule = store.all(`SELECT DISTINCT s.id,s.date,s.starts,s.ends,s.status,s.label,b.name AS batch,r.name AS room
+    child.courses = store.all(`SELECT DISTINCT b.id,b.name,c.name AS class_name,q.name AS subject,
+        term.name AS session,u.name AS teacher,e.starts_on,coalesce(st.board_id,b.board_id) AS board_id,
+        (w.live=1 AND u.id IS NOT NULL AND length(trim(w.syllabus))>0) AS programme
+      FROM enrolments e JOIN batches b ON (b.tenant,b.id)=(e.tenant,e.batch_id)
+      LEFT JOIN catalogue c ON (c.tenant,c.id)=(b.tenant,b.class_id)
+      LEFT JOIN catalogue q ON (q.tenant,q.id)=(b.tenant,b.subject_id)
+      JOIN students st ON (st.tenant,st.id)=(e.tenant,e.student_id)
+      LEFT JOIN programme_publications w ON (w.tenant,w.batch_id)=(b.tenant,b.id)
+      LEFT JOIN catalogue term ON (term.tenant,term.id)=(b.tenant,b.session_id)
+      LEFT JOIN users u ON (u.tenant,u.id)=(b.tenant,b.teacher_id) AND u.active=1
+      WHERE e.tenant=? AND e.student_id=? AND e.ends_on IS NULL AND b.active=1
+        AND (b.ends_on IS NULL OR b.ends_on>=?) ORDER BY q.name,b.name`,t,child.id,day);
+    child.batches = child.courses.map(b=>b.name||'Unnamed batch').join(', ');
+    const guides = store.all(`SELECT v.batch_id,v.board_id,v.publication_id,v.state_name,c.name AS board
+      FROM student_syllabuses v JOIN catalogue c ON (c.tenant,c.id)=(v.tenant,v.board_id)
+      WHERE v.tenant=? AND v.student_id=? ORDER BY c.name,v.state_name`,t,child.id);
+    for(const course of child.courses)course.syllabuses=guides.filter(g=>g.batch_id===course.id);
+    child.schedule = store.all(`SELECT DISTINCT s.id,s.date,s.starts,s.ends,s.status,s.label,b.name AS batch,q.name AS subject,r.name AS room
       FROM class_sessions s JOIN enrolments e ON (e.tenant,e.batch_id)=(s.tenant,s.batch_id)
       JOIN batches b ON (b.tenant,b.id)=(s.tenant,s.batch_id)
       LEFT JOIN catalogue r ON (r.tenant,r.id)=(s.tenant,s.room_id)
+      LEFT JOIN catalogue q ON (q.tenant,q.id)=(b.tenant,b.subject_id)
       WHERE s.tenant=? AND e.student_id=? AND s.date>=e.starts_on AND (e.ends_on IS NULL OR s.date<e.ends_on)
         AND s.date BETWEEN ? AND ? ORDER BY s.date,s.starts`, t, child.id, day, addDays(day, 30));
     child.attendance = store.all(`SELECT s.date,a.status,b.name AS batch FROM attendance a

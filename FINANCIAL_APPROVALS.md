@@ -26,3 +26,7 @@ Local changes, demo tests, build and sample downloads cost ₹0. No hosting acti
 
 ### Academic records release
 The owner approved a single release including migrations 027 and 028 at ₹0 only, conditional on a verified fresh backup and data preservation. The backup passed. Railway reports no paid plan and zero current and projected invoices. Keep existing services, volume, billing and domain settings.
+
+Long syllabus work on 28 December 2026 stayed local at ₹0. The owner deferred deployment. No paid resources, subscriptions or hosting changes were initiated.
+
+Student portal and syllabus changes through 030 were developed and tested locally for ₹0. No external service, release, live database access or new billing authorization was used for this work.
