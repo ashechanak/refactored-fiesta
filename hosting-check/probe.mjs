@@ -1,5 +1,5 @@
 import {randomBytes,randomUUID} from 'node:crypto'
-import {mkdtempSync,readFileSync} from 'node:fs'
+import {mkdtempSync,readFileSync,existsSync,writeFileSync,mkdirSync,chownSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createServer} from 'node:http'
@@ -11,16 +11,32 @@ import {createApp} from './server.mjs'
 import {createHash} from 'node:crypto'
 
 const env=process.env
-if(env.RAILWAY_VOLUME_MOUNT_PATH || Object.keys(env).some(k=>/^(VEDZORA_|DATABASE_URL|PGPASSWORD|SMTP_|OPENAI_)/.test(k)))throw Error('Unexpected integration')
+const volume=!!env.RAILWAY_VOLUME_MOUNT_PATH
+if(env.RAILWAY_SERVICE_ID&&env.RAILWAY_SERVICE_ID!=='a7d5293f-842c-4b54-80c9-218aaf37a8c1')throw Error('Not test service')
+if(volume){
+ if(env.RAILWAY_SERVICE_ID!=='a7d5293f-842c-4b54-80c9-218aaf37a8c1' || env.RAILWAY_VOLUME_MOUNT_PATH!=='/test-only'||env.RAILWAY_VOLUME_NAME!=='aptilore-test-only')throw Error('Not the approved test mount')
+ if(!readFileSync('/proc/self/mountinfo','utf8').split('\n').some(line=>line.split(' ')[4]==='/test-only'))throw Error('Not mounted')
+ mkdirSync('/test-only/fixture',{recursive:true,mode:0o700})
+ if(process.getuid()===0)chownSync('/test-only/fixture',1000,1000)
+}
+if(process.getuid?.()===0){process.setgroups([]);process.setgid(1000);process.setuid(1000)}
+if(Object.keys(env).some(k=>/^(VEDZORA_|DATABASE_URL|PGPASSWORD|SMTP_|OPENAI_)/.test(k)))throw Error('Unexpected integration')
 const dir=mkdtempSync(join(tmpdir(),'fictional-lab-'))
-const file=join(dir,'fictional.sqlite')
+const where=volume?'/test-only/fixture':dir
+const file=join(where,'fictional.sqlite')
+const created=!existsSync(file)
+const seedPath=join(where,'temporary-fixture-secret')
+if(created)writeFileSync(seedPath,randomBytes(32).toString('hex'),{mode:0o600,flag:'wx'})
 const restored=join(dir,'test-restore.sqlite')
-const pass=randomBytes(32).toString('hex')
+const pass=readFileSync(seedPath,'utf8')
 const mail='owner@fictional.example'
 const a=openStore(file)
+if(created){
 const owner=createInstitute(a,{name:'Fictional Owner',email:mail,password:pass})
 createIdentity(a,owner.tenant,{name:'Fictional Teacher',email:'teacher@fictional.example',password:pass,role:'faculty'})
 a.run("UPDATE institutes SET name='Fictional Classroom', contact='0000000000'")
+a.db.exec('CREATE TABLE lab_marker (slot INTEGER PRIMARY KEY CHECK (slot=1), ticket TEXT NOT NULL) STRICT')
+}
 a.db.close()
 const s=openStore(file)
 if(s.one('SELECT count(*) AS n FROM users').n!==2)throw Error('Reopen failed')
@@ -42,7 +58,13 @@ const server=createServer((req,res)=>{
   const host=req.headers.host||''
   if(!/^[a-z0-9-]{1,63}\.up\.railway\.app$/.test(host)&&host!=='lab.example')return send(res,403,{ok:false})
   if(req.method==='POST'&&req.url==='/fixture'){
-    return send(res,200,{mail,pass,boot,node:process.versions.node,migrations:s.one('SELECT count(*) AS n FROM schema_migrations').n,reopen:true,restore:true,volume:false})
+    return send(res,200,{mail,pass,boot,node:process.versions.node,migrations:s.one('SELECT count(*) AS n FROM schema_migrations').n,reopen:true,restore:true,volume,created})
+  }
+  if(req.url==='/marker' && (req.method==='GET'||req.method==='POST')){
+    if(req.method==='POST')s.run('INSERT OR IGNORE INTO lab_marker VALUES(1,?)',randomUUID())
+    const marker=s.one('SELECT ticket FROM lab_marker WHERE slot=1')?.ticket
+    const ids=s.all('SELECT id FROM users ORDER BY id').map(r=>r.id)
+    return send(res,200,{boot,created,volume,present:!!marker,stamp:createHash('sha256').update(JSON.stringify({ids,marker})).digest('hex')})
   }
   if(!accepted.has(req.method+' '+req.url))return send(res,404,{ok:false})
   if(!handlers.has(host)){
