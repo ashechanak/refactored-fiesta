@@ -5,17 +5,18 @@ export const demoLink = `<a class="btn demo-link" href="/book-a-demo">
 
 const counsellor = '<img class="counsellor" src="/counsellor.webp" width="160" height="160" alt="">';
 
-export function admissionPopup(institute) {
+export function admissionPopup(institute, policy={}) {
+  const open=policy.free!==false;
   const contact = academyContact(institute);
-  return `<dialog id="admissions-welcome" aria-labelledby="welcome-title" aria-describedby="welcome-help">
+  return `<dialog id="admissions-welcome" data-auto="${open}" aria-labelledby="welcome-title" aria-describedby="welcome-help">
     <button class="welcome-close" type="button" aria-label="Close admissions pop-up">×</button>
     <div class="welcome-intro">
       <div><p class="eyebrow">Classes VI–XII</p><h2 id="welcome-title" tabindex="-1" autofocus>New admissions</h2>
-        <p id="welcome-help">Apply online or try a class before you decide.</p></div>
+        <p id="welcome-help">${open?'Register online or try a class before you decide.':'Contact the academy about enrolment or try a class.'}</p></div>
       ${counsellor}
     </div>
     <div class="welcome-actions">
-      <a class="btn ink" href="/admissions#registration">Apply for admission</a>
+      <a class="btn ink" href="${open?'/admissions#registration':'/contact'}">${open?'Apply for admission':'Contact admissions'}</a>
       ${demoLink}
     </div>
     <div class="welcome-support"><a href="/request-callback">Request a call back</a>

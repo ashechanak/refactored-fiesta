@@ -278,3 +278,26 @@ test('Rejection and legacy cancellation both retire pending sign-in and close su
    assert.throws(()=>core.reviewAdmission(s,a,id,{status:'account'}),/closed/);
  }
 });
+
+test('The homepage welcome follows public registration settings and stays off other pages',async t=>{
+ const {s,a}=fixture(t);
+ const app=createApp(s);
+ await new Promise(done=>app.listen(0,'127.0.0.1',done));
+ t.after(()=>{app.closeAllConnections();app.close()});
+ const page=async path=>(await fetch('http://127.0.0.1:'+app.address().port+path)).text();
+ const welcome=async()=> (await page('/')).match(/<dialog id="admissions-welcome"[^]*?<\/dialog>/)?.[0];
+ const dialog=await welcome();
+ assert.match(dialog,/data-auto="true"/);
+ for(const path of ['/admissions#registration','/request-callback','/book-a-demo','/free-study-material']){
+   assert.ok(dialog.includes('href="'+path+'"'));
+ }
+ assert.doesNotMatch(dialog,/vedzora/i);
+ assert.doesNotMatch(await page('/admissions'),/id="admissions-welcome"/);
+ reg.configure(s,a,{free:false});
+ const closed=await welcome();
+ assert.match(closed,/data-auto="false"/);
+ assert.match(closed,/href="\/contact"/);
+ assert.doesNotMatch(closed,/Apply for admission/);
+ reg.configure(s,a,{free:true});
+ assert.match(await welcome(),/data-auto="true"/);
+});

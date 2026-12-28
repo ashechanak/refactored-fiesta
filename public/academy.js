@@ -5,13 +5,19 @@ const legacyPages = ['dashboard','portal','admissions','students','batches','tim
 if (location.pathname==='/' && legacyPages.includes(location.hash.slice(1))) location.replace('/portal'+location.hash);
 const welcome=document.querySelector('#admissions-welcome');
 const welcomeLink=document.querySelector('[data-welcome]');
-if (welcome && welcomeLink && typeof welcome.showModal==='function') {
-  welcomeLink.setAttribute('aria-haspopup','dialog');
-  welcomeLink.addEventListener('click',event=>{
-    if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
+if (welcome && typeof welcome.showModal==='function') {
+  const key='aptilore-welcome-seen';
+  const openWelcome=()=>{
+    if (welcome.open) return;
     welcome.showModal();
     welcome.dispatchEvent(new Event('opened'));
+    try { sessionStorage.setItem(key,'yes'); } catch { /* Storage may be disabled. */ }
+  };
+  welcomeLink?.setAttribute('aria-haspopup','dialog');
+  welcomeLink?.addEventListener('click',event=>{
+    if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openWelcome();
   });
   welcome.querySelector('.welcome-close').addEventListener('click',()=>welcome.close());
   welcome.addEventListener('click',event=>{
@@ -19,8 +25,15 @@ if (welcome && welcomeLink && typeof welcome.showModal==='function') {
     const box=welcome.getBoundingClientRect();
     if(event.clientX<box.left || event.clientX>box.right || event.clientY<box.top || event.clientY>box.bottom)welcome.close();
   });
-  welcome.addEventListener('close',()=>welcomeLink.focus({preventScroll:true}));
+  welcome.addEventListener('close',()=>welcomeLink?.focus({preventScroll:true}));
   window.addEventListener('pagehide',()=>welcome.close());
+  // Preserve direct links to page sections and never interrupt a return visit.
+  if (!location.hash && welcome.dataset.auto==='true') {
+    let seen=false;
+    try { seen=sessionStorage.getItem(key)==='yes'; }
+    catch { seen=performance.getEntriesByType('navigation')[0]?.type!=='navigate'; }
+    if (!seen) openWelcome();
+  }
 }
 const coverControls = document.querySelector('.cover-controls');
 if (coverControls) {

@@ -31,3 +31,7 @@ Local Node 24.24.0 packaging and 74/74 automated tests passed, including 48 site
 ## Registration update · review branch only
 
 The recovery reference is 812e9a4. This branch separates profile approval, sign-in, subject decisions and enrolment. It adds minimal registration, conditional requirements, batch drafts and owner-controlled recovery. No production database or DNS changes. Release requires explicit authorization, a fresh verified backup and a new cost check. See README and TEST_REPORT for the workflow and evidence.
+
+## Homepage admissions welcome
+
+Restored the automatic welcome on the first unanchored homepage visit per tab session. The New admissions link also opens it on demand. Closing public registration suppresses the automatic prompt and directs manual enquiries to Contact. Release remains paused. No new schema changes.

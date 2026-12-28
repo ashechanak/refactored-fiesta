@@ -98,8 +98,8 @@ try {
   assert.ok(!navigation.errorText, navigation.errorText);
   const atStudio = id => select('.lesson') + '?.dataset.studio === ' + JSON.stringify(id);
   await wait(select('.studio-nav')+'?.hidden === false');
-  assert.equal(await evaluate('document.querySelector("#admissions-welcome").open'),false);
-  await click('[data-welcome]');
+  assert.equal(await evaluate('document.querySelector("#admissions-welcome").open'),true);
+  assert.equal(await evaluate('document.querySelector("#admissions-welcome .ink").getAttribute("href")'),'/admissions#registration');
   await wait('document.querySelector("#admissions-welcome[open] .counsellor")?.naturalWidth > 0');
   assert.equal(await evaluate('document.querySelector("#admissions-welcome .academy-phone").getAttribute("href")'),'tel:+918240777796');
   await wait('document.querySelector(".cover-controls")?.hidden === false');
@@ -184,6 +184,7 @@ try {
 
   await cdp('Page.navigate',{url:origin+'/?mobile'});
   await wait('location.search==="?mobile" && document.querySelector("[data-welcome][aria-haspopup]")');
+  assert.equal(await evaluate('document.querySelector("#admissions-welcome").open'),false);
   await click('[data-welcome]');
   await wait('location.search==="?mobile" && document.querySelector("#admissions-welcome[open] .counsellor")?.naturalWidth>0');
   for (const width of [320,390]) {

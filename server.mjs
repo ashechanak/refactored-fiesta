@@ -304,7 +304,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
           const pages=institute?websiteLibrary(store,institute.id):[];
           if(collectionKind(path))check(pages.some(p=>p.kind===collectionKind(path)),'Collection unavailable.',404);
           if(path.startsWith('/read/'))check(pages.some(p=>p.slug===path.slice(6)&&p.kind!=='Section'),'Page unavailable.',404);
-          type='text/html'; data=renderWebsite({policy:institute&&path==='/admissions'?reg.rules(store,institute.id):{},signup:path==='/admissions'&&institute?signup.page(store,institute.id,req,url):undefined,settings:institute?intake.preferences(store,institute.id):undefined,resources:institute&&['/free-study-material','/library'].includes(path)?publishedResources(store,institute.id,pages):{},month:params.get('month'),blocks:institute?layout(store,institute.id).blocks:undefined,language:params.get('lang'),pages,institute,catalogue,courses:directory,demo,origin:siteOrigin,path,syllabus});
+          type='text/html'; data=renderWebsite({policy:institute&&(path==='/'||path==='/admissions')?reg.rules(store,institute.id):{},signup:path==='/admissions'&&institute?signup.page(store,institute.id,req,url):undefined,settings:institute?intake.preferences(store,institute.id):undefined,resources:institute&&['/free-study-material','/library'].includes(path)?publishedResources(store,institute.id,pages):{},month:params.get('month'),blocks:institute?layout(store,institute.id).blocks:undefined,language:params.get('lang'),pages,institute,catalogue,courses:directory,demo,origin:siteOrigin,path,syllabus});
         }
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});
         return res.end(req.method==='HEAD'?undefined:data);
