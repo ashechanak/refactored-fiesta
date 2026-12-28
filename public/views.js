@@ -363,9 +363,11 @@ export function portalView(state, data) {
   const selected = data.children.find(row => row.id === data.selectedId) || data.children[0];
   const childControl = data.children.length > 1 ? `<label class="month-control"><span class="sr-only">Student</span><select data-change="child">${options(data.children, selected.id)}</select></label>` : '';
   if (!selected) return `${heading('Learning portal', 'Your institute manages account links.')}<section class="panel">${empty('No student profile is linked to this account.', 'users')}</section>`;
+  const student = state.session.user.role === 'student';
+  const title = student ? `Welcome, <bdi>${esc(selected.name)}</bdi>!` : esc(selected.name);
   const due = selected.invoices.reduce((sum, row) => sum + row.amount_paise - row.paid_paise - row.credit_paise, 0);
   return `${heading(state.session.user.role === 'parent' ? 'Family portal' : 'Learning portal', 'Your classes, attendance and fee history.', childControl)}
-  <section class="hero portal-hero"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name||'General account')} · ${esc(selected.batches||'Awaiting batch assignment')}</span><h2>${esc(selected.name)}</h2>
+  <section class="hero portal-hero${student ? ' student-welcome' : ''}"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name||'General account')} · ${esc(selected.batches||'Awaiting batch assignment')}</span><h2>${title}</h2>
     <p>${esc(state.session.institute.name)}</p>${button('Student ID card','family-id',{id:selected.id})}</div>${heroArt()}</section>
   ${coursePanel(selected,data.insights,state.session.user.role)}
   ${registerPanel(state,selected)}${familyView(data.insights,selected,state.session.user.role)}

@@ -1,5 +1,9 @@
 # Aptilore | 28 December 2026
 
+## Student sign-in welcome · 29 December 2026 · local
+
+The student Overview greets the student by the full name shown on the portal. A brief animation runs once per successful student sign-in. Reduced motion keeps the greeting still. Navigating back to Overview does not replay it. Parent and staff views are unchanged. No database migration or new dependency. Production remains on a2a7daf pending separate approval.
+
 ## Released 031–033 · 28 December 2026
 
 Production runs a2a7daf. Operations → Student Accounts offers Edit name & gender. The public form requires a gender selection. Profile and syllabus edits, original document storage, online reading and PDF downloads are live. Old text-only publications need their original file attached to recover the original layout. The historical local checkpoints below predate deployment.

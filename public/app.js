@@ -20,6 +20,7 @@ const office = () => ['owner','administrator'].includes(state.session?.user?.rol
 const roleEntry = () => location.pathname.startsWith('/login/') ? location.pathname.split('/').at(-1) : '';
 const matchesEntry = (role,entry) => !entry || ({owner:['owner'],administrator:['administrator','accountant','receptionist'],teacher:['faculty'],student:['student'],parent:['parent']})[entry]?.includes(role);
 let renderId = 0;
+let welcomePending = false;
 let modalHandler;
 // Unsubmitted staff work stays in this tab's memory. Never retain passwords, recovery codes or payment forms.
 const pausedForms=new Map();
@@ -134,6 +135,7 @@ async function refreshSession() {
 }
 
 function clearWorkspace() {
+  welcomePending = false;
   pausedForms.clear();state.quickView='';
   ++renderId;
   Object.assign(state,{session:null,directory:null,reg:null,personal:null,data:null,page:'',month:'',filters:{},calendarDate:'',rosterId:'',childId:''});
@@ -216,6 +218,13 @@ async function render() {
     content = `<section class="panel retry-panel">${empty(error.message, 'info')}${button('Retry', 'retry', { type: 'primary' })}</section>`;
   }
   app.innerHTML = shell(state, content);
+  if (welcomePending && page === 'portal') {
+    const banner = app.querySelector('.student-welcome');
+    if (banner) {
+      welcomePending = false;
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) banner.classList.add('welcome-arrival');
+    }
+  }
   renderPaused();
   bindRegister(api);
   if(page==='registrations'&&state.quickView){
@@ -763,6 +772,7 @@ async function onSubmit(event) {
     if (form.id === 'login-form') {
       await api('/api/login', 'POST', {...dataOf(form),portal:roleEntry()});
       await refreshSession();
+      welcomePending = state.session.user?.role === 'student';
     } else if (form.matches('[data-modal-form]')) {
       const after = await modalHandler(dataOf(form), form);
       modal.close();

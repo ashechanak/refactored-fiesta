@@ -1,5 +1,9 @@
 # Aptilore verification | 28 December 2026
 
+## Student welcome · 29 December 2026 · local
+
+Production packaging and the full Chrome workflow passed with fictional accounts. The student greeting, emblem, halo and stars animated on sign-in. Returning from Learning did not repeat the animation. A second student saw a corrected name with reduced motion and no animation. The parent view kept the selected child's name. The student ID card and print workflow passed. The offline preview replayed and finished all animations, and a 150-character name wrapped at 320, 390, 768 and 1440 pixels. A standalone rendering check confirmed name escaping.
+
 ## Production verification · 031–033 · 28 December 2026
 
 Before the release, a fresh independent encrypted copy passed checksum, SQLite integrity, foreign-key and isolated restore checks. All previous column values were compared across the three rehearsed migrations with per-row digests. Existing students and applications retained their records with no gender inferred. Syllabus subjects matched the associated batches. Storage headroom exceeded eight database copies plus 64 MiB. The temporary key was confirmed absent and the CLI signed out.

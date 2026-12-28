@@ -38,3 +38,5 @@ Original syllabus downloads for 032 cost ₹0 in local development. PDFKit and b
 Student Accounts and gender fields in 033 were implemented locally at ₹0 with existing dependencies and fictional records. No deployment, subscription or production database change was made.
 
 On 28 December 2026 the owner approved production changes and migrations 031–033 at ₹0 additional cost. Railway reported no paid plan, no invoicing, and zero current and projected bills before and after deployment. Usage counts toward the trial. No purchase, upgrade, renewal or new hosting resource was activated.
+
+29 December 2026 · Student welcome implemented and tested locally at ₹0. No external service, purchase, deployment or database access to production.

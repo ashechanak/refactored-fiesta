@@ -524,10 +524,28 @@ try {
   assert.ok(await evaluate(`fetch('/api/session').then(r=>r.json()).then(s=>!s.user)`));
   assert.ok(await evaluate('!document.querySelector("#modal").childElementCount && !document.querySelector("#print-area").childElementCount'));
   await cdp('Page.navigate',{url:origin+'/login/student'});
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+  await evaluate(`{window.welcomeEvents=[];document.addEventListener('animationstart',e=>{
+    if(e.target.closest('.student-welcome'))window.welcomeEvents.push(e.animationName);
+  })}`);
   await click('[data-action="demo"][data-id="student"]');
   await wait('document.querySelector(".page-heading h1")?.textContent === "Learning portal"');
   await wait('document.querySelector(".family-overview h2")?.textContent === "My Day"');
   assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+  await wait('["welcome-rise","welcome-emblem","welcome-halo","welcome-star"].every(k=>window.welcomeEvents.includes(k))');
+  assert.ok(await evaluate(`(() => {
+    const title=document.querySelector('.student-welcome h2');
+    return title.querySelector('bdi').textContent.length>0 && title.textContent==='Welcome, '+title.querySelector('bdi').textContent+'!';
+  })()`));
+  await wait('!document.querySelector(".student-welcome").getAnimations({subtree:true}).length');
+  await screenshot('welcome-student-mobile');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
+  await screenshot('welcome-student-desktop');
+  await evaluate('location.hash="learning"');
+  await wait('document.querySelector("#main-content")?.dataset.section==="learning" && !!document.querySelector(".page-heading")');
+  await evaluate('location.hash="portal"');
+  await wait('!!document.querySelector(".student-welcome")');
+  assert.ok(await evaluate('!document.querySelector(".welcome-arrival") && window.welcomeEvents.filter(k=>k==="welcome-rise").length===1'));
   const checkPhoneWidths=async()=>{
     for(const width of [320,430,390]){
       await cdp('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});
@@ -597,6 +615,7 @@ try {
   await wait(select('#login-form')+' != null');
   await click('[data-action="demo"][data-id="parent"]');
   await wait('document.querySelector(".page-heading h1")?.textContent === "Family portal"');
+  assert.ok(await evaluate('!document.querySelector(".student-welcome,.welcome-arrival")'));
   assert.equal(await evaluate('document.querySelector("[data-change=child]").options.length'), 2);
   await click('[data-action=family-id]');
   await wait('!!document.querySelector("dialog[open] .identity-card")');
@@ -670,9 +689,12 @@ try {
   await wait(select('#login-form')+' != null');
   await cdp('Page.navigate',{url:origin+'/login/student'});
   await wait(select('#login-form')+' != null');
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await evaluate(`{const f=document.querySelector('#login-form');f.elements.email.value='registered@example.test';f.elements.password.value='Birch!018-Sun';f.requestSubmit()}`);
   await wait('document.querySelector(".page-heading h1")?.textContent === "Learning portal"');
-  assert.equal(await evaluate('document.querySelector(".portal-hero h2")?.textContent'),'Corrected Applicant');
+  assert.equal(await evaluate('document.querySelector(".portal-hero h2")?.textContent'),'Welcome, Corrected Applicant!');
+  assert.ok(await evaluate('!document.querySelector(".welcome-arrival") && !document.querySelector(".student-welcome").getAnimations({subtree:true}).length'));
+  await cdp('Emulation.setEmulatedMedia',{features:[]});
   await checkSectionArt();
   assert.equal(new Set(sectionArt.values()).size,12,'Each workspace page has a distinct illustration');
   assert.match(await evaluate('document.querySelector(".portal-hero .eyebrow")?.textContent'),/Class VI · VI Science/);
