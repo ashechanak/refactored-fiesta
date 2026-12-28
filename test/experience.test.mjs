@@ -22,7 +22,7 @@ async function fixture(t){
  const origin='http://127.0.0.1:'+app.address().port;
  const req=(path,body,cookie='',type='application/json')=>fetch(origin+path,{method:body?'POST':'GET',headers:{Origin:origin,'Content-Type':type,Cookie:cookie},body:body&&type==='application/json'?JSON.stringify(body):body});
  const login=async name=>{
-  const response=await req('/api/login',{email:name+'@vedzora.example',password:demoPassword});
+  const response=await req('/api/login',{email:name+'@aptilore.example',password:demoPassword});
   assert.equal(response.status,200);return response.headers.get('set-cookie').split(';')[0];
  };
  return {s,a,tenant,req,login};
@@ -40,7 +40,7 @@ test('All 16 academy pages have one heading, discoverable navigation and canonic
   assert.equal(html.match(/<h1\b/g)?.length,1,c.path);
   assert.ok(!html.includes('**Step '),c.path);
  }
- for(const [path,re,num] of [['/read/vision',/<svg viewBox="0 0 24/g,10],['/read/methodology',/name="journey"/g,7],['/admissions',/<li><strong>/g,6],['/read/about',/<li><strong>/g,5]]){
+ for(const [path,re,num] of [['/read/vision',/<svg viewBox="0 0 24/g,10],['/read/methodology',/name="journey"/g,8],['/admissions',/<li><strong>/g,6],['/read/about',/<li><strong>/g,5]]){
   assert.equal((await (await req(path)).text()).match(re)?.length,num,path);
  }
  assert.equal((await req('/read/studio')).status,404);

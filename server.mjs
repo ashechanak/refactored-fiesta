@@ -14,6 +14,8 @@ import { report } from './src/reports.mjs';
 import { briefing } from './src/briefing.mjs';
 import * as intake from './src/intake.mjs';
 import {publishedResources,storeFile,serveResource,notebook} from './src/resource-desk.mjs';
+import { demoPassword } from './src/seed.mjs';
+import { displayInstitute } from './src/identity.mjs';
 import { renderWebsite } from './src/website.mjs';
 import {signupInformation} from './src/signup-information.mjs';
 import { syllabusForCourse, savePublication, withdrawPublication } from './src/published-syllabuses.mjs';
@@ -41,6 +43,9 @@ const finance = [...owner, 'accountant'];
 const family = ['student', 'parent'];
 const staff = [...new Set([...office, ...academic, ...finance])];
 const assets = {
+  '/share.png':['share.png','image/png'],
+  '/aptilore.css':['aptilore.css','text/css; charset=utf-8'],
+  '/favicon.ico':['icon.svg','image/svg+xml'],
   ...Object.fromEntries(['experience','academy-options','publication','sky','studio-tools','studio-math','lab-extension','library-search'].map(name=>['/'+name+'.js',[name+'.js','text/javascript; charset=utf-8']])),
   '/experience.css':['experience.css','text/css; charset=utf-8'],
   ...Object.fromEntries(['earth','neptune','earthrise'].map(name=>['/'+name+'.jpg',[name+'.jpg','image/jpeg']])),
@@ -169,7 +174,7 @@ const routes = [
   route('POST', /^\/api\/batches$/, owner, ({ s, a, b }) => core.saveBatch(s, a, b)),
   route('GET', /^\/api\/schedule$/, academic, ({ s, a, dates }) => core.listSchedule(s, a, ...dates())),
   route('GET', /^\/api\/schedule\.ics$/, academic, ({ s, a, dates, res }) =>
-    download(res, 'text/calendar; charset=utf-8', 'vedzora-timetable.ics', ics(core.listSchedule(s, a, ...dates()), core.institute(s, a.tenant).timezone))),
+    download(res, 'text/calendar; charset=utf-8', 'aptilore-timetable.ics', ics(core.listSchedule(s, a, ...dates()), core.institute(s, a.tenant).timezone))),
   route('POST', /^\/api\/schedule$/, owner, ({ s, a, b }) => core.saveSession(s, a, b)),
   route('PATCH', /^\/api\/schedule\/([\w-]+)$/, owner, ({ s, a, b, id }) => core.saveSession(s, a, b, id)),
   route('POST', /^\/api\/schedule\/([\w-]+)\/cancel$/, owner, ({ s, a, id }) => core.cancelSession(s, a, id)),
@@ -184,11 +189,18 @@ const routes = [
   route('GET', /^\/api\/receipts\/([\w-]+)$/, [...finance, ...family], ({ s, a, id }) => core.receipt(s, a, id)),
   route('GET', /^\/api\/reports\/([a-z]+)(?:\.(csv|xlsx))?$/, staff, ({ s, a, id, extra, month, res }) => {
     const data = report(s, a, id, month);
-    if (extra === 'csv') return download(res, 'text/csv; charset=utf-8', `vedzora-${id}-${month}.csv`, csv(data.headers, data.rows));
-    if (extra === 'xlsx') return download(res, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `vedzora-${id}-${month}.xlsx`, xlsx(data.headers, data.rows));
+    if (extra === 'csv') return download(res, 'text/csv; charset=utf-8', `aptilore-${id}-${month}.csv`, csv(data.headers, data.rows));
+    if (extra === 'xlsx') return download(res, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `aptilore-${id}-${month}.xlsx`, xlsx(data.headers, data.rows));
     return data;
   }),
 ];
+
+// Local fixtures only. Production rejects both generations of demo data.
+function demoDetails(store) {
+  const legacy = store.one("SELECT 1 FROM users WHERE email='owner@vedzora.example'");
+  return legacy ? {demoDomain:'@vedzora.example',demoPassword:'VedzoraDemo!2026'} :
+    {demoDomain:'@aptilore.example',demoPassword};
+}
 
 export function createApp(store, { origin, secure = false, trustedProxy = false,archiveDir,cookieName='vz_session',healthcheckHost,signupEnv={},signupFetch } = {}) {
   const signup = admissionSignup({origin,secure,env:signupEnv,fetcher:signupFetch});
@@ -222,8 +234,19 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       const origins = new Set(origin ? [origin] : [`http://127.0.0.1:${port}`, `http://localhost:${port}`, `http://[::1]:${port}`]);
       const url = new URL(req.url, 'http://local.invalid');
       if (healthcheckHost && req.headers.host === healthcheckHost && req.method === 'GET' && url.pathname === '/health') return json(res,{ok:true});
+      if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/study-file/')) res.setHeader('X-Robots-Tag','noindex, nofollow');
+      if (origin==='https://aptilore.com' && secure && ['www.aptilore.com','refactored-fiesta-production-74e294ab.up.railway.app'].includes(req.headers.host)) {
+        check(['GET','HEAD'].includes(req.method) && !url.pathname.startsWith('/api/'),'Use the primary site.',403);
+        if (url.pathname==='/health') return json(res,{ok:true});
+        res.writeHead(308,{Location:origin+url.pathname+url.search});
+        return res.end();
+      }
       check([...origins].some(item => new URL(item).host === req.headers.host), 'Unrecognised host.', 403);
       const path = url.pathname;
+      if (['GET','HEAD'].includes(req.method) && /^\/collection\/(voices-of|life-at)-vedzora$/.test(path)) {
+        res.writeHead(308,{Location:path.replace(/vedzora$/,'aptilore')+url.search});
+        return res.end();
+      }
       if(/^\/study-file\/[a-f0-9-]{36}$/.test(path)&&['GET','HEAD'].includes(req.method)){
         const tenant=store.one('SELECT id FROM institutes LIMIT 1')?.id;
         check(tenant,'Academy unavailable.',404);
@@ -339,10 +362,10 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
         return json(res,{received:true},202);
       }
       if (path === '/api/session' && req.method === 'GET') {
-        const preview = store.one('SELECT id,name,tagline,accent,logo_url FROM institutes LIMIT 1');
+        const preview = store.one('SELECT name,tagline,accent,logo_url FROM institutes LIMIT 1');
         const demo = isDemo(store);
         return json(res, a ? { user: a, institute: core.institute(store, a.tenant), today: core.localDate(store, a), demo }
-          : { user: null, institute: preview ?? null, demo });
+          : { user: null, institute: displayInstitute(preview) ?? null, demo, ...(demo ? demoDetails(store) : {}) });
       }
       if (path === '/api/login' && req.method === 'POST') {
         throttle(loginAttempts,client,12,60000);
@@ -389,8 +412,12 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       if (!res.writableEnded) return json(res, result);
     } catch (error) {
       if (res.writableEnded || res.destroyed) return;
+      if (error instanceof HttpError && error.status===404 && req.method==='GET' && req.headers.accept?.includes('text/html') && !req.url.startsWith('/api/')) {
+        res.writeHead(404,{'Content-Type':'text/html; charset=utf-8','X-Robots-Tag':'noindex'});
+        return res.end('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found · Aptilore</title><link rel="stylesheet" href="/academy.css"><main class="wrap reading"><img src="/icon.svg" alt="Aptilore" width="64"><p>404 · Aptilore</p><h1>We couldn’t find that page.</h1><p><a href="/library">Search the library</a> or <a href="/">return home</a>.</p></main></html>');
+      }
       if (error instanceof HttpError) return json(res, { error: error.message }, error.status);
-      console.error(error);
+      console.error('Request failed',error?.name || 'Error');
       return json(res, { error: 'The operation could not be completed.' }, 500);
     }
   });
@@ -404,7 +431,7 @@ export function startServer({healthcheckHost} = {}) {
   const backupDirectory=process.env.VEDZORA_BACKUP_DIR || join(dirname(resolve(process.env.VEDZORA_DB || 'data/vedzora.sqlite')),'backups');
   const stopMaintenance=startMaintenance(store,{...process.env,VEDZORA_BACKUP_DIR:backupDirectory});
   const server = createApp(store, { origin: process.env.VEDZORA_ORIGIN, secure: process.env.VEDZORA_SECURE_COOKIE === '1', trustedProxy:process.env.VEDZORA_TRUST_PROXY==='1',archiveDir:backupDirectory,cookieName:process.env.VEDZORA_COOKIE_NAME,signupEnv:process.env,healthcheckHost });
-  server.listen(port, host, () => console.log(`VEDZORA AI listening on ${process.env.VEDZORA_ORIGIN || `http://${host}:${port}`}`));
+  server.listen(port, host, () => console.log(`Aptilore listening on ${process.env.VEDZORA_ORIGIN || `http://${host}:${port}`}`));
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {stopMaintenance();server.close(() => store.db.close());});
 }
 

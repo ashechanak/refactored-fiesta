@@ -4,22 +4,23 @@ import { bindAdmissionForm } from './admission-form.js';
 const legacyPages = ['dashboard','portal','admissions','students','batches','timetable','attendance','fees','reports','notices','settings','learning'];
 if (location.pathname==='/' && legacyPages.includes(location.hash.slice(1))) location.replace('/portal'+location.hash);
 const welcome=document.querySelector('#admissions-welcome');
-if(welcome && !location.hash && typeof welcome.showModal==='function') {
-  const key='vedzora-welcome-seen';
-  let seen=false;
-  try { seen=sessionStorage.getItem(key)==='yes'; } catch { /* Private browsing can limit storage. */ }
-  if(!seen) {
+const welcomeLink=document.querySelector('[data-welcome]');
+if (welcome && welcomeLink && typeof welcome.showModal==='function') {
+  welcomeLink.setAttribute('aria-haspopup','dialog');
+  welcomeLink.addEventListener('click',event=>{
+    if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
     welcome.showModal();
-    try { sessionStorage.setItem(key,'yes'); } catch { /* The dialog still works without storage. */ }
-    welcome.querySelector('.welcome-close').addEventListener('click',()=>welcome.close());
-    welcome.addEventListener('click',event=>{
-      if(event.target!==welcome)return;
-      const box=welcome.getBoundingClientRect();
-      if(event.clientX<box.left || event.clientX>box.right || event.clientY<box.top || event.clientY>box.bottom)welcome.close();
-    });
-    welcome.addEventListener('close',()=>document.querySelector('.hero .demo-link')?.focus({preventScroll:true}));
-    window.addEventListener('pagehide',()=>welcome.close(),{once:true});
-  }
+    welcome.dispatchEvent(new Event('opened'));
+  });
+  welcome.querySelector('.welcome-close').addEventListener('click',()=>welcome.close());
+  welcome.addEventListener('click',event=>{
+    if(event.target!==welcome)return;
+    const box=welcome.getBoundingClientRect();
+    if(event.clientX<box.left || event.clientX>box.right || event.clientY<box.top || event.clientY>box.bottom)welcome.close();
+  });
+  welcome.addEventListener('close',()=>welcomeLink.focus({preventScroll:true}));
+  window.addEventListener('pagehide',()=>welcome.close());
 }
 const coverControls = document.querySelector('.cover-controls');
 if (coverControls) {
@@ -65,6 +66,7 @@ if (coverControls) {
     scheduleCover();
   }));
   welcome?.addEventListener('close', scheduleCover);
+  welcome?.addEventListener('opened', scheduleCover);
   document.addEventListener('visibilitychange', scheduleCover);
   motion.addEventListener('change', () => {
     if (motion.matches) {
@@ -259,9 +261,9 @@ import './pwa.js';
 const copyPage=document.querySelector('[data-copy-page]');
 if(copyPage)copyPage.onclick=async()=>{const status=document.querySelector('[data-copy-status]');try{await navigator.clipboard.writeText(location.href);status.textContent='Link copied.';}catch{status.textContent=location.href;}};
 const fontSize=document.querySelector('#reading-size');
-if(fontSize){const allowed=['100','112','125'];const saved=localStorage.getItem('vedzora-reading-size');fontSize.value=allowed.includes(saved)?saved:'100';const applySize=()=>{document.documentElement.style.fontSize=fontSize.value+'%';};fontSize.onchange=()=>{localStorage.setItem('vedzora-reading-size',fontSize.value);applySize();};applySize();}
+if(fontSize){const allowed=['100','112','125'];const saved=(localStorage.getItem('aptilore-reading-size')||localStorage.getItem('vedzora-reading-size'));fontSize.value=allowed.includes(saved)?saved:'100';const applySize=()=>{document.documentElement.style.fontSize=fontSize.value+'%';};fontSize.onchange=()=>{localStorage.setItem('aptilore-reading-size',fontSize.value);applySize();};applySize();}
 const appearance=document.querySelector('#site-theme');
-if(appearance){const preference=matchMedia('(prefers-color-scheme: dark)');appearance.value=localStorage.getItem('vedzora-public-theme')||'system';const paint=()=>{document.documentElement.dataset.siteTheme=appearance.value==='system'?(preference.matches?'dark':'light'):appearance.value;};appearance.onchange=()=>{localStorage.setItem('vedzora-public-theme',appearance.value);paint();};preference.addEventListener('change',paint);paint();}
+if(appearance){const preference=matchMedia('(prefers-color-scheme: dark)');appearance.value=(localStorage.getItem('aptilore-public-theme')||localStorage.getItem('vedzora-public-theme'))||'system';const paint=()=>{document.documentElement.dataset.siteTheme=appearance.value==='system'?(preference.matches?'dark':'light'):appearance.value;};appearance.onchange=()=>{localStorage.setItem('aptilore-public-theme',appearance.value);paint();};preference.addEventListener('change',paint);paint();}
 const finder=document.querySelector('[data-library-search]');
 if(finder&&!finder.closest('[data-index]')){
  const filters=[...document.querySelectorAll('[data-library-filter]')];

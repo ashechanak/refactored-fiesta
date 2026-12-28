@@ -27,11 +27,11 @@ export function admissionPopup(institute) {
 export function visitPage(institute, catalogue, demo, settings={}) {
   const classes = catalogue.filter(c=>c.kind==='class');
   const purpose = demo ? 'Book a demonstration' : 'Request a callback';
-  const success = demo ? 'Thank you for choosing VEDZORA Academy. Your demo class request has been received successfully. Our team will contact you regarding availability and further details.' : 'Callback requested. The admissions team will call you.';
+  const success = demo ? 'Thank you for choosing Aptilore. Your demo class request has been received successfully. Our team will contact you regarding availability and further details.' : 'Callback requested. The admissions team will call you.';
   const contact = academyContact(institute);
   return `<main class="wrap visit-page" id="main">
     <div class="visit-intro">
-      <p class="eyebrow">VEDZORA admissions</p>
+      <p class="eyebrow">Aptilore admissions</p>
       <h1>${demo ? 'Book a Demo' : 'Request a call back'}</h1>
       <p>${demo ? 'Tell us which class you’d like to try. Our team will call you to arrange a time.' : 'Ask us about subjects, batches or the admission process.'}</p>
       ${contact ? '<p>Prefer to call us? '+contact+'</p>' : ''}

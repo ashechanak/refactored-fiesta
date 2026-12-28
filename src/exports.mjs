@@ -109,7 +109,7 @@ function utcTime(day, time, zone) {
 
 export function ics(sessions, zone) {
   const stamp = new Date().toISOString().replace(/[-:]|\.\d{3}/g, '');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//VEDZORA AI//Timetable//EN', 'CALSCALE:GREGORIAN',
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Aptilore//Timetable//EN', 'CALSCALE:GREGORIAN',
     ...sessions.map(row => ['BEGIN:VEVENT', `UID:${row.id}@vedzora.local`, `DTSTAMP:${stamp}`,
       `DTSTART:${utcTime(row.date, row.starts, zone)}`, `DTEND:${utcTime(row.date, row.ends, zone)}`,
       `SUMMARY:${icsText(row.batch + (row.label ? ' – ' + row.label : ''))}`, `LOCATION:${icsText(row.room)}`,

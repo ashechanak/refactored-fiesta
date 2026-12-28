@@ -38,7 +38,7 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, character =>
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[character]);
 export const cap = value => String(value ?? '').replace(/^./u, first => first.toLocaleUpperCase());
-export const initials = value => String(value || 'VEDZORA').trim().split(/\s+/).slice(0, 2).map(word => [...word][0]).join('').toUpperCase();
+export const initials = value => String(value || 'Aptilore').trim().split(/\s+/).slice(0, 2).map(word => [...word][0]).join('').toUpperCase();
 export const currency = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR',
   minimumFractionDigits: value % 100 ? 2 : 0, maximumFractionDigits: 2 }).format((value ?? 0) / 100);
 export const number = value => new Intl.NumberFormat('en-IN').format(value ?? 0);
@@ -84,5 +84,5 @@ export function table(headers, rows, message = 'No records for this view.') {
 }
 
 export const person = (name, subtitle, index = 0) => `<div class="person"><span class="avatar shade-${index % 4}">${esc(initials(name))}</span><span><strong>${esc(name)}</strong>${subtitle ? `<small>${esc(subtitle)}</small>` : ''}</span></div>`;
-export const brand = (institute, sub = 'Institute workspace') => `<div class="brand"><img src="${esc(institute?.logo_url || '/icon.svg')}" width="40" height="40" alt=""><div><strong>VEDZORA<span> AI</span></strong><small>${esc(sub)}</small></div></div>`;
+export const brand = (institute, sub = 'Institute workspace') => `<div class="brand"><img src="${esc(institute?.logo_url || '/icon.svg')}" width="40" height="40" alt=""><div><strong>Aptilore</strong><small>${esc(sub)}</small></div></div>`;
 export const heroArt = () => `<div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><div class="orbit-line"></div><div class="orbit-mark"><span></span><i></i></div><i class="star star-a"></i><i class="star star-b"></i><i class="star star-c"></i><i class="star star-d"></i></div>`;

@@ -1,13 +1,16 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund
 COPY server.mjs ./
 COPY src ./src
 COPY migrations ./migrations
 COPY public ./public
 COPY scripts ./scripts
-RUN node scripts/build.mjs /release
+COPY test ./test
+COPY .railway/railway.ts ./.railway/railway.ts
+# Test synthetic data before packaging. Do not ship the SDK or fixtures.
+RUN node --test && npm prune --omit=dev --ignore-scripts --no-audit --no-fund && node scripts/build.mjs /release
 
 FROM node:24-bookworm-slim
 WORKDIR /app

@@ -113,7 +113,7 @@ if(board){
  surface.onlostpointercapture=()=>active=null;
  clear.onclick=()=>{strokes.length=0;render()};
  undo.onclick=()=>{strokes.pop();render()};
- save.onclick=()=>{const a=document.createElement('a');a.download='vedzora.png';a.href=surface.toDataURL();a.click()};
+ save.onclick=()=>{const a=document.createElement('a');a.download='aptilore.png';a.href=surface.toDataURL();a.click()};
  render();
 }
 const circuit=document.querySelector('#circuits');

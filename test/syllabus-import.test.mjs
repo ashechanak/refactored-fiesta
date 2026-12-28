@@ -14,7 +14,7 @@ test('Only an authenticated owner can import document text into an unpublished s
   const origin='http://127.0.0.1:'+app.address().port;
   const post=(path,type,body,cookie='')=>fetch(origin+path,{method:'POST',headers:{Origin:origin,'Content-Type':type,Cookie:cookie},body});
   const login=async key=>{
-    const response=await post('/api/login','application/json',JSON.stringify({email:key+'@vedzora.example',password:demoPassword}));
+    const response=await post('/api/login','application/json',JSON.stringify({email:key+'@aptilore.example',password:demoPassword}));
     assert.equal(response.status,200);
     return response.headers.get('set-cookie').split(';')[0];
   };

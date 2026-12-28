@@ -15,7 +15,7 @@ export function moderate(s,a,id,b){check(['owner','administrator'].includes(a.ro
  return s.transaction(()=>{
   if(b.action==='Archive'){s.run("UPDATE public_feedback SET status='Archived' WHERE tenant=? AND id=?",a.tenant,id);return {ok:true};}
   check(b.action==='Prepare draft'&&q.consent&&q.status==='Received','Publication consent is required.');
-  savePage(s,a,{slug:'voice-'+id,kind:'Voices of VEDZORA',title:q.display_name||'A '+q.source.toLowerCase()+'’s perspective',summary:'',body:q.feedback,position:100,mode:'draft',revision:0,visible:true});
+  savePage(s,a,{slug:'voice-'+id,kind:'Voices of Aptilore',title:q.display_name||'A '+q.source.toLowerCase()+'’s perspective',summary:'',body:q.feedback,position:100,mode:'draft',revision:0,visible:true});
   s.run("UPDATE public_feedback SET status='In editorial review' WHERE tenant=? AND id=?",a.tenant,id);return {ok:true};
  });
 }

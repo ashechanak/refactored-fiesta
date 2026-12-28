@@ -1,3 +1,4 @@
+import {displayInstitute} from './identity.mjs';
 import {informationPage,signupInformation} from './signup-information.mjs';
 import {chapters,sectionPages} from './academy-copy.mjs';
 import {academyArticle,enhance,faqPage} from './chapters.mjs';
@@ -56,7 +57,7 @@ function navigation(institute, syllabus, pages, path) {
     group('Academics',[link('/book-a-demo','Book a Demo'),link('/courses','Find your class'),link('/admissions','Admissions'),...byKind(['FAQ'])])+
     group('Explore',[link('/explore','Discovery Lab'),link('/universe','Universe Explorer'),link('/studio','Interactive Learning Studio'),...byKind(['Curiosity of the Day'])])+
     group('Resources',[link('/free-study-material','Free study material'),link('/library','Search the academy library'),...byKind(['Knowledge Vault','Open Classroom','Curiosity Journal'])])+
-    group('Community',byKind(['Wall of Excellence','Voices of VEDZORA','Innovation Showcase','Life at VEDZORA','Future Horizons','Bulletin','Scholarships']))+
+    group('Community',byKind(['Wall of Excellence','Voices of Aptilore','Innovation Showcase','Life at Aptilore','Future Horizons','Bulletin','Scholarships']))+
     link('/contact','Contact');
   return `<header class="mast"><div class="mast-inner"><div class="mast-identity">${brand(institute)}
     <a class="registration-link" href="/admissions${registration.size ? '?' + html(registration) : ''}#registration">Student registration</a></div>
@@ -174,6 +175,16 @@ function admissionsGuide() {
   </section>`;
 }
 
+function studyLinks(){
+  const links=[
+    ['/free-study-material','Free study material','Read notes and practise','M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1ZM12 6v14'],
+    ['/studio','Interactive studio','Test an idea with a model','M9 3h6M10 3v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8'],
+    ['/library','Search the library','Find topics and resources','M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6']
+  ];
+  return '<nav class="study-links wrap" aria-label="Study tools">'+links.map(([path,name,description,d])=>
+    `<a href="${path}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${d}"/></svg><span><strong>${name}</strong><small>${description}</small></span><span aria-hidden="true">↗</span></a>`
+  ).join('')+'</nav>';
+}
 function home(institute, courses, demo, catalogue,pages,blocks) {
   const hero=pages.find(p=>p.slug==='hero');
   pages=pages.filter(p=>p.extras?.onHome!==false);
@@ -189,11 +200,10 @@ function home(institute, courses, demo, catalogue,pages,blocks) {
       ${covers.map(([file],i)=>`<img src="/${file}" alt="" ${i===0?'class="showing" fetchpriority="high"':'fetchpriority="low"'}>`).join('')}
     </div>
     <div class="wrap hero-grid"><div class="hero-copy">
-    <p class="eyebrow gold">${html(hero?.body||institute.name)}</p><h1>${html(hero?.title||institute.name)}</h1>
+    <p class="eyebrow gold">${html(hero?.body||institute.name)}</p><h1>${hero?.title===defaults[0].title ? 'Science and maths, <br><em>one question</em> <br>at a time.' : html(hero?.title||institute.name)}</h1>
     <p class="hero-description">${html(hero?.summary)}</p>
-    <div class="hero-links">${demoLink}<a class="btn hero-secondary" href="/free-study-material">Free study material</a></div>
-    <p class="hero-secondary-links"><a href="#courses">Explore courses</a><a href="/admissions">Apply for admission</a><a href="/request-callback">Request a call back</a></p>
-    <p class="hero-secondary-links hero-discovery">${pages.some(p=>p.slug==='about')?'<a href="/read/about">Discover our story</a> · ':''}<a href="#studio">Experience interactive learning</a></p>
+    <div class="hero-links"><a class="btn primary-course" href="#courses">Explore courses <span aria-hidden="true">→</span></a>${demoLink}</div>
+    <p class="hero-secondary-links"><a href="/admissions" data-welcome>New admissions</a><a href="/request-callback">Request a call back</a></p>
   </div></div>
   <div class="cover-controls" role="group" aria-label="Cover slideshow" hidden>
     <button class="cover-toggle" type="button" aria-label="Pause slideshow">
@@ -204,7 +214,7 @@ function home(institute, courses, demo, catalogue,pages,blocks) {
   const band=body=>body?'<section class="wrap editorial-band">'+body+'</section>':'';
   const sections={identity:band(cards(academic)),courses:courseList(courses,demo,catalogue),method:band(cards(pages.filter(p=>p.slug==='methodology'))),
   studio:`<section class="studio-band" id="studio"><div class="wrap studio-layout"><div><p class="eyebrow gold">Interactive Learning Studio</p><h2>Follow your curiosity.</h2><a class="btn hero-secondary" href="/explore">Enter the Discovery Lab</a></div>${lesson()}</div></section>`,faculty:band(cards(rest.filter(p=>p.kind==='Educators'))),explore:band(`<h2>Explore science</h2><div class="editorial-grid"><article class="story-card"><h3><a href="/explore">Discovery Lab</a></h3><p>Test a prediction and compare it with a working model.</p></article><article class="story-card"><h3><a href="/universe">Universe Explorer</a></h3><p>Compare the distances of all eight planets from the Sun.</p></article></div>`),community:band(cards(rest.filter(p=>!['Educators','FAQ'].includes(p.kind)))+(rest.some(p=>p.kind==='FAQ')?'<h2>Frequently asked questions</h2>'+rest.filter(p=>p.kind==='FAQ').slice(0,3).map(p=>'<details><summary>'+html(p.title)+'</summary><p>'+html(p.body)+'</p></details>').join('')+'<a href="/collection/faq">All questions</a>':'')),admissions:admissionsGuide(),contact:band(`<h2>Contact the academy</h2><div class="contact-options"><a href="/contact">Send an enquiry</a><a href="/request-callback">Request a call back</a></div>${socialLinks(institute,html)}`),portals:portalSection()};
-  return '<main id="main">'+heroPanel+blocks.filter(b=>b.visible).map(b=>sections[b.key]).join('')+'</main>';
+  return '<main id="main">'+heroPanel+studyLinks()+blocks.filter(b=>b.visible).map(b=>sections[b.key]).join('')+'</main>';
 }
 
 function select(label, name, rows, required = true) {
@@ -295,7 +305,8 @@ function syllabusPage({ course, boards, board, session, reading, publications, p
 }
 
 export function renderWebsite({ institute, signup, courses = [], catalogue = [], demo = false, origin, path = '/', syllabus, settings={tools:toolNames}, resources={}, pages=[...defaults,...sectionPages], language='en', blocks=defaultLayout, month }) {
-  const academy = { ...institute, name: institute?.name || 'VEDZORA Academy' };
+  institute = displayInstitute(institute);
+  const academy = { ...institute, name: institute?.name || 'Aptilore' };
   const isVisit = path === '/book-a-demo' || path === '/request-callback';
   const isAdmission = path === '/admissions';
   language=locale(language);
@@ -308,10 +319,10 @@ export function renderWebsite({ institute, signup, courses = [], catalogue = [],
   const special=info?.title||sectionKind||current?.extras?.[language+'Title']||current?.title||({'/book-a-demo':'Book a Demo','/request-callback':'Request a call back','/free-study-material':'Free study material','/contact':contactMessages[language].title,'/library':'Academy library','/explore':'Discovery Lab','/universe':'Universe Explorer','/courses':'Course directory','/studio':'Interactive Learning Studio','/portals':'Portal directory'})[path];
   const known=chapters.find(c=>c.path===path);
   const copy=known&&allPages.find(p=>p.slug===known.slug);
-  const pageTitle = copy?.title || special || (syllabus ? `${syllabus.course.class_name} ${syllabus.course.subject} syllabus · ${syllabus.board?.name || academy.name}` : isAdmission ? 'Online admissions' : 'Discover. Understand. Evolve.');
+  const pageTitle = copy?.title || special || (syllabus ? `${syllabus.course.class_name} ${syllabus.course.subject} syllabus · ${syllabus.board?.name || academy.name}` : isAdmission ? 'Online admissions' : 'Science and mathematics for Classes VI–XII');
   const title = `${academy.name} | ${pageTitle}`;
   const description = info?.description || copy?.extras?.seo || copy?.summary || copy?.body?.slice(0,155) || current?.extras?.seo || current?.summary || (syllabus ? `${pageTitle} for ${syllabus.session}.` : isAdmission ? `Apply for admission to ${academy.name}. Choose the student’s class, board and academic session.` :
-    `Explore courses, apply for admission and sign in to the student, parent, teacher or educator portal at ${academy.name}.`);
+    `Browse class and board syllabuses, try interactive science and maths lessons, and find free study materials at ${academy.name}.`);
   let canonical = '';
   try {
     const base = new URL(origin);
@@ -321,17 +332,17 @@ export function renderWebsite({ institute, signup, courses = [], catalogue = [],
   const structured = { '@context': 'https://schema.org', '@type':'EducationalOrganization', name:academy.name,
     ...(path==='/contact' && /^\d{10}$/.test(academy.contact) ? {telephone:'+91'+academy.contact} : {}),
     ...(canonical ? {url:new URL('/',canonical).href} : {}), ...(academy.address ? {address:academy.address} : {}) };
-  const document=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#111f36">
-    <title>${html(title)}</title><meta name="description" content="${html(description)}"><meta property="og:title" content="${html(title)}">
-    <meta property="og:description" content="${html(description)}"><meta property="og:type" content="${current?.kind==='Curiosity Journal'?'article':'website'}">${canonical?'<meta property="og:image" content="'+html(new URL(current?.extras?.image?'/published-image/'+current.extras.image:'/observatory.jpg',canonical).href)+'">':''}
+  const document=`<!doctype html><html lang="${html(language)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#111f36">
+    <title>${html(title)}</title><meta name="description" content="${html(description)}"><meta property="og:site_name" content="Aptilore"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${html(title)}">
+    <meta property="og:description" content="${html(description)}"><meta property="og:type" content="${current?.kind==='Curiosity Journal'?'article':'website'}">${canonical?'<meta property="og:image" content="'+html(new URL(current?.extras?.image?'/published-image/'+current.extras.image:'/share.png',canonical).href)+'">':''}
     ${demo ? '<meta name="robots" content="noindex,nofollow">' : ''}${canonical ? `<link rel="canonical" href="${html(canonical)}"><meta property="og:url" content="${html(canonical)}">` : ''}
-    <link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="${academyLogo(academy)}"><link rel="stylesheet" href="/academy.css"><link rel="stylesheet" href="/experience.css"><script type="module" src="/experience.js"></script><script type="module" src="/academy.js"></script>
+    <link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="${academyLogo(academy)}"><link rel="stylesheet" href="/academy.css"><link rel="stylesheet" href="/experience.css"><link rel="stylesheet" href="/aptilore.css"><script type="module" src="/experience.js"></script><script type="module" src="/academy.js"></script>
     <script type="application/ld+json">${JSON.stringify(structured).replace(/</g,'\\u003c')}</script></head><body>
     <a class="skip" href="#main">Skip to content</a>${path==='/'&&pages.some(p=>p.kind==='Bulletin')?'<aside class="bulletin-bar">'+cards(pages.filter(p=>p.kind==='Bulletin').slice(0,1))+'</aside>':''}${navigation(academy,syllabus,pages,path)}${info?informationPage(info):isVisit?visitPage(academy,catalogue,path==='/book-a-demo',settings):path==='/free-study-material'?freeMaterial(pages,resources):sectionKind==='FAQ'?faqPage(pages):sectionKind?collection(sectionKind,pages,month):current?academyArticle(current,language,pages):path==='/library'?searchLibrary(pages,courses,resources,sections,false,settings.tools):path==='/contact'?contact(academy,language):path==='/explore'?explore():path==='/universe'?universe():syllabus ? syllabusPage(syllabus) : isAdmission ? admissions(academy,catalogue,demo,courses.filter(c=>!c.live||c.capacity>c.enrolled),signup) : path==='/courses'?'<main id="main">'+courseList(courses,demo,catalogue,true)+'</main>':path==='/studio'?studioPanel(lesson(),settings.tools):path==='/portals'?'<main id="main">'+portalSection()+'</main>':home(academy,courses,demo,catalogue,pages,blocks)}
     ${path==='/' ? admissionPopup(academy) : ''}
-    <footer class="foot"><div class="wrap foot-inner"><div>${brand(academy)}<p>Discover. Understand. Evolve.</p><label>Text size <select id="reading-size"><option value="100">Standard</option><option value="112">Larger</option><option value="125">Largest</option></select></label> <label>Appearance <select id="site-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
+    <footer class="foot"><div class="wrap foot-inner"><div>${brand(academy)}<p>Science and mathematics for Classes VI–XII</p><label>Text size <select id="reading-size"><option value="100">Standard</option><option value="112">Larger</option><option value="125">Largest</option></select></label> <label>Appearance <select id="site-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
     <div class="foot-meta">${academy.address ? `<p>${html(academy.address)}</p>` : ''}${socialLinks(academy,html)}
-    <nav aria-label="Footer"><a href="/contact">Contact</a><a href="/admissions/privacy">Admissions privacy</a><a href="/admissions/data-deletion">Data deletion</a><a href="/book-a-demo">Book a Demo</a><a href="/free-study-material">Free study material</a><a href="/library">Library</a>${pages.filter(p=>p.kind==='Policy').map(p=>'<a href="/read/'+html(p.slug)+'">'+html(p.title)+'</a>').join('')}<a href="/sitemap.xml">Sitemap</a><a href="/admissions">Admissions</a><a href="/#portals">Portal directory</a><a href="/login/owner">Educator login</a></nav><p>© ${new Date().getUTCFullYear()} ${html(academy.name)}</p><details class="mobile-install"><summary>Add VEDZORA to your phone</summary><p><strong>Android:</strong> Open this site in Chrome, tap the menu, then Add to home screen and Install.</p><p><strong>iPhone:</strong> Open this site in Safari, tap Share, then Add to Home Screen. Enable Open as Web App if shown and tap Add.</p></details><a href="#main">Back to top</a></div></div></footer></body></html>`;
+    <nav aria-label="Footer"><a href="/contact">Contact</a><a href="/admissions/privacy">Admissions privacy</a><a href="/admissions/data-deletion">Data deletion</a><a href="/book-a-demo">Book a Demo</a><a href="/free-study-material">Free study material</a><a href="/library">Library</a>${pages.filter(p=>p.kind==='Policy').map(p=>'<a href="/read/'+html(p.slug)+'">'+html(p.title)+'</a>').join('')}<a href="/sitemap.xml">Sitemap</a><a href="/admissions">Admissions</a><a href="/#portals">Portal directory</a><a href="/login/owner">Educator login</a></nav><p>© ${new Date().getUTCFullYear()} ${html(academy.name)}</p><details class="mobile-install"><summary>Add Aptilore to your phone</summary><p><strong>Android:</strong> Open this site in Chrome, tap the menu, then Add to home screen and Install.</p><p><strong>iPhone:</strong> Open this site in Safari, tap Share, then Add to Home Screen. Enable Open as Web App if shown and tap Add.</p></details><a href="#main">Back to top</a></div></div></footer></body></html>`;
   const hidden=new Set(blocks.filter(b=>!b.visible).map(b=>b.key));
   return enhance(document,path,allPages).replace(/href="\/?#(courses|studio|portals)"/g,(link,key)=>hidden.has(key)?'href="/'+key+'"':link);
 }

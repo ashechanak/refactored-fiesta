@@ -20,7 +20,7 @@ function emblem(dawn){
   <g opacity=".42">${Array.from({length:48},(_,i)=>`<path transform="rotate(${i*7.5} 220 137)" d="M220 18v${i%4?5:12}"/>`).join('')}</g>
   <circle cx="220" cy="137" r="106" opacity=".6"/><circle cx="220" cy="137" r="82" stroke-dasharray="2 6"/>
   <g class="solar"><circle cx="220" cy="137" r="99" fill="url(#aura)" stroke="none"/><circle cx="220" cy="137" r="36" fill="#ffd895"/></g>
-  ${dawn?'<path d="M0 158L68 135L132 150L177 143L258 147L323 136L388 153L440 151V270H0" fill="#08182b" stroke="none"/><path d="M0 158H440M66 169H365M129 180H312M185 191H255" opacity=".5"/><text x="220" y="239" fill="#ffdf9e" text-anchor="middle" stroke="none" style="font:34px Georgia;letter-spacing:7px">VEDZORA</text>':
+  ${dawn?'<path d="M0 158L68 135L132 150L177 143L258 147L323 136L388 153L440 151V270H0" fill="#08182b" stroke="none"/><path d="M0 158H440M66 169H365M129 180H312M185 191H255" opacity=".5"/><text x="220" y="239" fill="#ffdf9e" text-anchor="middle" stroke="none" style="font:34px Georgia;letter-spacing:7px">Aptilore</text>':
    [-32,23,74].map((deg,i)=>`<g transform="rotate(${deg} 220 137)"><ellipse cx="220" cy="137" rx="${i===2?119:183}" ry="49" stroke-opacity=".67"/><circle cx="${i===2?339:403}" cy="137" r="5" fill="currentColor"/></g>`).join('')}
  </svg>`;
 }
@@ -64,7 +64,7 @@ export function academyArticle(page,language,pages){
  const photo=x.image?`<img class="editor-image" loading="lazy" src="/published-image/${e(x.image)}" alt="${e(x.alt)}">`:'';
  const languages=base.match(/<nav class="language-links"[\s\S]*?<\/nav>/)?.[0]||'';
  return `<main id="main" class="chapter ${e(page.slug)}">${pageHead(item,page)}<div class="wrap chapter-grid"><article>${languages}${photo}${structured(page.slug,page.body)}${details}
-   <div class="chapter-actions">${link('/courses','Explore Our Academic Programmes')}${page.slug!=='methodology'&&pages.some(p=>p.slug==='methodology')?link('/read/methodology','Discover Our Teaching Philosophy'):''}${link('/book-a-demo',page.slug==='advantage'?'Experience the VEDZORA Difference — Book a Demo Class':'Book a Demo Class')}</div></article>
+   <div class="chapter-actions">${link('/courses','Explore Our Academic Programmes')}${page.slug!=='methodology'&&pages.some(p=>p.slug==='methodology')?link('/read/methodology','Discover Our Teaching Philosophy'):''}${link('/book-a-demo','Book a Demo Class')}</div></article>
    <aside><h2>About the academy</h2>${chapters.slice(0,7).filter(c=>c.slug!==page.slug&&pages.some(p=>p.slug===c.slug)).map(c=>link(c.path,c.label)).join('')}</aside>
  </div></main>`;
 }

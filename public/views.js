@@ -28,15 +28,15 @@ export function loginView(session,entry='') {
   const demoOptions=demoEntries[entry] || Object.values(demoEntries).flat();
   const institute = session.institute;
   return `<main class="login-layout">
-    <section class="login-story">${brand(institute, institute?.name || 'VEDZORA Academy')}${heroArt()}
-      <div class="login-headline"><span class="eyebrow"><i></i> INSTITUTE MANAGEMENT</span><h1>A clearer view of your academy.</h1>
-        <p>${esc(institute?.tagline || 'Teach Smarter. Learn Better. Achieve More.')}</p></div>
-      <div class="login-foot"><span>${icon('school', 18)} VEDZORA AI</span><span>Institute workspace</span></div>
+    <section class="login-story">${brand(institute, entry ? entryLabel + " portal" : "Institute workspace")}${heroArt()}
+      <div class="login-headline"><span class="eyebrow"><i></i> APTILORE</span><h1>Your learning workspace.</h1>
+        <p>${esc(institute?.tagline || 'Your classes, assignments and progress in one place.')}</p></div>
+      <div class="login-foot"><span>${icon('school', 18)} Aptilore</span><span>Institute workspace</span></div>
     </section>
     <section class="login-form-wrap">
       <div class="login-form-inner">${brand(institute, 'Institute workspace')}
       <div class="login-symbol">${icon('lock', 23)}</div>
-      <h2>${entry ? esc(entryLabel)+' login' : 'Sign in to VEDZORA'}</h2><p>Use the account provided by your institute. <a class="action-link" href="/">Academy home</a></p>
+      <h2>${entry ? esc(entryLabel)+' login' : 'Sign in to Aptilore'}</h2><p>Use the account provided by your institute. <a class="action-link" href="/">Academy home</a></p>
       ${entry==='student'?'<p><a class="action-link" href="/admissions#registration">New student? Sign up for admission</a></p>':''}
       <form id="login-form">
         <label class="field"><span>Email address</span><input type="email" name="email" autocomplete="username" placeholder="you@example.com" required></label>

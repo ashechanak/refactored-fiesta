@@ -17,7 +17,7 @@ import {railwayConfig,initialiseOwner} from '../scripts/railway-start.mjs';
 function setup(t) {
   const s=openStore(':memory:');t.after(()=>s.db.close());
   const owner=seedDemo(s);
-  const actor=key=>s.one('SELECT id,name,role,tenant FROM portal_users WHERE email=?',key+'@vedzora.example');
+  const actor=key=>s.one('SELECT id,name,role,tenant FROM portal_users WHERE email=?',key+'@aptilore.example');
   const student=actor('student'), teacher=actor('faculty'), parent=actor('parent'), admin=actor('admin');
   const batch=learningBoard(s,student).batches[0].id;
   return {s,owner,student,teacher,parent,admin,batch,actor};
@@ -145,7 +145,7 @@ test('Cloud startup requires durable storage and privately bootstraps the owner 
   assert.equal(env.VEDZORA_PORT,'8080');
   assert.throws(()=>initialiseOwner(env),/private owner/);
   const credentials={email:'owner@example.test',password:'Fictional-Test-Pass-1024'};
-  assert.throws(()=>initialiseOwner({...env,VEDZORA_OWNER_EMAIL:'owner@vedzora.example',VEDZORA_OWNER_PASSWORD:credentials.password}),/fictional/);
+  assert.throws(()=>initialiseOwner({...env,VEDZORA_OWNER_EMAIL:'owner@aptilore.example',VEDZORA_OWNER_PASSWORD:credentials.password}),/fictional/);
   initialiseOwner({...env,VEDZORA_OWNER_EMAIL:credentials.email,VEDZORA_OWNER_PASSWORD:credentials.password});
   initialiseOwner(env);
   const store=openStore(env.VEDZORA_DB);
@@ -232,7 +232,7 @@ test('CBSE uses combined Science in VI–X for admission, approval and later enr
 });
 test('Administrator portal authenticates matching roles; mismatched role entry cannot create a session',t=>{
   const {s,admin}=setup(t);
-  const credentials={email:'admin@vedzora.example',password:demoPassword};
+  const credentials={email:'admin@aptilore.example',password:demoPassword};
   assert.throws(()=>authenticate(s,{...credentials,portal:'owner'}),/portal/);
   assert.equal(getUser(s,authenticate(s,{...credentials,portal:'administrator'})).role,'administrator');
   const batches = learningBoard(s,admin).batches;
@@ -262,7 +262,7 @@ test('Study materials, assignments and grading follow batch and family permissio
 
 test('Only the owner can disable staff accounts and active sessions are immediately revoked',t=>{
   const {s,owner,admin,teacher}=setup(t);
-  const credentials={email:'faculty@vedzora.example',password:demoPassword};
+  const credentials={email:'faculty@aptilore.example',password:demoPassword};
   const token=authenticate(s,credentials);
   assert.throws(()=>changeAccess(s,admin,teacher.id,false),/Owner access/);
   assert.throws(()=>changeAccess(s,owner,owner.id,false),/remain active/);

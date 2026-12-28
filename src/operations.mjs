@@ -15,7 +15,7 @@ export function validateProduction(store, env) {
   const url=new URL(env.VEDZORA_ORIGIN || 'http://invalid.local');
   if(url.protocol!=='https:' || url.origin!==env.VEDZORA_ORIGIN || env.VEDZORA_SECURE_COOKIE!=='1') throw new Error('Production requires a canonical HTTPS origin and Secure cookies.');
   if(!env.VEDZORA_BACKUP_DIR || !env.VEDZORA_DB || env.VEDZORA_DB===':memory:') throw new Error('Configure persistent database and backup locations.');
-  if(isDemo(store) || store.one("SELECT 1 FROM users WHERE lower(email) LIKE '%@vedzora.example'")) throw new Error('Production cannot use a fictional demo database. Bootstrap an empty database with a private owner account.');
+  if(isDemo(store) || store.one("SELECT 1 FROM users WHERE lower(email) LIKE '%@vedzora.example' OR lower(email) LIKE '%@aptilore.example'")) throw new Error('Production cannot use a fictional demo database. Bootstrap an empty database with a private owner account.');
   if(!store.one("SELECT 1 FROM users WHERE role='owner' AND active=1")) throw new Error('Bootstrap the private owner account before starting production.');
 }
 

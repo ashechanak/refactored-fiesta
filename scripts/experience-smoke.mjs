@@ -70,7 +70,7 @@ export async function experienceSmoke({origin,cdp,wait,evaluate,click,screenshot
   }
   assert.ok((await boardImage())!==before,'The simulated stroke must change the whiteboard pixels');
   await click('#whiteboard button:last-of-type');
-  assert.equal((await download('vedzora.png')).subarray(1,4).toString(),'PNG');
+  assert.equal((await download('aptilore.png')).subarray(1,4).toString(),'PNG');
   await click('#whiteboard button');assert.ok((await boardImage())===before);
   await click('#whiteboard button:nth-of-type(2)');
   await visit('/universe');

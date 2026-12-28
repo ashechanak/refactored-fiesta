@@ -12,7 +12,7 @@ import {sendProject,reviewProject} from '../src/contributions.mjs';
 
 function setup(t){
   const s=openStore(':memory:');t.after(()=>s.db.close());
-  const owner=seedDemo(s),actor=slug=>s.one('SELECT role,tenant,id FROM portal_users WHERE email=?',slug+'@vedzora.example');
+  const owner=seedDemo(s),actor=slug=>s.one('SELECT role,tenant,id FROM portal_users WHERE email=?',slug+'@aptilore.example');
   const student=actor('student'),parent=actor('parent'),faculty=actor('faculty'),child=learnerId(s,student);
   const batch=s.one('SELECT batch_id AS id FROM enrolments WHERE tenant=? AND student_id=?',student.tenant,child).id;
   return {s,owner,student,parent,faculty,child,batch};

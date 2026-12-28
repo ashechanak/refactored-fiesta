@@ -15,7 +15,7 @@ mkdirSync(work, { recursive: true });
 const profile = mkdtempSync(join(work, 'browser-'));
 const store = openStore(':memory:');
 const fixtureOwner=seedDemo(store);
-const fixtureStudent=store.one("SELECT tenant,id,role FROM users WHERE email='student@vedzora.example'");
+const fixtureStudent=store.one("SELECT tenant,id,role FROM users WHERE email='student@aptilore.example'");
 const fixtureBatch=store.one("SELECT id FROM batches WHERE tenant=? AND name='IX Mathematics'",fixtureOwner.tenant).id;
 const reading=publishLearning(store,fixtureOwner,{kind:'material',batchId:fixtureBatch,title:'Notebook reading',body:'Read the fictional class notes.'});
 recordResource(store,fixtureStudent,reading.id,{action:'bookmark',saved:true});
@@ -98,6 +98,8 @@ try {
   assert.ok(!navigation.errorText, navigation.errorText);
   const atStudio = id => select('.lesson') + '?.dataset.studio === ' + JSON.stringify(id);
   await wait(select('.studio-nav')+'?.hidden === false');
+  assert.equal(await evaluate('document.querySelector("#admissions-welcome").open'),false);
+  await click('[data-welcome]');
   await wait('document.querySelector("#admissions-welcome[open] .counsellor")?.naturalWidth > 0');
   assert.equal(await evaluate('document.querySelector("#admissions-welcome .academy-phone").getAttribute("href")'),'tel:+918240777796');
   await wait('document.querySelector(".cover-controls")?.hidden === false');
@@ -160,6 +162,8 @@ try {
   assert.ok(await evaluate('!document.querySelector(".contact-options .academy-phone,footer .academy-phone")'));
   for (const width of [320, 600, 601, 768, 960, 961, 1920, 390]) {
     await cdp('Emulation.setDeviceMetricsOverride', {width,height:844,deviceScaleFactor:1,mobile:width<600});
+    if(width===768)await screenshot('tablet');
+    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'Page width at '+width);
     assert.ok(await evaluate(headerIsAligned), 'Header alignment at ' + width + 'px');
     if (await evaluate('document.querySelector(".mobile-menu").offsetWidth>0')) {
       await click('.mobile-menu>summary');
@@ -177,8 +181,10 @@ try {
       await click('.mobile-menu>summary');
     }
   }
-  await evaluate('sessionStorage.removeItem("vedzora-welcome-seen")');
+
   await cdp('Page.navigate',{url:origin+'/?mobile'});
+  await wait('location.search==="?mobile" && document.querySelector("[data-welcome][aria-haspopup]")');
+  await click('[data-welcome]');
   await wait('location.search==="?mobile" && document.querySelector("#admissions-welcome[open] .counsellor")?.naturalWidth>0');
   for (const width of [320,390]) {
     await cdp('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});

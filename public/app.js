@@ -41,9 +41,9 @@ async function api(path, method = 'GET', payload = {}) {
 function theme(value) {
   document.documentElement.dataset.theme = value;
   document.querySelector('meta[name=theme-color]').content = '#101b35';
-  localStorage.setItem('vedzora-theme', value);
+  localStorage.setItem('aptilore-theme', value);
 }
-theme(localStorage.getItem('vedzora-theme') || 'light');
+theme(localStorage.getItem('aptilore-theme') || localStorage.getItem('vedzora-theme') || 'light');
 
 function notice(message, error = false) {
   clearTimeout(toastTimer);
@@ -109,6 +109,7 @@ async function render() {
   if (!state.session) await refreshSession();
   const entry=roleEntry();
   if (!state.session.user || !matchesEntry(state.session.user.role,entry)) {
+    document.title=(entry ? (entry==='owner'?'Educator':entry[0].toUpperCase()+entry.slice(1))+' login' : 'Sign in')+' · Aptilore';
     app.innerHTML = loginView(state.session,entry);
     return;
   }
@@ -160,7 +161,7 @@ async function render() {
     content = `<section class="panel retry-panel">${empty(error.message, 'info')}${button('Retry', 'retry', { type: 'primary' })}</section>`;
   }
   app.innerHTML = shell(state, content);
-  document.title = `${permitted.find(row => row[0] === page)[1]} · VEDZORA AI`;
+  document.title = `${permitted.find(row => row[0] === page)[1]} · Aptilore`;
   if (changed) window.scrollTo(0, 0);
 }
 
@@ -418,13 +419,13 @@ async function handle(action, id) {
     await api('/api/logout', 'POST');
     clearWorkspace();
     history.replaceState(null, '', '/portal');
-    document.title = 'VEDZORA AI';
+    document.title = 'Aptilore';
     return render();
   }
   if (action === 'demo') {
     const form = app.querySelector('#login-form');
-    form.elements.email.value = id + '@vedzora.example';
-    form.elements.password.value = 'VedzoraDemo!2026';
+    form.elements.email.value = id + state.session.demoDomain;
+    form.elements.password.value = state.session.demoPassword;
     form.requestSubmit();
     return;
   }
@@ -522,7 +523,7 @@ async function handle(action, id) {
     field('Category', 'category'), field('Amount (INR)', 'amount', { type: 'number', min: '.01', step: '.01' }),
     field('Paid on', 'paidOn', { type: 'date', value: state.session.today }), field('Description', 'description', { wide: true })),
   { submit: async data => { await api('/api/fees/expenses', 'POST', data); notice('Expense recorded.'); } });
-  if (action === 'notice') return showDialog('Publish notice', 'The selected audience will see this announcement in VEDZORA.', formGrid(
+  if (action === 'notice') return showDialog('Publish notice', 'The selected audience will see this announcement in Aptilore.', formGrid(
     field('Title', 'title', { wide: true }), field('Audience', 'audience', { rows: [['all','Everyone'],['student','Students'],['parent','Parents'],['faculty','Faculty']], wide: true }),
     field('Message', 'body', { type: 'textarea', wide: true })),
   { label: 'Publish notice', submit: async data => { await api('/api/notices', 'POST', data); notice('In-app notice published.'); } });
@@ -666,7 +667,7 @@ window.addEventListener('hashchange', render);
 window.addEventListener('offline', () => notice('Offline. Reconnect to open institute records.', true));
 
 render().catch(error => {
-  app.innerHTML = `<main class="splash"><img src="/icon.svg" width="56" height="56" alt=""><h1>VEDZORA AI</h1><p>${esc(error.message)}</p><a class="button primary" href="/">Try again</a></main>`;
+  app.innerHTML = `<main class="splash"><img src="/icon.svg" width="56" height="56" alt=""><h1>Aptilore</h1><p>${esc(error.message)}</p><a class="button primary" href="/">Try again</a></main>`;
 });
 import './pwa.js';
 import {learningView,learningAction,challengeView} from './learning.js';

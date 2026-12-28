@@ -8,6 +8,7 @@ import { openStore } from '../src/db.mjs';
 import { createInstitute, demoPassword } from '../src/seed.mjs';
 import { validateProduction } from '../src/operations.mjs';
 import { startServer } from '../server.mjs';
+import { verifyRecovery } from '../src/recovery-check.mjs';
 import { recoverOwner } from '../src/auth.mjs';
 
 export function railwayConfig(env) {
@@ -28,12 +29,12 @@ export function initialiseOwner(env) {
   try {
     store.transaction(() => {
       if (!store.one('SELECT 1 FROM institutes LIMIT 1')) {
-        if (!env.VEDZORA_OWNER_EMAIL || !env.VEDZORA_OWNER_PASSWORD || env.VEDZORA_OWNER_PASSWORD === demoPassword) throw new Error('Set private owner credentials before the first deployment.');
+        if (!env.VEDZORA_OWNER_EMAIL || !env.VEDZORA_OWNER_PASSWORD || [demoPassword,'VedzoraDemo!2026'].includes(env.VEDZORA_OWNER_PASSWORD)) throw new Error('Set private owner credentials before the first deployment.');
         createInstitute(store,{name:env.VEDZORA_OWNER_NAME || 'Academy owner',email:env.VEDZORA_OWNER_EMAIL,password:env.VEDZORA_OWNER_PASSWORD});
       }
       validateProduction(store,env);
       if (env.VEDZORA_OWNER_RESET_ID) {
-        if (env.VEDZORA_OWNER_PASSWORD === demoPassword) throw new Error('Use a private owner password.');
+        if ([demoPassword,'VedzoraDemo!2026'].includes(env.VEDZORA_OWNER_PASSWORD)) throw new Error('Use a private owner password.');
         const institute = store.one('SELECT id FROM institutes LIMIT 1');
         recoverOwner(store,institute.id,env.VEDZORA_OWNER_EMAIL,env.VEDZORA_OWNER_PASSWORD,env.VEDZORA_OWNER_RESET_ID);
       }
@@ -88,6 +89,10 @@ async function startRailway() {
     process.setgroups([]);
     process.setgid(1000);
     process.setuid(1000);
+  }
+  if (env.RAILWAY_SERVICE_NAME==='refactored-fiesta' && env.RAILWAY_ENVIRONMENT_NAME==='production') {
+    const latest=verifyRecovery(env.VEDZORA_DB,env.VEDZORA_BACKUP_DIR);
+    console.log('Verified live SQLite database and daily recovery point '+latest);
   }
   await backupBeforeUpgrade(env);
   initialiseOwner(env);

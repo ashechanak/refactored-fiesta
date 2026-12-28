@@ -23,7 +23,7 @@ import {plan,finish,passport} from '../src/passport.mjs';
 function fixture(t,path=':memory:') {
   const s=openStore(path), owner=seedDemo(s);
   t.after(()=>s.db.close());
-  const actor=key=>s.one('SELECT role,tenant,id FROM portal_users WHERE email=?',key+'@vedzora.example');
+  const actor=key=>s.one('SELECT role,tenant,id FROM portal_users WHERE email=?',key+'@aptilore.example');
   return {s,owner,actor};
 }
 const page={slug:'fixture',title:'Sample lesson',summary:'Review lesson',body:'Read <carefully>.',kind:'Academy',position:10,visible:true,mode:'publish',revision:0};
@@ -66,7 +66,7 @@ test('Synthetic restore recovers a publication and learner goal and clears login
  const dir=mkdtempSync(join(tmpdir(),'vedzora-restore-')),source=join(dir,'source.sqlite'),snap=join(dir,'snapshot.sqlite'),restored=join(dir,'restored.sqlite');
  const {s,owner,actor}=fixture(t,source),student=actor('student');
  savePage(s,owner,page);plan(s,student,{id:randomUUID(),title:'Fictional revision goal',target:'2027-01-01'});
- authenticate(s,{email:'owner@vedzora.example',password:demoPassword});
+ authenticate(s,{email:'owner@aptilore.example',password:demoPassword});
  await copyDatabase(source,snap);await copyDatabase(snap,restored,{restore:true});
  const copy=openStore(restored);try{
    assert.equal(copy.one('PRAGMA integrity_check').integrity_check,'ok');
@@ -192,7 +192,7 @@ test('HTTP permissions, enquiries and public image lifecycle',async t=>{
   await new Promise(done=>app.listen(0,'127.0.0.1',done));
   t.after(async()=>{app.closeAllConnections();await new Promise(done=>app.close(done));});
   const origin='http://127.0.0.1:'+app.address().port;
-  const cookie=key=>'vz_session='+authenticate(s,{email:key+'@vedzora.example',password:demoPassword});
+  const cookie=key=>'vz_session='+authenticate(s,{email:key+'@aptilore.example',password:demoPassword});
   const oc=cookie('owner'),sc=cookie('student');
   const post=(path,data,session='')=>fetch(origin+path,{method:'POST',headers:{origin,cookie:session,'Content-Type':'application/json'},body:JSON.stringify(data)});
   const imageUpload=session=>fetch(origin+'/api/editorial-image?width=1&height=1',{method:'POST',headers:{origin,cookie:session,'Content-Type':'application/octet-stream'},body:Buffer.from([30,80,40,255])});

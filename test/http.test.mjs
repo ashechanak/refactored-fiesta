@@ -12,7 +12,7 @@ const connect = (path, { method = 'GET', payload, cookie, origin = url } = {}) =
 });
 async function as(role, path, options = {}) {
   if (!sessions.has(role)) {
-    const login = await connect('/api/login', {method:'POST',payload:{email: role+'@vedzora.example',password:demoPassword}});
+    const login = await connect('/api/login', {method:'POST',payload:{email: role+'@aptilore.example',password:demoPassword}});
     assert.equal(login.status,200);
     const cookie = login.headers.get('set-cookie');
     assert.match(cookie,/HttpOnly/);

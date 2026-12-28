@@ -1,11 +1,12 @@
+import {displayRevision} from './identity.mjs';
 import {chapters,questions,sectionPages} from './academy-copy.mjs';
 import {randomUUID} from 'node:crypto';
 import {audit} from './core.mjs';
 import {check,str,choice,email,whole,date} from './validation.mjs';
 
-export const kinds=['Academy','Educators','Knowledge Vault','Open Classroom','Wall of Excellence','Voices of VEDZORA','Innovation Showcase','Curiosity of the Day','Bulletin','Curiosity Journal','Future Horizons','Life at VEDZORA','FAQ','Policy','Scholarships'];
+export const kinds=['Academy','Educators','Knowledge Vault','Open Classroom','Wall of Excellence','Voices of Aptilore','Innovation Showcase','Curiosity of the Day','Bulletin','Curiosity Journal','Future Horizons','Life at Aptilore','FAQ','Policy','Scholarships'];
 const templates=[
- ['hero','Beyond Textbooks. Beyond Boundaries.','Discover a new dimension of learning where curiosity meets knowledge, imagination meets science, and education becomes a lifelong journey.','Discover. Understand. Evolve.'],
+ ['hero','Science and maths, one question at a time.','Choose your class, explore your board syllabus and try interactive lessons at your own pace.','Classes VI–XII'],
  ...chapters.slice(0,7).map(p=>[p.slug,p.title,p.summary,p.body]),
  ...questions,
  ['courses-faq','Where can I see the syllabus for my board?','Courses','Open Find your class, select a class and board, then choose Syllabus on a subject card.'],
@@ -23,7 +24,10 @@ export function library(s,tenant,desk=false){
  const rows=s.all(`SELECT slug,title,summary,body,kind,position,visible,revision,publish_at,extras FROM (
  SELECT *,row_number() OVER (PARTITION BY slug ORDER BY revision DESC) AS n FROM website_revisions WHERE tenant=? ${desk?'':'AND publish_at<=?'}
  ) WHERE n=1`,tenant,...(desk?[]:[new Date().toISOString()]));
- const bySlug=new Map([...defaults,...sectionPages].map(p=>[p.slug,p]));for(const p of rows)bySlug.set(p.slug,{...bySlug.get(p.slug),...p,extras:JSON.parse(p.extras)});
+ const bySlug=new Map([...defaults,...sectionPages].map(p=>[p.slug,p]));for(const p of rows) {
+   const base=bySlug.get(p.slug);
+   bySlug.set(p.slug,displayRevision({...base,...p,extras:JSON.parse(p.extras)},base));
+ }
  return [...bySlug.values()].filter(p=>desk||p.visible).sort((a,b)=>a.position-b.position||a.title.localeCompare(b.title));
 }
 function editor(a){check(['owner','administrator'].includes(a.role),'Editorial access required.',403);}
@@ -51,7 +55,7 @@ export function savePage(s,a,b){
  if(at&&b.visible&&['Knowledge Vault','Open Classroom'].includes(kind))check(b.consent===true&&extras.rights,'Confirm publication rights and provide the licence or source.');
  if(at && b.visible && extras.image)check(extras.alt,'Describe the image for readers.');
  if(at && b.visible && (extras.image||extras.signature))check(b.consent===true,'Confirm consent for the image.');
- if(at && b.visible && ['Wall of Excellence','Voices of VEDZORA','Innovation Showcase','Life at VEDZORA','Educators'].includes(kind))check(b.consent===true,'Confirm permission for public publication.');
+ if(at && b.visible && ['Wall of Excellence','Voices of Aptilore','Innovation Showcase','Life at Aptilore','Educators'].includes(kind))check(b.consent===true,'Confirm permission for public publication.');
  return s.transaction(()=>{const latest=s.one('SELECT MAX(revision) AS n FROM website_revisions WHERE tenant=? AND slug=?',a.tenant,slug).n||0;
  check(Number(b.revision)===latest,'This page changed. Reopen the editor before saving.',409);
  s.run('INSERT INTO website_revisions(tenant,slug,revision,kind,title,summary,body,position,visible,publish_at,created_at,actor_id,extras) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',a.tenant,slug,latest+1,kind,title,summary,body,position,b.visible?1:0,at,now,a.id,JSON.stringify(extras));

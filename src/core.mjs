@@ -1,3 +1,4 @@
+import {displayInstitute} from './identity.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createIdentity } from './auth.mjs';
 import { profileLinks } from './social.mjs';
@@ -15,7 +16,7 @@ export function audit(store, actor, action, entity, id, message, detail = {}) {
 }
 
 export function institute(store, tenant) {
-  return store.one('SELECT * FROM institutes WHERE id=?', tenant);
+  return displayInstitute(store.one('SELECT * FROM institutes WHERE id=?', tenant));
 }
 
 export function listCatalogue(store, tenant, admissionsOnly = false) {

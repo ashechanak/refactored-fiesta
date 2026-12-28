@@ -8,3 +8,10 @@ node_modules/
 *.log
 .railway/.cac-migration.json
 railway-plan*.json
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.bundle
+*.pem
+*.key

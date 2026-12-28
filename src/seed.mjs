@@ -4,12 +4,12 @@ import { audit, generateFees, localDate, publishNotice, recordExpense, recordPay
 import { addDays, shiftMonth } from './validation.mjs';
 
 const tenant = 'vedzora';
-export const demoPassword = 'VedzoraDemo!2026';
+export const demoPassword = 'AptiloreDemo!2026';
 
 export function createInstitute(store, owner) {
   return store.transaction(() => {
     if (store.one('SELECT 1 FROM institutes LIMIT 1')) throw new Error('This database already has an institute. Choose a fresh database.');
-    store.run('INSERT INTO institutes(id,name,tagline,timezone,accent,contact) VALUES (?,?,?,?,?,?)', tenant, 'VEDZORA Academy', 'Teach Smarter. Learn Better. Achieve More.', 'Asia/Kolkata', '#3759d7', '8240777796');
+    store.run('INSERT INTO institutes(id,name,tagline,timezone,accent,contact) VALUES (?,?,?,?,?,?)', tenant, 'Aptilore', 'Your classes, assignments and progress in one place.', 'Asia/Kolkata', '#3759d7', '8240777796');
     store.run('INSERT INTO catalogue(tenant,id,kind,name) SELECT ?,id,kind,name FROM standard_catalogue', tenant);
     return createIdentity(store, tenant, { ...owner, role: 'owner' });
   });
@@ -20,7 +20,7 @@ export function seedDemo(store) {
 }
 
 function populateDemo(store) {
-  const actor = createInstitute(store, { name: 'Aarav Sen', email: 'owner@vedzora.example', password: demoPassword });
+  const actor = createInstitute(store, { name: 'Aarav Sen', email: 'owner@aptilore.example', password: demoPassword });
   const day = localDate(store, actor);
   const year = Number(day.slice(0, 4)) - Number(Number(day.slice(5, 7)) < 4);
   const starts = shiftMonth(day, -6) + '-01';
@@ -31,7 +31,7 @@ function populateDemo(store) {
   ];
   for (const row of catalogue) store.run('INSERT INTO catalogue VALUES (?,?,?,?)', tenant, ...row);
   const account = (role, name, slug, studentIds = []) =>
-    saveAccount(store, actor, { role, name, email: `${slug}@vedzora.example`, password: demoPassword, studentIds });
+    saveAccount(store, actor, { role, name, email: `${slug}@aptilore.example`, password: demoPassword, studentIds });
   const faculty = account('faculty', 'Ananya Rao', 'faculty');
   const second = account('faculty', 'Rohan Mehta', 'rohan');
   const third = account('faculty', 'Ishita Bose', 'ishita');

@@ -8,7 +8,7 @@ import {resourceTypes,toolNames} from '../public/academy-options.js';
 function materials(pages,files){
  const practice=lessons.map(([grade,subject,title,notes,question,solution],i)=>({
   key:'lesson-'+i,title,subject,level:'Class '+grade,notes,question,solution,kind:'Practice worksheets',
-  chapter:title,stamp:'2026-12-12',language:'English',format:'TXT',text:[title,notes,question,solution].join('\n\n'),rights:'VEDZORA Academy'
+  chapter:title,stamp:'2026-12-12',language:'English',format:'TXT',text:[title,notes,question,solution].join('\n\n'),rights:'Aptilore'
  }));
  const uploads=pages.filter(p=>['Knowledge Vault','Open Classroom'].includes(p.kind)).map(p=>{
    const x=p.extras||{},file=files[p.slug]||{};

@@ -42,7 +42,7 @@ export const mark = key => '<svg aria-hidden="true" viewBox="0 0 24 24" width="2
 export function socialLinks(institute,escape) {
   const links = Object.entries(networks).map(([key,[label]]) => {
     const href = validLink(key,institute[key+'_url']);
-    return href ? '<a class="social-link" href="'+escape(href)+'" target="_blank" rel="noopener noreferrer">'+mark(key)+label+'</a>' : '';
+    return href && !/vedzora/i.test(href) ? '<a class="social-link" href="'+escape(href)+'" target="_blank" rel="noopener noreferrer">'+mark(key)+label+'</a>' : '';
   }).join('');
   return links ? '<div class="academy-social" role="group" aria-label="Connect with the academy">'+links+'</div>' : '';
 }
