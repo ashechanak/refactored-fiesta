@@ -36,3 +36,5 @@ Release 030 was deployed within the no-invoice allowance. The separate subject a
 Original syllabus downloads for 032 cost ₹0 in local development. PDFKit and bundled Noto fonts generate reading copies locally. No external conversion service, new subscription or hosted resource was activated. Stored originals increase SQLite and backup sizes. Verify storage headroom and continued zero additional cost before release.
 
 Student Accounts and gender fields in 033 were implemented locally at ₹0 with existing dependencies and fictional records. No deployment, subscription or production database change was made.
+
+On 28 December 2026 the owner approved production changes and migrations 031–033 at ₹0 additional cost. Railway reported no paid plan, no invoicing, and zero current and projected bills before and after deployment. Usage counts toward the trial. No purchase, upgrade, renewal or new hosting resource was activated.

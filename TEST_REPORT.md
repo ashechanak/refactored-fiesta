@@ -1,5 +1,11 @@
 # Aptilore verification | 28 December 2026
 
+## Production verification · 031–033 · 28 December 2026
+
+Before the release, a fresh independent encrypted copy passed checksum, SQLite integrity, foreign-key and isolated restore checks. All previous column values were compared across the three rehearsed migrations with per-row digests. Existing students and applications retained their records with no gender inferred. Syllabus subjects matched the associated batches. Storage headroom exceeded eight database copies plus 64 MiB. The temporary key was confirmed absent and the CLI signed out.
+
+Railway reported a successful deployment of a2a7daf and logged a verified pre-upgrade snapshot for 031. The root, admissions and student sign-in pages passed TLS checks on both hostnames, with a permanent redirect from www. Chrome confirmed the visible required Gender dropdown and blank value rejection at 1440 and 390 pixels. No live application was submitted. Health, public assets, security headers and signed-out access checks passed.
+
 ## Student Accounts and gender · 033 · local
 
 All 105 tests passed across the full run and targeted reruns. The first run hit the eight-attempt limit in one HTTP test. The missing-gender case was moved to a separate fixture without changing throttling. All 13 tests in that file passed on rerun. A separate migration check confirmed that existing students and pending applications have no inferred gender and that a corrected name and gender survive restart with the original login.

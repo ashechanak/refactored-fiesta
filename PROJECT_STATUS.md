@@ -1,5 +1,11 @@
 # Aptilore | 28 December 2026
 
+## Released 031–033 · 28 December 2026
+
+Production runs a2a7daf. Operations → Student Accounts offers Edit name & gender. The public form requires a gender selection. Profile and syllabus edits, original document storage, online reading and PDF downloads are live. Old text-only publications need their original file attached to recover the original layout. The historical local checkpoints below predate deployment.
+
+The encrypted pre-release archive ${file} and verification toolkit are in the local outputs directory. The restore and migration rehearsal passed before the production branch advanced. Railway also verified its on-volume snapshot before upgrade. Both domains passed HTTPS registration checks. The current hosting plan remains a trial.
+
 ## Student Accounts and registration gender · 033 · local
 
 Student Accounts labels each student name and gender and opens the editable fields from the account or Details. Owners and administrators can correct approved profiles. Public registration requires a gender selection. Staff can record it later. Migration 033 adds nullable fields for applications and student accounts without guessing any values. Approval copies gender to the student profile. Subsequent profile corrections preserve the admission record, account number and credentials.
