@@ -7,14 +7,14 @@ const iso = () => new Date().toISOString();
 const isStaff = a => educators.includes(a.role);
 
 export function batchScope(s, a) {
-  if (isStaff(a)) return s.all(`SELECT id,name FROM batches WHERE tenant=? ${a.role === 'faculty' ? 'AND teacher_id=?' : ''} ORDER BY name`,
+  if (isStaff(a)) return s.all(`SELECT id,name FROM batches WHERE tenant=? AND active=1 ${a.role === 'faculty' ? 'AND teacher_id=?' : ''} ORDER BY name`,
     a.tenant,...(a.role === 'faculty' ? [a.id] : []));
   check(['student','parent'].includes(a.role),'Learning access is unavailable.',403);
   const day = localDate(s,a);
   return s.all(`SELECT DISTINCT b.id,b.name FROM student_access x JOIN students st ON (st.tenant,st.id)=(x.tenant,x.student_id)
     JOIN enrolments e ON (e.tenant,e.student_id)=(x.tenant,x.student_id) JOIN batches b ON (b.tenant,b.id)=(e.tenant,e.batch_id)
     WHERE x.tenant=? AND x.user_id=? AND st.status='active' AND e.starts_on<=? AND (e.ends_on IS NULL OR e.ends_on>?)
-    AND b.active=1 AND b.starts_on<=? AND b.ends_on>=? ORDER BY b.name`,a.tenant,a.id,day,day,day,day);
+    AND b.active=1 AND (b.starts_on IS NULL OR b.starts_on<=?) AND (b.ends_on IS NULL OR b.ends_on>=?) ORDER BY b.name`,a.tenant,a.id,day,day,day,day);
 }
 
 function scopedItem(s,a,id,kind) {

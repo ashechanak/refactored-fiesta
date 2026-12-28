@@ -40,11 +40,27 @@ export function openStore(path = process.env.VEDZORA_DB || 'data/vedzora.sqlite'
   };
   db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY) STRICT;');
   for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
-    store.transaction(() => {
-      if (store.one('SELECT version FROM schema_migrations WHERE version=?', file)) return;
-      db.exec(readFileSync(new URL(file, migrations), 'utf8'));
-      store.run('INSERT INTO schema_migrations VALUES (?)', file);
-    });
+    if (store.one('SELECT version FROM schema_migrations WHERE version=?', file)) continue;
+    // SQLite table rebuilds cannot toggle FK enforcement inside a transaction.
+    const rebuild = file === '026_flexible.sql';
+    if (rebuild) db.exec('PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON');
+    try {
+      store.transaction(() => {
+        if (store.one('SELECT version FROM schema_migrations WHERE version=?', file)) return;
+        const counts = () => ['students','admissions','batches'].map(table=>store.one('SELECT count(*) n FROM '+table).n);
+        const before = rebuild && counts();
+        if(rebuild && store.one(`SELECT 1 FROM sqlite_schema WHERE tbl_name IN ('students','batches','admissions')
+            AND type IN ('trigger','index') AND sql IS NOT NULL LIMIT 1`)){
+          throw Error('Review custom schema objects before migrating registration');
+        }
+        db.exec(readFileSync(new URL(file, migrations), 'utf8'));
+        if (rebuild && (before.join() !== counts().join() || store.one('PRAGMA foreign_key_check') ||
+            store.one('PRAGMA integrity_check').integrity_check !== 'ok')) throw Error('Registration migration verification failed');
+        store.run('INSERT INTO schema_migrations VALUES (?)', file);
+      });
+    } finally {
+      if (rebuild) db.exec('PRAGMA legacy_alter_table=OFF; PRAGMA foreign_keys=ON');
+    }
   }
   return store;
 }

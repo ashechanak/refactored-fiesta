@@ -15,19 +15,19 @@ export function directory(store, actor) {
     (SELECT group_concat(b.name,', ') FROM enrolments e JOIN batches b ON (b.tenant,b.id)=(e.tenant,e.batch_id)
       WHERE e.tenant=s.tenant AND e.student_id=s.id AND e.ends_on IS NULL ${batchScope}) AS batches
     ${staff ? ',s.email,s.guardian,s.guardian_phone,s.school_name' : ''}
-    ${actor.role === 'owner' ? ',s.user_id IS NOT NULL AS has_login' : ''}
-    FROM students s JOIN catalogue c ON (c.tenant,c.id)=(s.tenant,s.class_id)
-    JOIN catalogue v ON (v.tenant,v.id)=(s.tenant,s.board_id) JOIN catalogue q ON (q.tenant,q.id)=(s.tenant,s.session_id)
+    ${actor.role === 'owner' ? ',s.user_id,s.user_id IS NOT NULL AS has_login' : ''}
+    FROM students s LEFT JOIN catalogue c ON (c.tenant,c.id)=(s.tenant,s.class_id)
+    LEFT JOIN catalogue v ON (v.tenant,v.id)=(s.tenant,s.board_id) LEFT JOIN catalogue q ON (q.tenant,q.id)=(s.tenant,s.session_id)
     WHERE s.tenant=? ${studentScope} ORDER BY s.name`, ...(batchScope ? [actor.id] : []), actor.tenant, ...(studentScope ? [actor.id] : []));
   const batches = store.all(`SELECT b.*, c.name AS class_name,p.name AS subject,r.name AS branch,q.name AS session,u.name AS teacher,
     (SELECT COUNT(*) FROM enrolments e WHERE e.tenant=b.tenant AND e.batch_id=b.id AND e.ends_on IS NULL) AS enrolled
-    FROM batches b JOIN catalogue c ON (c.tenant,c.id)=(b.tenant,b.class_id)
-    JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.subject_id) JOIN catalogue r ON (r.tenant,r.id)=(b.tenant,b.branch_id)
-    JOIN catalogue q ON (q.tenant,q.id)=(b.tenant,b.session_id) LEFT JOIN users u ON (u.tenant,u.id)=(b.tenant,b.teacher_id)
+    FROM batches b LEFT JOIN catalogue c ON (c.tenant,c.id)=(b.tenant,b.class_id)
+    LEFT JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.subject_id) LEFT JOIN catalogue r ON (r.tenant,r.id)=(b.tenant,b.branch_id)
+    LEFT JOIN catalogue q ON (q.tenant,q.id)=(b.tenant,b.session_id) LEFT JOIN users u ON (u.tenant,u.id)=(b.tenant,b.teacher_id)
     WHERE b.tenant=? ${batchScope} ORDER BY b.name`, actor.tenant, ...(batchScope ? [actor.id] : []));
-  const applications = staff ? store.all(`SELECT a.*, c.name AS class_name,b.name AS batch,q.name AS subject,v.name AS board FROM admissions a
-    JOIN catalogue c ON (c.tenant,c.id)=(a.tenant,a.class_id)
-    JOIN catalogue v ON (v.tenant,v.id)=(a.tenant,a.board_id)
+  const applications = staff ? store.all(`SELECT a.*,EXISTS(SELECT 1 FROM signup_secrets z WHERE z.tenant=a.tenant AND z.application=a.id) AS prepared, c.name AS class_name,b.name AS batch,q.name AS subject,v.name AS board FROM admissions a
+    LEFT JOIN catalogue c ON (c.tenant,c.id)=(a.tenant,a.class_id)
+    LEFT JOIN catalogue v ON (v.tenant,v.id)=(a.tenant,a.board_id)
     LEFT JOIN catalogue q ON (q.tenant,q.id)=(a.tenant,a.subject_id)
     LEFT JOIN batches b ON (b.tenant,b.id)=(a.tenant,a.batch_id)
     WHERE a.tenant=? ORDER BY a.created_at DESC,a.id`, actor.tenant) : [];
@@ -37,6 +37,13 @@ export function directory(store, actor) {
     ? store.all('SELECT id,name,email,role,active FROM portal_users WHERE tenant=? ORDER BY role,name', actor.tenant)
     : actor.role==='administrator' ? store.all("SELECT id,name,role FROM users WHERE tenant=? AND role='faculty' AND active=1 ORDER BY name",actor.tenant) : [];
   if (actor.role === 'faculty') for (const row of batches) delete row.fee_paise;
+  if(staff){
+    const map=new Map(applications.map(a=>[a.id,a]));
+    for(const a of applications)a.requests=[];
+    for(const x of store.all(`SELECT r.application,r.subject_id,r.status,r.label,coalesce(c.name,r.label) AS name
+      FROM subject_requests r LEFT JOIN catalogue c ON (r.tenant,r.subject_id)=(c.tenant,c.id)
+      WHERE r.tenant=? AND r.application IS NOT NULL`,actor.tenant))map.get(x.application)?.requests.push(x);
+  }
   return { students, batches, applications, catalogue, accounts, enrolments };
 }
 
@@ -55,7 +62,7 @@ export function feeRegister(store, actor, month) {
   const balances = store.all(`SELECT s.id,s.name,s.number,c.name AS class_name,
     COALESCE((SELECT SUM(i.amount_paise-i.credit_paise-i.paid_paise) FROM invoice_balances i WHERE i.tenant=s.tenant AND i.student_id=s.id),0) AS outstanding,
     COALESCE((SELECT SUM(p.amount_paise-p.allocated_paise) FROM payment_balances p WHERE p.tenant=s.tenant AND p.student_id=s.id AND p.reversed_at IS NULL),0) AS advance
-    FROM students s JOIN catalogue c ON (c.tenant,c.id)=(s.tenant,s.class_id)
+    FROM students s LEFT JOIN catalogue c ON (c.tenant,c.id)=(s.tenant,s.class_id)
     WHERE s.tenant=? ORDER BY s.name`, t);
   const startMonth = institute(store, t).session_start;
   const year = Number(cycle.slice(0, 4)) - Number(Number(cycle.slice(5)) < startMonth);
@@ -138,7 +145,7 @@ export function familyPortal(store, actor, requested) {
   const t = actor.tenant;
   const day = localDate(store, actor);
   const children = store.all(`SELECT s.id,s.name,s.number,s.status,c.name AS class_name FROM student_access a
-    JOIN students s ON (s.tenant,s.id)=(a.tenant,a.student_id) JOIN catalogue c ON (c.tenant,c.id)=(s.tenant,s.class_id)
+    JOIN students s ON (s.tenant,s.id)=(a.tenant,a.student_id) LEFT JOIN catalogue c ON (c.tenant,c.id)=(s.tenant,s.class_id)
     WHERE a.tenant=? AND a.user_id=? ORDER BY s.name`, t, actor.id);
   const selectedId = requested || children[0]?.id;
   if (requested) check(children.some(c => c.id === requested),'Student profile unavailable.',404);

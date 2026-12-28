@@ -91,17 +91,17 @@ function offering(c){
  const url='/book-a-demo?grade='+encodeURIComponent(c.class_id)+'&amp;subject='+encodeURIComponent(c.subject);
  return `<section class="publication">
   <strong>${html(c.name)}</strong> · ${html(c.mode)}<p>${html(c.educator||'Contact the academy')} · ${html(c.schedule)}</p>
-  <p>${html(c.starts_on)} to ${html(c.ends_on)} · ${Math.round((Date.parse(c.ends_on)-Date.parse(c.starts_on))/86400000)+1} calendar days</p>
-  <p>${html(c.objectives)}</p><p>${html(new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(c.fee_paise/100))} per month · ${Math.max(0,c.capacity-c.enrolled)} seats available</p>
+  <p>${c.starts_on&&c.ends_on?html(c.starts_on)+' to '+html(c.ends_on)+' · '+(Math.round((Date.parse(c.ends_on)-Date.parse(c.starts_on))/86400000)+1)+' calendar days':'Dates to be confirmed'}</p>
+  <p>${html(c.objectives)}</p><p>${c.fee_paise==null?'Fee to be confirmed':c.fee_paise===0?'Free':html(new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(c.fee_paise/100))+' per month'} · ${c.capacity==null?'Open registration':Math.max(0,c.capacity-c.enrolled)+' seats available'}</p>
   <details><summary>Course syllabus</summary><p>${html(c.syllabus)}</p></details>
   <a class="btn demo-link" href="${url}">Book a Demo</a>
-  ${c.enrolled<c.capacity?`<a href="/admissions?batch=${encodeURIComponent(c.id)}#registration">Apply for this batch</a>`:''}
+  ${c.capacity==null||c.enrolled<c.capacity?`<a href="/admissions?batch=${encodeURIComponent(c.id)}#registration">Apply for this batch</a>`:''}
  </section>`;
 }
 function courseList(courses, demo, catalogue, full=false) {
   const boards = catalogue.filter(row => row.kind === 'board');
   const sessions = new Map(catalogue.filter(row => row.kind === 'session').map(row => [row.id, row.name]));
-  const availability = course => course.guide?'Syllabus guide':course.live&&course.enrolled>=course.capacity?'Batch full':course.id ? 'Scheduled batch' : 'Registration of interest';
+  const availability = course => course.guide?'Syllabus guide':course.live&&course.capacity!=null&&course.enrolled>=course.capacity?'Batch full':course.id ? 'Scheduled batch' : 'Registration of interest';
   const session = course => sessions.get(course.session_id) || '';
   const groups = Map.groupBy(courses, course => course.class_name);
 
@@ -144,7 +144,7 @@ function courseList(courses, demo, catalogue, full=false) {
         ${classes.length ? '<p class="directory-intro">Select a class to see subjects and syllabuses.</p>' : ''}
       </div>
       <div class="directory-filters">
-        ${full?'<details class="more-filters"><summary>Programme filters</summary><div>'+filter('level','Class',courses.map(c=>c.class_name))+filter('subject','Subject',courses.map(c=>c.subject))+filter('batch','Available batch',courses.filter(c=>c.id&&!c.guide&&(!c.live||c.capacity>c.enrolled)).map(c=>c.name))+filter('mode','Learning mode',courses.map(c=>c.mode))+filter('category','Programme type',courses.map(c=>c.category||'Syllabus guide'))+'</div></details>':''}
+        ${full?'<details class="more-filters"><summary>Programme filters</summary><div>'+filter('level','Class',courses.map(c=>c.class_name))+filter('subject','Subject',courses.map(c=>c.subject))+filter('batch','Available batch',courses.filter(c=>c.id&&!c.guide&&(!c.live||c.capacity==null||c.capacity>c.enrolled)).map(c=>c.name))+filter('mode','Learning mode',courses.map(c=>c.mode))+filter('category','Programme type',courses.map(c=>c.category||'Syllabus guide'))+'</div></details>':''}
         ${filter('session','Session',courses.map(session))}
         ${filter('availability','Availability',courses.map(availability))}
         ${classes.length && boards.length ? `<label class="filter">Board<select id="board-filter">
@@ -242,12 +242,12 @@ function signupOptions(signup) {
   </div>`;
 }
 
-function admissions(institute, catalogue, demo, courses, signup) {
+function admissions(institute, catalogue, demo, courses, signup,policy={}) {
   const byKind = kind => catalogue.filter(row => row.kind === kind);
-  const ready = ['class','board','subject'].every(kind => byKind(kind).length);
+  const ready=policy.free!==false;
   return `<main id="main" class="application-page"><div class="wrap application-layout">
     <div class="application-intro"><a class="back" href="/">Academy home</a><p class="eyebrow">Admissions</p>
-    <h2>Apply to the academy</h2><p>Choose the student’s class, board and subject. You can apply before a batch is scheduled. The academy will review your application before enrolment.</p>
+    <h2>Apply to the academy</h2><p>${policy.multiple===false?'Select one subject.':'Select the subjects you’re interested in.'} ${policy.subject?'Choose at least one.':'You can also decide later.'} A student account is separate from batch enrolment. No fees are created when you apply.</p>
     ${institute.contact || institute.address ? `<aside><h2>Admissions contact</h2>${institute.contact ? `<p>${html(institute.contact)}</p>` : ''}${institute.address ? `<p>${html(institute.address)}</p>` : ''}</aside>` : ''}
     <form class="form-card track-form" id="track" method="post" action="/api/public/track">
       <h2>Track your application</h2><label>Private reference<input name="reference" required maxlength="40" autocomplete="off" placeholder="VZ-…"></label>
@@ -256,22 +256,23 @@ function admissions(institute, catalogue, demo, courses, signup) {
     </div><section class="form-card" id="registration" aria-labelledby="form-title"><h2 id="form-title">Admission application</h2>
     ${ready ? `${demo ? '<p class="demo-note">Demo academy. Use fictional names and contact details.</p>' : ''}
       ${signupOptions(signup)}
-      <form id="application-form" method="post" action="/api/public/applications">
+      <form id="application-form" data-multiple="${policy.multiple!==false}" data-subject="${!!policy.subject}" data-email="${!!policy.email}" method="post" action="/api/public/applications">
       ${signup?.session?'<input type="hidden" name="signup" value="'+html(signup.session.formId)+'">':''}
       <fieldset><legend>Student details</legend><div class="form-grid">
         <label>Student name<input name="name" maxlength="150" required autocomplete="off"></label>
-        <label>School name<input name="schoolName" maxlength="150" required></label>
-        ${select('Class','classId',byKind('class'))}${select('Board','boardId',byKind('board'))}${select('Academic session','sessionId',byKind('session'),false)}
-        <label${courses.length ? '' : ' hidden'}>Subject batch<select name="batchId"><option value="">Request a subject without choosing a batch</option>${courses.map(b =>
-          `<option value="${html(b.id)}" data-class="${html(b.class_id)}" data-class-name="${html(b.class_name)}" data-subject="${html(b.subject)}" data-session="${html(b.session_id)}">${html(b.name)}</option>`).join('')}</select></label>
-        ${select('Requested subject','subjectId',byKind('subject'))}
+        <label>School name${policy.school?'':' (optional)'}<input name="schoolName" maxlength="150"${policy.school?" required":""}></label>
+        ${select('Class','classId',byKind('class'),!!policy.level)}${select('Board','boardId',byKind('board'),!!policy.board)}${select('Academic session','sessionId',byKind('session'),!!policy.session)}
+        <label${courses.length ? '' : ' hidden'}>Preferred batch<select name="batchId"${policy.batch?" required":""}><option value="">Request a subject without choosing a batch</option>${courses.map(b =>
+          `<option value="${html(b.id)}" data-class="${html(b.class_id)}" data-class-name="${html(b.class_name)}" data-subject="${html(b.subject)}" data-subject-id="${html(b.subject_id)}" data-board="${html(b.board_id||"")}" data-session="${html(b.session_id||"")}">${html(b.name)}</option>`).join('')}</select></label>
+        ${select('Requested subject','subjectId',byKind('subject'),false)}
       </div></fieldset>
       <fieldset><legend>Parent details</legend><div class="form-grid">
         <label>Parent’s name<input name="guardian" maxlength="150" required autocomplete="name"></label>
         <label>Parent’s phone number<input name="guardianPhone" type="tel" maxlength="25" minlength="7" required autocomplete="tel"></label>
-        <label class="wide">Student email <small>(optional)</small><input name="email" type="email" maxlength="180" autocomplete="off"></label>
+        <label class="wide">Student sign-in email ${policy.email?'':'(optional)'}<input name="email" type="email" maxlength="180" autocomplete="username"${policy.email?' required':''}></label>
+        <label class="wide">Choose a password (optional)<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password"><small>Use a unique email and at least 12 characters to sign in after approval. Leave both blank to arrange access later.</small></label>
       </div></fieldset>
-      <label>Other subjects or academic requirements (optional)<textarea name="requirements" maxlength="600"></textarea></label>
+      <label>Additional academic requirements (optional)<textarea name="requirements" maxlength="600"></textarea></label>
       <label hidden>Website<input name="website" tabindex="-1" autocomplete="off"></label>
       <p><a href="/admissions/privacy">How we use application details</a></p>
       <label class="consent"><input type="checkbox" name="consent" required><span>I am authorised to submit these details and consent to the academy using them to review this application and contact the parent about admission.</span></label>
@@ -305,7 +306,7 @@ function syllabusPage({ course, boards, board, session, reading, publications, p
     </section></div></div></main>`;
 }
 
-export function renderWebsite({ institute, signup, courses = [], catalogue = [], demo = false, origin, path = '/', syllabus, settings={tools:toolNames}, resources={}, pages=[...defaults,...sectionPages], language='en', blocks=defaultLayout, month }) {
+export function renderWebsite({ policy={}, institute, signup, courses = [], catalogue = [], demo = false, origin, path = '/', syllabus, settings={tools:toolNames}, resources={}, pages=[...defaults,...sectionPages], language='en', blocks=defaultLayout, month }) {
   institute = displayInstitute(institute);
   const academy = { ...institute, name: institute?.name || 'Aptilore' };
   const isVisit = path === '/book-a-demo' || path === '/request-callback';
@@ -339,7 +340,7 @@ export function renderWebsite({ institute, signup, courses = [], catalogue = [],
     ${demo ? '<meta name="robots" content="noindex,nofollow">' : ''}${canonical ? `<link rel="canonical" href="${html(canonical)}"><meta property="og:url" content="${html(canonical)}">` : ''}
     <link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="${academyLogo(academy)}"><link rel="stylesheet" href="/academy.css"><link rel="stylesheet" href="/experience.css"><link rel="stylesheet" href="/aptilore.css"><script type="module" src="/experience.js"></script><script type="module" src="/academy.js"></script>
     <script type="application/ld+json">${JSON.stringify(structured).replace(/</g,'\\u003c')}</script></head><body>
-    <a class="skip" href="#main">Skip to content</a>${path==='/'&&pages.some(p=>p.kind==='Bulletin')?'<aside class="bulletin-bar">'+cards(pages.filter(p=>p.kind==='Bulletin').slice(0,1))+'</aside>':''}${navigation(academy,syllabus,pages,path)}${info?informationPage(info):isVisit?visitPage(academy,catalogue,path==='/book-a-demo',settings):path==='/free-study-material'?freeMaterial(pages,resources):sectionKind==='FAQ'?faqPage(pages):sectionKind?collection(sectionKind,pages,month):current?academyArticle(current,language,pages):path==='/library'?searchLibrary(pages,courses,resources,sections,false,settings.tools):path==='/contact'?contact(academy,language):path==='/explore'?explore():path==='/universe'?universe():syllabus ? syllabusPage(syllabus) : isAdmission ? admissions(academy,catalogue,demo,courses.filter(c=>!c.live||c.capacity>c.enrolled),signup) : path==='/courses'?'<main id="main">'+courseList(courses,demo,catalogue,true)+'</main>':path==='/studio'?studioPanel(lesson(),settings.tools):path==='/portals'?'<main id="main">'+portalSection(true)+'</main>':home(academy,courses,demo,catalogue,pages,blocks)}
+    <a class="skip" href="#main">Skip to content</a>${path==='/'&&pages.some(p=>p.kind==='Bulletin')?'<aside class="bulletin-bar">'+cards(pages.filter(p=>p.kind==='Bulletin').slice(0,1))+'</aside>':''}${navigation(academy,syllabus,pages,path)}${info?informationPage(info):isVisit?visitPage(academy,catalogue,path==='/book-a-demo',settings):path==='/free-study-material'?freeMaterial(pages,resources):sectionKind==='FAQ'?faqPage(pages):sectionKind?collection(sectionKind,pages,month):current?academyArticle(current,language,pages):path==='/library'?searchLibrary(pages,courses,resources,sections,false,settings.tools):path==='/contact'?contact(academy,language):path==='/explore'?explore():path==='/universe'?universe():syllabus ? syllabusPage(syllabus) : isAdmission ? admissions(academy,catalogue,demo,courses.filter(c=>!c.live||c.capacity==null||c.capacity>c.enrolled),signup,policy) : path==='/courses'?'<main id="main">'+courseList(courses,demo,catalogue,true)+'</main>':path==='/studio'?studioPanel(lesson(),settings.tools):path==='/portals'?'<main id="main">'+portalSection(true)+'</main>':home(academy,courses,demo,catalogue,pages,blocks)}
     ${path==='/' ? admissionPopup(academy) : ''}
     <footer class="foot"><div class="wrap foot-inner"><div>${brand(academy)}<p>Science and mathematics for Classes VI–XII</p><label>Text size <select id="reading-size"><option value="100">Standard</option><option value="112">Larger</option><option value="125">Largest</option></select></label> <label>Appearance <select id="site-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
     <div class="foot-meta">${academy.address ? `<p>${html(academy.address)}</p>` : ''}${socialLinks(academy,html)}

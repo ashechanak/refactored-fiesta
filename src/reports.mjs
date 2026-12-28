@@ -24,8 +24,8 @@ export function report(store, actor, kind, month) {
   }
   if (kind === 'batches') {
     const { batches } = directory(store, actor);
-    return make(['Batch', 'Class', 'Subject', 'Faculty', 'Branch', 'Session', 'Enrolled', 'Capacity'],
-      batches.map(r => [r.name,r.class_name,r.subject,r.teacher,r.branch,r.session,r.enrolled,r.capacity]));
+    return make(['Batch', 'Class', 'Subject', 'Faculty', 'Branch', 'Session', 'Enrolled', 'Capacity','Status'],
+      batches.map(r => [r.name,r.class_name,r.subject,r.teacher,r.branch,r.session,r.enrolled,r.capacity,r.lifecycle]));
   }
   const fees = feeRegister(store, actor, month);
   if (kind === 'fees') return make(['Student ID', 'Name', 'Batch', 'Period', 'Invoiced (INR)', 'Credit (INR)', 'Allocated (INR)', 'Outstanding (INR)'],

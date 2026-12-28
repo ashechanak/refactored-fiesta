@@ -328,7 +328,7 @@ try {
       change(fields.batchId,batch.value);
       fields.consent.checked = true;
       for (const [key, value] of [['schoolName','Fictional School'],['guardian','Fictional Parent'],['guardianPhone','0000011111']]) {
-        if (fields[key].checkValidity()) return false;
+        if (fields[key].checkValidity() !== (key==='schoolName')) return false;
         fields[key].value = value;
       }
       if (!f.checkValidity()) return false;
@@ -528,7 +528,7 @@ try {
   await navigate('admissions','Admissions');
   const applicantRow='[...document.querySelectorAll("tbody tr")].find(r=>r.textContent.includes("Web Applicant"))';
   await evaluate(applicantRow+'.querySelector("[data-action=admission-detail]").click()');
-  await wait(select('[name=status]')+'?.value === "Under review"');
+  await wait(select('[name=status]')+'?.value === "pending"');
   await evaluate("document.querySelector('[name=status]').value='approved'");
   await click('[data-modal-form] button[type="submit"]');
   await click('[data-action="student-login"]');
@@ -617,7 +617,7 @@ try {
     await wait('document.querySelector("#application-form")?.elements.subjectId.value === "science"');
     assert.ok(await evaluate(`(() => {
       const f=document.querySelector('#application-form'), e=f.elements;
-      if(!e.batchId.closest('label').hidden || !e.sessionId.closest('label').hidden || !e.subjectId.required) return false;
+      if(!e.batchId.closest('label').hidden || !e.sessionId.closest('label').hidden || e.subjectId.required) return false;
       if([...e.subjectId.options].some(option=>option.text==='Physics')) return false;
       e.name.value='Intake Applicant'; e.schoolName.value='Fictional School'; e.guardian.value='Fictional Parent';
       e.guardianPhone.value='0000012345'; e.consent.checked=true;

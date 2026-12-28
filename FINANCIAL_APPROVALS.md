@@ -12,3 +12,7 @@ As of 28 December 2026 the additional approved limit is ₹0. No additional spen
 Keep invoices, account identifiers, payment data and sensitive details out of this public repository. No billing changes. Recheck provider terms and actual usage each release.
 
 On 28 December Railway reported a no-invoice trial and zero current and projected bill. Service usage consumes included allowance. A trial is temporary. No paid plan, infrastructure change or new backup subscription was authorised. Domain routing is DEFERRED. Review registration, hosting availability and independent recovery promptly.
+
+## Registration update
+
+Local development and fictional testing cost ₹0 extra. No new provider, build service, paid resource, subscription or recurring charge was activated. No approval to release or change hosting is implied.

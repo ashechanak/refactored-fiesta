@@ -58,7 +58,7 @@ test('Admissions support corrections, consent, duplicate checks and atomic appro
   s.run('UPDATE admissions SET consent=0,school_name=NULL WHERE tenant=? AND id=?',o.tenant,id);
   assert.throws(() => approve(id), /consent/);
   s.run('UPDATE admissions SET consent=1 WHERE tenant=? AND id=?',o.tenant,id);
-  assert.throws(() => approve(id), /school/);
+  assert.equal(s.one('SELECT school_name FROM admissions WHERE id=?',id).school_name,null);
   assert.throws(() => apply(), /matching student/);
   reviewAdmission(s,o,id,{status:'correction',note:'Confirm consent'});
   saveAdmission(s,o,input,id);

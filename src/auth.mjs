@@ -12,7 +12,7 @@ function passwordHash(password, salt = randomBytes(16).toString('hex')) {
 const dummyHash = passwordHash(randomBytes(24).toString('hex'));
 const digest = token => createHash('sha256').update(token).digest('hex');
 
-function newPasswordHash(password) {
+export function newPasswordHash(password) {
   check(typeof password === 'string' && password.length >= 12 && password.length <= 128, 'Use a password between 12 and 128 characters.');
   return passwordHash(password);
 }
@@ -58,6 +58,7 @@ export function authenticate(store, input) {
   const now = Math.floor(Date.now() / 1000);
   store.transaction(() => {
     store.run('DELETE FROM auth_sessions WHERE expires<=?', now);
+    if(user.role==='student')store.run("INSERT INTO registration_history(tenant,actor,student,event,created_at) SELECT tenant,user_id,id,'Student signed in',? FROM students WHERE tenant=? AND user_id=?",new Date().toISOString(),user.tenant,user.id);
     store.run('INSERT INTO auth_sessions VALUES (?,?,?,?)', digest(token), user.tenant, user.id, now + sessionSeconds);
   });
   return token;
@@ -81,10 +82,30 @@ export function changeAccess(store,actor,id,active) {
     const user=store.one('SELECT name,role FROM users WHERE tenant=? AND id=?',actor.tenant,id);
     check(user,'Account not found.',404);
     check(user.role!=='owner','The owner account must remain active.',409);
+    if(user.role==='student')store.run('INSERT INTO registration_history(tenant,actor,student,event,created_at) SELECT tenant,?,id,?,? FROM students WHERE tenant=? AND user_id=?',actor.id,active?'Account reactivated':'Account suspended',new Date().toISOString(),actor.tenant,id);
     store.run('UPDATE users SET active=? WHERE tenant=? AND id=?',Number(active),actor.tenant,id);
+    if(!active)store.run('DELETE FROM student_resets WHERE tenant=? AND user_id=?',actor.tenant,id);
     if(!active) store.run('DELETE FROM auth_sessions WHERE tenant=? AND user_id=?',actor.tenant,id);
     store.run('INSERT INTO audit(tenant,actor_id,action,entity,entity_id,message,detail,created_at) VALUES (?,?,?,?,?,?,?,?)',
       actor.tenant,actor.id,active?'enabled':'disabled','account',id,user.name+(active?' enabled':' disabled'),'{}',new Date().toISOString());
     return {active};
+  });
+}
+
+export function changeStudentPassword(store,actor,input){
+  check(actor.role==='student','Student access required.',403);
+  const current=input.current;
+  check(typeof current==='string'&&current.length<=128,'Enter your current password.');
+  return store.transaction(()=>{
+    const {tenant:t,id}=actor;
+    const row=store.one(`SELECT u.password,s.id FROM users u JOIN students s ON (u.tenant,u.id)=(s.tenant,s.user_id)
+      WHERE u.tenant=? AND u.id=? AND u.role='student' AND u.active=1 AND s.status='active'`,t,id);
+    check(row&&timingSafeEqual(Buffer.from(row.password),Buffer.from(passwordHash(current,row.password.split(':')[0]))),'Check your current password.',403);
+    check(input.password!==current,'Choose a different password.');
+    store.run('UPDATE users SET password=? WHERE tenant=? AND id=?',newPasswordHash(input.password),t,id);
+    store.run('DELETE FROM auth_sessions WHERE tenant=? AND user_id=?',t,id);
+    store.run('DELETE FROM student_resets WHERE tenant=? AND user_id=?',t,id);
+    store.run("INSERT INTO registration_history(tenant,actor,student,event,created_at) VALUES(?,?,?,'Password changed',?)",t,id,row.id,new Date().toISOString());
+    return {ok:true};
   });
 }

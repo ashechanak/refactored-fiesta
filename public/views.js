@@ -3,6 +3,7 @@ import { brand, button, cap, currency, dt, empty, esc, field, heroArt, icon, ini
 const definitions = [
   ['dashboard', 'Overview', 'grid', 'owner', null],
   ['portal', 'Overview', 'grid', 'parent student', null],
+  ['registrations','Student Accounts','users','owner administrator','Operations'],
   ['admissions', 'Admissions', 'admissions', 'owner receptionist', 'Operations'],
   ['students', 'Students', 'users', 'owner faculty receptionist', 'Academic'],
   ['batches', 'Batches', 'layers', 'owner faculty receptionist', 'Academic'],
@@ -44,6 +45,7 @@ export function loginView(session,entry='') {
         <p class="form-error" role="alert" hidden></p>
         <button class="button primary sign-in" type="submit">Sign in ${icon('arrow', 18)}</button>
       </form>
+      ${entry==='student'?button('Reset password','reg-recover'):''}
       ${session.demo ? `<div class="demo-login"><p>Fictional demo academy</p><div>
         ${demoOptions.map(([label,id])=>button(label,'demo',{id})).join('')}
       </div></div>` : !institute ? '<p class="setup-hint">Initialise the institute using the local setup commands in README.md.</p>' : ''}
@@ -163,7 +165,7 @@ export function admissionsView(state) {
   return `${heading('Admissions', 'Manage applications and approve new enrolments.', button('New admission', 'admission', { symbol: 'plus', type: 'primary' }))}
     <div class="panel searchable">${subhead('Applications', `${rows.filter(isOpen).length} open · ${rows.length} total`, search('Search applications'))}
     ${table(['Applicant', 'Class & batch', 'Parent', 'Status', 'Actions'], rows.map((row, i) => [
-      person(row.name, dt(row.created_at), i), `<strong>${esc(row.class_name)}</strong><small>${esc(row.batch || [row.subject,'Awaiting batch'].filter(Boolean).join(' · '))}</small>`,
+      person(row.name, dt(row.created_at), i), `<strong>${esc(row.class_name||'Class undecided')}</strong><small>${esc(row.requests?.filter(x=>x.status!=='Withdrawn').map(x=>x.name).join(', ')||'General registration')} · ${esc(row.batch?'Preferred group: '+row.batch:'No preference')}</small>`,
       `<strong>${esc(row.guardian)}</strong><small>${esc(row.guardian_phone)}</small>`, esc(row.stage||row.status),
       `<div class="row-actions">${isOpen(row) ? action('Edit', 'admission', row.id) : ''}${action(isOpen(row) && ['owner','administrator'].includes(state.session.user.role) ? 'Review' : 'Details', 'admission-detail', row.id)}</div>`,
     ]), 'Create your first admission application.')}</div>`;
@@ -175,7 +177,7 @@ export function studentsView(state) {
   return `${heading('Students', 'Student records, enrolments and academic sessions.', owner ? button('New admission', 'admission', { symbol: 'plus', type: 'primary' }) : '')}
     <div class="panel searchable">${subhead('Student directory', `${rows.length} students`, search('Search students'))}
     ${table(['Student', 'Class', 'Board', 'Batch', 'Status', 'Actions'], rows.map((row, i) => [
-      person(row.name, row.number, i), esc(row.class_name), esc(row.board), text(row.batches), status(row.status),
+      person(row.name, row.number, i), esc(row.class_name||'Unassigned'), esc(row.board||'Unassigned'), text(row.batches), status(row.status),
       `<div class="row-actions">${action('Profile', 'student-profile', row.id)}${owner ? action('Enrol', 'enrol', row.id) + action('Status', 'student-status', row.id) : ''}</div>`,
     ]), 'No students in this directory yet.')}</div>`;
 }
@@ -184,12 +186,12 @@ export function batchesView(state) {
   const rows = state.directory.batches;
   return `${heading('Batches', 'Teaching groups, faculty assignments and capacity.', ['owner','administrator'].includes(state.session.user.role) ? button('New batch', 'batch', { symbol: 'plus', type: 'primary' }) : '')}
   <div class="batch-grid">${rows.map((row, i) => `<article class="panel batch-card">
-    <div class="batch-top"><span class="tile-icon ${['blue', 'green', 'purple', 'amber'][i % 4]}">${icon('layers', 21)}</span>${status(row.active ? 'active' : 'closed')}</div>
-    <h2>${esc(row.name)}</h2><p>${esc(row.class_name)} · ${esc(row.subject)} · ${esc(row.session)}</p>
-    <div class="batch-capacity"><span>Enrolment</span><strong>${row.enrolled} / ${row.capacity}</strong></div>
-    <progress max="${row.capacity}" value="${row.enrolled}" aria-label="Batch enrolment"></progress>
-    <div class="batch-meta"><span>${icon('users', 16)}${text(row.teacher)}</span><span>${icon('school', 16)}${esc(row.branch)}</span>${row.fee_paise === undefined ? '' : `<strong>${currency(row.fee_paise)} / mo</strong>`}</div>
-  </article>`).join('') || `<section class="panel">${empty('Create a batch to begin scheduling.', 'layers')}</section>`}</div>`;
+    <div class="batch-top"><span class="tile-icon ${['blue', 'green', 'purple', 'amber'][i % 4]}">${icon('layers', 21)}</span>${status(row.lifecycle||'active')}</div>
+    <h2>${esc(row.name)}</h2><p>${esc(row.class_name||'Class unassigned')} · ${esc(row.subject||'Subject unassigned')} · ${esc(row.session||'Session undecided')}</p>
+    <div class="batch-capacity"><span>Enrolment</span><strong>${row.enrolled} / ${row.capacity??'No limit'}</strong></div>
+    ${row.capacity?`<progress max="${row.capacity}" value="${row.enrolled}" aria-label="Batch enrolment"></progress>`:''}
+    <div class="batch-meta"><span>${icon('users', 16)}${text(row.teacher)}</span><span>${icon('school', 16)}${esc(row.branch||'Branch unassigned')}</span>${row.fee_paise === undefined ? '' :row.fee_paise===null?'Fee undecided': `<strong>${currency(row.fee_paise)} / mo</strong>`}</div>
+  ${['owner','administrator'].includes(state.session.user.role)?button('Edit batch','reg-batch',{id:row.id}):''}</article>`).join('') || `<section class="panel">${empty('Create a batch to begin scheduling.', 'layers')}</section>`}</div>`;
 }
 
 export function timetableView(state, rows, range) {
@@ -247,7 +249,7 @@ export function feesView(state, data) {
   if (tab === 'annual') {
     const lookup = new Map(data.annual.map(row => [row.student_id + row.period, row]));
     grid = table(['Student', 'Class', ...data.months.map(key => monthLabel(key, true)), 'Outstanding', 'Advance'],
-      data.balances.map((student, i) => [person(student.name, student.number, i), esc(student.class_name),
+      data.balances.map((student, i) => [person(student.name, student.number, i), esc(student.class_name||'Unassigned'),
         ...data.months.map(key => {
           const item = lookup.get(student.id + key);
           return item ? `<span title="Expected ${currency(item.amount_paise)} · Credit ${currency(item.credit_paise)}">${currency(item.paid_paise)}</span>` : '—';
@@ -324,7 +326,7 @@ export function portalView(state, data) {
   if (!selected) return `${heading('Learning portal', 'Your institute manages account links.')}<section class="panel">${empty('No student profile is linked to this account.', 'users')}</section>`;
   const due = selected.invoices.reduce((sum, row) => sum + row.amount_paise - row.paid_paise - row.credit_paise, 0);
   return `${heading(state.session.user.role === 'parent' ? 'Family portal' : 'Learning portal', 'Your classes, attendance and fee history.', childControl)}
-  <section class="hero portal-hero"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name)} · ${esc(selected.number)}</span><h2>${esc(selected.name)}</h2>
+  <section class="hero portal-hero"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name||'General account')} · ${esc(selected.number)}</span><h2>${esc(selected.name)}</h2>
     <p>${esc(state.session.institute.name)}</p></div>${heroArt()}</section>
   ${familyView(data.insights,selected,state.session.user.role)}
   <div class="summary-strip"><div><small>Upcoming classes</small><strong>${selected.schedule.filter(row => row.status === 'scheduled').length}</strong></div><div><small>Recent attendance</small><strong>${selected.rate === null ? '—' : selected.rate + '%'}</strong></div><div><small>Outstanding fees</small><strong>${currency(due)}</strong></div></div>

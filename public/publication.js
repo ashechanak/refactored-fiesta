@@ -14,7 +14,7 @@ export function publishingDesk({programmes=[],bookings=[],enquiries=[]}){
    ];
  }),'Demo requests will appear here.'))+
  panel('Programme directory',table(['Active batch','Educator','Publication','Action'],programmes.map(p=>[
-   e(p.name)+'<small>'+e(p.starts_on)+' to '+e(p.ends_on)+'</small>',e(p.educator||'Unassigned'),p.live?'Published':'Private',button('Configure','editor-programme',{id:p.id})
+   e(p.name)+'<small>'+(p.starts_on&&p.ends_on?e(p.starts_on)+' to '+e(p.ends_on):'Dates undecided')+'</small>',e(p.educator||'Unassigned'),p.live?'Published':'Private',button('Configure','editor-programme',{id:p.id})
  ]),'Create a batch and assign an educator under Batches to offer a programme.'));
 }
 export function managePublication(action,id,{state,showDialog,api,notice}){
@@ -27,7 +27,7 @@ export function managePublication(action,id,{state,showDialog,api,notice}){
  }else if(action==='editor-programme'){
   const p=data.programmes.find(x=>x.id===id);
   const form='<div class="form-grid">'+field('Programme','category',{rows:programmeTypes,value:p.category})+field('Mode','mode',{rows:['Online','Offline','Hybrid'],value:p.mode})+
-    field('Monthly fee in rupees','fee',{value:(p.fee_paise/100).toFixed(2)})+field('Batch capacity','capacity',{type:'number',value:p.capacity})+
+    field('Monthly fee in rupees','fee',{required:false,value:p.fee_paise==null?'':(p.fee_paise/100).toFixed(2)})+field('Batch capacity','capacity',{type:'number',required:false,value:p.capacity})+
     field('Apply changed fee and capacity to the actual batch, even when saving privately. Existing invoices stay unchanged.','confirmTerms',{type:'checkbox'})+
     ['schedule','objectives','syllabus'].map((k,i)=>field(['Public schedule','Learning objectives','Course syllabus'][i],k,{type:'textarea',value:p[k],maxlength:i===2?20000:800,wide:true,required:false})).join('')+
     field('Publication','publication',{rows:[['private','Save privately / unpublish'],['public','Publish']],value:p.live?'public':'private'})+
@@ -36,7 +36,7 @@ export function managePublication(action,id,{state,showDialog,api,notice}){
     await api('/api/programme-publications/'+id,'POST',{...b,confirmTerms:f.elements.confirmTerms.checked,revision:p.revision||0,live:b.publication==='public',consent:f.elements.consent.checked});notice('Programme settings saved.');
   }});
   const preview=document.querySelector('[data-course-preview]'),f=preview.closest('form');
-  const refresh=()=>{preview.textContent=[p.name,p.educator,p.starts_on+' to '+p.ends_on,'INR '+f.elements.fee.value+' per month · '+Math.max(0,f.elements.capacity.value-p.enrolled)+' seats',...['category','mode','schedule','objectives','syllabus'].map(k=>f.elements[k].value)].join('\n')};
+  const refresh=()=>{preview.textContent=[p.name,p.educator,p.starts_on&&p.ends_on?p.starts_on+' to '+p.ends_on:'Dates undecided',f.elements.fee.value?'INR '+f.elements.fee.value+' per month':'Fee undecided',f.elements.capacity.value?Math.max(0,f.elements.capacity.value-p.enrolled)+' seats':'Open registration',...['category','mode','schedule','objectives','syllabus'].map(k=>f.elements[k].value)].join('\n')};
   f.addEventListener('input',refresh);refresh();
  }else{
   const r=data.settings;

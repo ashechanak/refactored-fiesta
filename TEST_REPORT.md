@@ -26,3 +26,9 @@ Check [LAUNCH.md](LAUNCH.md) for operations and rollback. Public verification do
 ## Domain transition · 28 December 2026
 
 75/75 Node 24 tests and production packaging passed locally. New coverage for both default origins, public canonical links, authenticated route protection, cross-origin rejection, redirects and unknown hosts. Check live certificates, redirects and ownership separately.
+
+## Registration and account management · local review build
+
+Node 24.24.0 passed 87 tests with zero failures or skips, including 12 registration tests. Used only fictional records. The original application created a schema 25 database with 757 rows across 49 application tables. After migration 026 all values in the original columns matched. Integrity and foreign key checks passed. Owner, faculty, student and parent logins succeeded after reopening. A separate test exercises an existing pending application and account-only approval.
+
+Run node --test, node scripts/build.mjs and node scripts/browser-smoke.mjs. For registration run node scripts/registration-smoke.mjs with CHROME_PATH pointing to Chrome or Edge. Both browsers passed this workflow, including width checks at 320, 390, 768 and 1440 pixels, multiselect, a name-only draft, account approval, a student without a batch, a later subject request, a password change, owner-assisted reset and a fresh login. The broader Chrome suite and local production build passed. No live data, physical devices, Safari, Firefox, load tests or production deployment were involved. Review release requirements in DEPLOYMENT.md.

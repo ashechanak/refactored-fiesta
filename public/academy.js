@@ -147,7 +147,7 @@ if(form) {
   const params = new URLSearchParams(location.search);
   const batches = [...form.elements.batchId.options].filter(row => row.value).map(row => ({
     id: row.value, name: row.textContent, class_id: row.dataset.class, session_id: row.dataset.session,
-    class_name: row.dataset.className, subject: row.dataset.subject,
+    class_name: row.dataset.className, subject: row.dataset.subject,subject_id:row.dataset.subjectId,board_id:row.dataset.board,
   }));
   const preferred = batches.find(batch => batch.id === params.get('batch'));
   const level = [...form.elements.classId.options].find(row => row.textContent === params.get('class'));
@@ -166,7 +166,7 @@ if(form) {
     submit.disabled=true;
     feedback.hidden=false;feedback.textContent='Submitting your application…';
     try {
-      const payload={...Object.fromEntries(new FormData(form)),consent:form.elements.consent.checked};
+      const payload={...Object.fromEntries(new FormData(form)),...form.selection(),consent:form.elements.consent.checked};
       const response=await fetch('/api/public/applications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const result=await response.json();
       if(!response.ok) throw new Error(result.error || 'Please try again.');

@@ -77,7 +77,7 @@ export function familyDashboard(s,a,requested,now=new Date()) {
   const time=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
   const batches=s.all(`SELECT DISTINCT b.id,b.name FROM batches b JOIN enrolments e ON (e.tenant,e.batch_id)=(b.tenant,b.id)
     WHERE e.tenant=? AND e.student_id=? AND e.starts_on<=? AND (e.ends_on IS NULL OR e.ends_on>?)
-    AND b.active=1 AND b.starts_on<=? AND b.ends_on>=?`,...args,day,day,day,day).filter(()=>child.status==='active');
+    AND b.active=1 AND (b.starts_on IS NULL OR b.starts_on<=?) AND (b.ends_on IS NULL OR b.ends_on>=?)`,...args,day,day,day,day).filter(()=>child.status==='active');
   const ids=JSON.stringify(batches.map(b=>b.id));
   const items=s.all(`SELECT i.id,i.kind,i.title,i.body,i.due_at,b.name AS batch,i.max_marks,i.minutes,
     c.opens_at,c.closes_at,r.saved,r.last_seen,sub.submitted_at AS handed_in,ea.submitted_at AS finished,ea.expires_at

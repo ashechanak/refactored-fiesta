@@ -55,3 +55,9 @@ Set `VEDZORA_AI_KEY` only if the local provider requires a key. Open **Overview 
 **Notifications → Publish notice** creates an in-app record. Email, SMS, WhatsApp and calendar OAuth have no configured transport or credential fields. Future delivery adapters need consent, opt-out handling, approved templates and delivery logging.
 
 Production deployment requires a reviewed HTTPS boundary, authenticated administration, protected storage and a tested incident and recovery procedure. `VEDZORA_SECURE_COOKIE=1` enables Secure cookies and HSTS for an HTTPS installation. Review the limits in [SECURITY.md](SECURITY.md) before selecting hosting.
+
+## Registration release gate
+
+Do not merge or deploy migration 026 without explicit approval for the release and its table rebuilds. Recheck branch heads, service configuration, storage headroom, costs, backup and restore first. With writes paused, take a fresh independent encrypted backup and test restoration in isolation. Keep one writer. Verify record reconciliation, permissions, application tracking, sign-in and both HTTPS names before reopening writes.
+
+If validation fails, preserve both states. With explicit recovery permission, restore the pre-release database to a separate target with the matching application at 812e9a4, validate and reconcile any later writes before switching. Never overwrite the only working copy or point older code at migrated data without qualification.

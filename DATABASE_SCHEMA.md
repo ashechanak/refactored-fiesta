@@ -22,3 +22,9 @@ The SQL files in `migrations/` are the executable schema. Startup applies each m
 | learning_items, learning_submissions, exam_attempts | Batch-scoped study texts, assignments, graded replies and timed examinations. Each student has at most one attempt per exam. Keys stay on the server. |
 
 Composite foreign keys include the institute identifier. Partial indexes enforce one open membership per student and batch and unique non-empty payment references per method. Balance checks, immutable-record triggers and transactional receipt numbering protect ledger invariants. The annual register groups allocated amounts by invoice month and the configured start of the fee year.
+
+## Migration 026 · independent registration
+
+Preserve all original columns. Rebuild students, admissions and batches within a write transaction to permit missing academic fields. Add the batch board reference and lifecycle. Retain existing single-subject values and backfill subject_requests for applications and open enrolments. Unique indexes cover per-application and per-student requests. registration_rules stores institute configuration. signup_secrets stores pending salted password hashes. student_resets stores expiring code digests. registration_history is append-only.
+
+Run through openStore only. It checks for unexpected custom indexes or triggers on the rebuilt tables, validates row counts, foreign keys and integrity before commit and restores FK enforcement afterwards. Stop on any failure. Keep a verified snapshot separate from the volume before a release.

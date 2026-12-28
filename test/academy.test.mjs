@@ -94,7 +94,7 @@ test('A fresh private academy publishes the syllabus library without opening fic
     body:JSON.stringify({...fields,...overrides})});
   assert.equal((await submit({subjectId:'physics'})).status,400);
   assert.equal((await submit({classId:'xii'})).status,400);
-  assert.equal((await submit({subjectId:''})).status,400);
+  assert.equal((await submit({subjectId:'invalid-subject'})).status,400);
   assert.equal((await submit({})).status,202);
   assert.equal((await submit({})).status,202);
   const applications=store.all('SELECT id,subject_id,batch_id,session_id,status FROM admissions WHERE tenant=?',owner.tenant);
@@ -127,7 +127,7 @@ test('Public website and online admission work without leaking records or permit
   const input={name:'Public Applicant',schoolName:'Fictional School',guardian:'Fictional Parent',guardianPhone:'0000123456',classId:'ix',boardId:'other-state',sessionId:'current',batchId:batch,consent:true,status:'approved',role:'owner'};
   const send=payload=>fetch(origin+'/api/public/applications',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(payload)});
   assert.equal((await send({...input,consent:false})).status,400);
-  for (const invalid of [{schoolName:'  '},{guardian:''},{guardianPhone:'-------'},{batchId:''},{classId:'vii'}]) {
+  for (const invalid of [{schoolName:'s'.repeat(151)},{guardian:''},{guardianPhone:'-------'},{batchId:'invalid'},{classId:'vii'}]) {
     assert.equal((await send({...input,...invalid})).status,400);
   }
   assert.equal((await send(input)).status,202);assert.equal((await send(input)).status,202);

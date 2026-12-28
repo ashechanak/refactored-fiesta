@@ -27,3 +27,7 @@ Local Node 24.24.0 packaging and 74/74 automated tests passed, including 48 site
 ## Custom domain transition · 28 December 2026
 
 3f81c41 passed live checks. Registrar settings saved privately, existing trial reports zero bill. Railway issued root routing and ownership records. This release prepares the application to serve the verified production endpoint and aptilore.com simultaneously during DNS and certificate provisioning. Recheck the actual DNS and certificate states, www coverage, the generated address and trial continuation before claiming launch. Do not buy an upgrade.
+
+## Registration update · review branch only
+
+The recovery reference is 812e9a4. This branch separates profile approval, sign-in, subject decisions and enrolment. It adds minimal registration, conditional requirements, batch drafts and owner-controlled recovery. No production database or DNS changes. Release requires explicit authorization, a fresh verified backup and a new cost check. See README and TEST_REPORT for the workflow and evidence.

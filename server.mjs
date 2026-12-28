@@ -1,3 +1,5 @@
+import {changeStudentPassword} from './src/auth.mjs';
+import * as reg from './src/registration.mjs';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -43,6 +45,7 @@ const finance = [...owner, 'accountant'];
 const family = ['student', 'parent'];
 const staff = [...new Set([...office, ...academic, ...finance])];
 const assets = {
+  '/registration.js':['registration.js','text/javascript; charset=utf-8'],
   '/share.png':['share.png','image/png'],
   '/aptilore.css':['aptilore.css','text/css; charset=utf-8'],
   '/favicon.ico':['icon.svg','image/svg+xml'],
@@ -114,6 +117,14 @@ async function body(req,limit=128*1024) {
 
 const route = (method, path, roles, operate) => ({ method, path, roles, operate });
 const routes = [
+  route('GET', /^\/api\/registrations$/, owner, ({s,a})=>reg.desk(s,a)),
+  route('GET', /^\/api\/my-registration$/, ['student'], ({s,a})=>reg.studentHome(s,a)),
+  route('POST', /^\/api\/subject-requests$/, [...owner,'student'], ({s,a,b})=>reg.decideSubjects(s,a,b)),
+  route('POST', /^\/api\/registration-settings$/, ['owner'], ({s,a,b})=>reg.configure(s,a,b)),
+  route('POST', /^\/api\/registrations\/bulk$/, ['owner'], ({s,a,b})=>core.bulk(s,a,b)),
+  route('POST', /^\/api\/accounts\/([\w-]+)\/reset$/, ['owner'], ({s,a,id})=>reg.issueReset(s,a,id)),
+  route('PATCH', /^\/api\/students\/([\w-]+)$/, owner, ({s,a,b,id})=>core.profile(s,a,id,b)),
+  route('PATCH', /^\/api\/batches\/([\w-]+)$/, owner, ({s,a,b,id})=>core.saveBatch(s,a,b,id)),
   route('POST', /^\/api\/demo-bookings\/([\w-]+)$/,owner,({s,a,id,b})=>intake.bookingDecision(s,a,id,b)),
   route('POST', /^\/api\/web-settings$/,owner,({s,a,b})=>intake.setupWeb(s,a,b)),
   route('POST', /^\/api\/programme-publications\/([\w-]+)$/,owner,({s,a,id,b})=>intake.publishProgramme(s,a,id,b)),
@@ -168,7 +179,7 @@ const routes = [
   route('POST', /^\/api\/catalogue$/, owner, ({ s, a, b }) => core.saveCatalogue(s, a, b)),
   route('POST', /^\/api\/admissions$/, office, ({ s, a, b }) => core.saveAdmission(s, a, b)),
   route('PATCH', /^\/api\/admissions\/([\w-]+)$/, office, ({ s, a, b, id }) => core.saveAdmission(s, a, b, id)),
-  route('POST', /^\/api\/admissions\/([\w-]+)\/review$/, owner, ({ s, a, b, id }) => ['approved','correction','rejected'].includes(b.status)?core.reviewAdmission(s,a,id,b):intake.progress(s,a,id,b)),
+  route('POST', /^\/api\/admissions\/([\w-]+)\/review$/, owner, ({ s, a, b, id }) => ['account','pending','approved','correction','rejected'].includes(b.status)?core.reviewAdmission(s,a,id,b):intake.progress(s,a,id,b)),
   route('POST', /^\/api\/students\/([\w-]+)\/enrol$/, owner, ({ s, a, b, id }) => core.enrol(s, a, id, b)),
   route('POST', /^\/api\/students\/([\w-]+)\/status$/, owner, ({ s, a, b, id }) => core.changeStudentStatus(s, a, id, b)),
   route('POST', /^\/api\/batches$/, owner, ({ s, a, b }) => core.saveBatch(s, a, b)),
@@ -293,7 +304,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
           const pages=institute?websiteLibrary(store,institute.id):[];
           if(collectionKind(path))check(pages.some(p=>p.kind===collectionKind(path)),'Collection unavailable.',404);
           if(path.startsWith('/read/'))check(pages.some(p=>p.slug===path.slice(6)&&p.kind!=='Section'),'Page unavailable.',404);
-          type='text/html'; data=renderWebsite({signup:path==='/admissions'&&institute?signup.page(store,institute.id,req,url):undefined,settings:institute?intake.preferences(store,institute.id):undefined,resources:institute&&['/free-study-material','/library'].includes(path)?publishedResources(store,institute.id,pages):{},month:params.get('month'),blocks:institute?layout(store,institute.id).blocks:undefined,language:params.get('lang'),pages,institute,catalogue,courses:directory,demo,origin:siteOrigin,path,syllabus});
+          type='text/html'; data=renderWebsite({policy:institute&&path==='/admissions'?reg.rules(store,institute.id):{},signup:path==='/admissions'&&institute?signup.page(store,institute.id,req,url):undefined,settings:institute?intake.preferences(store,institute.id):undefined,resources:institute&&['/free-study-material','/library'].includes(path)?publishedResources(store,institute.id,pages):{},month:params.get('month'),blocks:institute?layout(store,institute.id).blocks:undefined,language:params.get('lang'),pages,institute,catalogue,courses:directory,demo,origin:siteOrigin,path,syllabus});
         }
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});
         return res.end(req.method==='HEAD'?undefined:data);
@@ -369,6 +380,10 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
         catch(error) {if(!(error instanceof HttpError && error.status===409)) throw error;}
         return json(res,{received:true},202);
       }
+      if(path==='/api/reset-student'&&req.method==='POST'){
+        throttle(loginAttempts,'reset:'+client,8,900000);
+        return json(res,reg.useReset(store,await body(req)));
+      }
       if (path === '/api/session' && req.method === 'GET') {
         const preview = store.one('SELECT name,tagline,accent,logo_url FROM institutes LIMIT 1');
         const demo = isDemo(store);
@@ -390,6 +405,12 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       }
       check(path.startsWith('/api/'), 'Page not found.', 404);
       check(a, 'Sign in to continue.', 401);
+      if(path==='/api/student-password'&&req.method==='POST'){
+        throttle(loginAttempts,'student-password:'+a.id,6,900000);
+        const result=changeStudentPassword(store,a,await body(req));
+        res.setHeader('Set-Cookie',cookies('',0));
+        return json(res,result);
+      }
       if(path==='/api/mentor-document'&&req.method==='POST'){check(a.role==='student'&&mentorDesk(store,a).enabled,'Mentor document import unavailable.',403);throttle(applicationAttempts,'mentor-document:'+a.id,5,3600000);return json(res,await importSyllabus(req));}
       if(path==='/api/resource-file'&&req.method==='POST'){
         throttle(applicationAttempts,'file:'+a.tenant+':'+a.id,30,3600000);

@@ -30,11 +30,12 @@ Open [private Educator login](http://127.0.0.1:3001/login/owner) after starting 
 
 ## Approve a student and give them access
 
-1. Families can apply immediately by choosing a class, board and requested subject. Sign in through **Educator login** to see the applications. To enrol a student, create a matching teaching group under **Batches → New batch**. If the branch or academic session is missing, add it first under **Settings → Academic catalogue → Add item**.
-2. Ask the family to use **Student registration** on the public homepage. Once submitted, the application appears as **Pending** under **Admissions**. Submission reserves no seat and creates no login.
-3. In **Admissions**, select **Review** beside the applicant. Check the school, parent contact, class, subject and consent. If the application is awaiting a batch, choose a matching batch with an available seat. Select **Approve and enrol → Save decision**. Approval creates the student record, assigns its admission number and enrols it in the chosen batch. An administrator may also approve applications.
-4. As owner, select **Create student login** in the approved application. To return here later, use **Admissions → Details**. Check the child's admission number and class. Enter the student's unique sign-in email and a unique password of at least 12 characters, then select **Create student login**. The account is linked to the child shown in the dialog. The admission number identifies the record; the email is the login ID.
-5. Give the family the **Student login** link and sign-in email privately. Give the password directly through a private channel. The academy does not send credentials by email, SMS or WhatsApp. Parents who need independent access can have a separate **Parent** account linked to their own child or children through **Settings → User accounts → Create account**.
+1. A family opens **Student registration**. The default form requires the student’s name, a parent or guardian’s name and phone, and consent. A family can select several catalogue subjects or decide later. Enter a unique email and a password of 12–128 characters to prepare a login. Save the private application reference.
+2. Under **Educator login → Student Accounts → Pending**, choose **Review & approve**. Check identity and guardian consent. Use **Approve account only → Save decision** to create one profile without enrolling or billing. The family’s prepared login activates on approval. For an application without a password the owner can set up sign-in during review or choose **Create student login** later. An approved profile still marked **Needs login** cannot sign in yet.
+3. Open **Subjects** to approve all outstanding requests or decide separately. Use **Assign batch** once per subject. Leave **Transfer from** empty to keep existing enrolments. Class materials remain protected until the relevant access checks pass. Use **Approve and enrol in batch** only when ready to enrol. **Keep pending**, **Request corrections** and **Reject application** are separate decisions.
+4. Under **Batches → Create batch** save a name-only draft. When ready, give the batch a class and subject and choose **Active**. A blank monthly fee leaves the price undecided. Enter zero for a free batch. Editing a public batch requires publication review again.
+5. In **Settings → Registration and Administrative Requirements**, choose registration and approval rules. Manual approval is the default. Keep it enabled when identity requires personal verification. Document and consultation checks are offline confirmations. Review notifications inside Aptilore.
+6. Under **Student Accounts → Reset access**, first verify the family privately. Deliver the one-time code privately. The student uses **Student login → Reset password** within 15 minutes. No automatic delivery service is involved. Never request a student's current password. Parent logins remain separate and must be linked by the owner.
 
 ## Run the fictional academy on Windows
 
@@ -75,7 +76,7 @@ try { node scripts/bootstrap.mjs owner } finally { Remove-Item Env:VEDZORA_OWNER
 node server.mjs
 ```
 
-Classes VI–XII, board options and subjects are available at setup. Add the academy’s academic session, branch and rooms under **Settings → Academic catalogue**, then publish its actual batches under **Batches**. Registration lists current and upcoming batches for the selected class, board and session. For CBSE Classes VI–X, publish a Science batch covering Physics, Chemistry and Biology. ICSE applicants can select individual science subjects as well.
+Classes VI–XII, board options and subjects are available at setup. If needed, add an academic session, branch and rooms under **Settings → Academic catalogue**, then publish its actual batches under **Batches**. Registration lists current and upcoming batches for the selected class, board and session. For CBSE Classes VI–X, publish a Science batch covering Physics, Chemistry and Biology. ICSE applicants can select individual science subjects as well.
 
 ## Configuration and tests
 
@@ -92,7 +93,7 @@ Read [feature coverage](FEATURES.md), [test results](TESTING.md), [deployment an
 
 ## Academic work and operations
 
-- A parent submits the public application at `/admissions`. An owner or administrator can approve it in the private admissions queue. Older pending applications can be edited to complete the required details before approval. After approval the owner provisions the student and linked parent accounts.
+- A parent submits the public application at `/admissions`. An owner or administrator can approve it in the private admissions queue. Older pending applications can be edited to complete the required details before approval. Prepared student logins activate on approval. The owner can create missing logins and linked parent accounts.
 - Faculty publish text-based study materials, assignments and multiple-choice examinations in **Learning**. Students can resume an open exam, save answers and submit. The server enforces the deadline and scores the last accepted answers. Assignment feedback and marks are visible to the student and linked parents.
 - One database snapshot per local calendar day is retained for 30 days. Backups default to a sibling `backups` directory next to the database. A monthly financial CSV is generated at the first maintenance run after month end and appears in **Reports**.
 - The local web server uses loopback. The separate [cloud deployment guide](deploy/PRODUCTION.md) describes custom-domain HTTPS, persistent volumes, private owner bootstrap and remaining production verification.

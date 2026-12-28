@@ -1,3 +1,4 @@
+import * as registration from './registration.js';
 import {familyAction} from './family.js';
 import {classroomView,classroomAction} from './classroom.js';
 import {projectsView,projectAction} from './projects.js';
@@ -94,7 +95,7 @@ async function refreshSession() {
 
 function clearWorkspace() {
   ++renderId;
-  Object.assign(state,{session:null,directory:null,data:null,page:'',month:'',filters:{},calendarDate:'',rosterId:'',childId:''});
+  Object.assign(state,{session:null,directory:null,reg:null,personal:null,data:null,page:'',month:'',filters:{},calendarDate:'',rosterId:'',childId:''});
   if (modal.open) modal.close();
   modal.replaceChildren();
   modalHandler = undefined;
@@ -121,11 +122,21 @@ async function render() {
   if (changed || !app.querySelector('.workspace')) app.innerHTML = shell(state, '<div class="loading" role="status">Loading workspace…</div>');
   let content;
   try {
-    const needDirectory = ['admissions', 'students', 'batches', 'settings'].includes(page);
+    const needDirectory = ['admissions','registrations','dashboard','students','batches','settings'].includes(page);
     if (needDirectory) {
       const data = await api('/api/directory');
       if (sequence !== renderId) return;
       state.directory = data;
+    }
+    if(office()&&['registrations','admissions','dashboard','settings'].includes(page)){
+      const reg=await api('/api/registrations');
+      if(sequence!==renderId)return;
+      state.reg=reg;
+    }
+    if(page==='portal'&&state.session.user.role==='student'){
+      const personal=await api('/api/my-registration');
+      if(sequence!==renderId)return;
+      state.personal=personal;
     }
     let data;
     let auxiliary;
@@ -148,10 +159,13 @@ async function render() {
     if (page === 'attendance' && state.rosterId && data.some(row => row.id === state.rosterId)) roster = await api('/api/attendance/' + state.rosterId);
     if (sequence !== renderId) return;
     state.data = data;
-    const views = { dashboard: dashboardView, admissions: admissionsView, students: studentsView, batches: batchesView,
+    const views = { registrations: registration.accountsView, dashboard: dashboardView, admissions: admissionsView, students: studentsView, batches: batchesView,
       timetable: timetableView, attendance: attendanceView, fees: feesView, reports: reportsView,
       notices: notificationsView, settings: settingsView, portal: portalView, learning:learningView,arena:challengeView,projects:projectsView,classroom:classroomView,editorial:editorView,passport:passportView };
     content = views[page](state, data, auxiliary, roster);
+    if(page==='dashboard') content=registration.shortcuts(state)+content;
+    if(page==='settings')content=registration.settingsPanel()+content;
+    if(page==='portal'&&state.session.user.role==='student')content=content.replace('</section>',()=>'</section>'+registration.personal(state));
   } catch (error) {
     if (sequence !== renderId) return;
     if (error.status === 401) {
@@ -165,6 +179,9 @@ async function render() {
   if (changed) window.scrollTo(0, 0);
 }
 
+modal.addEventListener('close',()=>{
+  if(!modal.open){modal.replaceChildren();modalHandler=undefined;}
+});
 function showDialog(title, copy, contents, { label, submit, wide = false, footer = '' } = {}) {
   modalHandler = submit;
   modal.className = wide ? 'modal-wide' : '';
@@ -189,30 +206,31 @@ const selected = (list, id) => list.find(row => row.id === id);
 async function admissionDialog(id) {
   const records = await dir();
   const row = selected(records.applications, id);
-  showDialog(row ? 'Edit application' : 'New admission', 'Enter the school and parent details, then choose a subject or a scheduled batch.',
-    formGrid(field('Student name', 'name', { value: row?.name, maxlength: 150 }), field('School name', 'schoolName', { value: row?.school_name, maxlength: 150 }),
+  showDialog(row ? 'Edit application' : 'New admission', 'Add guardian details and consent. Academic information can be completed later.',
+    formGrid(field('Student name', 'name', { value: row?.name, maxlength: 150 }), field('School name', 'schoolName', { value: row?.school_name, required:!!state.reg?.rules.school, maxlength: 150 }),
       field('Date of birth (optional)', 'dob', { type: 'date', value: row?.dob ?? '', required: false }),
       field('Student email (optional)', 'email', { type: 'email', value: row?.email ?? '', required: false }), field('Student phone (optional)', 'phone', { type: 'tel', value: row?.phone, required: false }),
       field('Parent’s name', 'guardian', { value: row?.guardian, maxlength: 150 }), field('Parent’s phone number', 'guardianPhone', { type: 'tel', value: row?.guardian_phone, maxlength: 25 }),
-      field('Class', 'classId', { rows: catalogue('class'), value: row?.class_id, placeholder: 'Select class' }),
-      field('Educational board', 'boardId', { rows: catalogue('board'), value: row?.board_id, placeholder: 'Select board' }),
+      field('Class', 'classId', { rows: catalogue('class'), value: row?.class_id, required:!!state.reg?.rules.level, placeholder: 'Select class' }),
+      field('Educational board', 'boardId', { rows: catalogue('board'), value: row?.board_id, required:!!state.reg?.rules.board, placeholder: 'Select board' }),
       field('Academic session', 'sessionId', { rows: catalogue('session'), value: row?.session_id, required:false, placeholder: 'To be confirmed' }),
       field('Subject batch', 'batchId', { rows: [], required:false, placeholder: 'Choose a scheduled batch' }),
       field('Requested subject','subjectId',{rows:catalogue('subject'),value:row?.subject_id,placeholder:'Select subject'}),
       field('Parent consent recorded', 'consent', { type: 'checkbox', value: row?.consent, wide: true })),
     { label: row ? 'Save application' : 'Submit application', submit: async (data, form) => {
-      await api('/api/admissions' + (row ? '/' + row.id : ''), row ? 'PATCH' : 'POST', { ...data, consent: form.elements.consent.checked });
+      await api('/api/admissions' + (row ? '/' + row.id : ''), row ? 'PATCH' : 'POST', { ...data,...form.selection(), consent: form.elements.consent.checked });
       notice(row ? 'Application updated.' : 'Admission application recorded.');
     } });
-  const batches = records.batches.filter(batch => batch.active && batch.ends_on >= state.session.today);
-  bindAdmissionForm(modal.querySelector('form'), batches, row?.batch_id, row?.subject_id);
+  const batches = records.batches.filter(batch => batch.active && (!batch.ends_on||batch.ends_on >= state.session.today));
+  bindAdmissionForm(modal.querySelector('form'), batches, row?.batch_id, row?.subject_id,row?.requests||[],state.reg?.rules);
 }
 
 function admissionDetail(id) {
   const row = selected(state.directory.applications, id);
-  const detail = `<dl class="detail-grid"><div><dt>School name</dt><dd>${esc(row.school_name || 'Not recorded')}</dd></div>
+  const asks=row.requests||[];
+  const detail = `<div class="reg-pills">${asks.map(x=>'<span>'+esc(x.name)+' · '+esc(x.status)+'</span>').join('')||'No subject selected'}</div>${office()&&row.status!=='rejected'?button('Manage subjects','reg-subjects',{id:row.student_id||row.id}):''}<dl class="detail-grid"><div><dt>School name</dt><dd>${esc(row.school_name || 'Not recorded')}</dd></div>
     <div><dt>Parent’s name</dt><dd>${esc(row.guardian)}</dd></div><div><dt>Parent’s phone number</dt><dd>${esc(row.guardian_phone)}</dd></div>
-    <div><dt>Class and board</dt><dd>${esc(row.class_name)} · ${esc(row.board)}</dd></div><div><dt>Requested subject</dt><dd>${esc(row.subject || 'Unspecified')}</dd></div>
+    <div><dt>Class and board</dt><dd>${esc(row.class_name||'Class undecided')} · ${esc(row.board||'Board undecided')}</dd></div><div><dt>Account</dt><dd>${row.prepared?'Sign-in details supplied':row.status==='approved'?'Approved':'Login can be set up later'}</dd></div>
     <div><dt>Batch</dt><dd>${esc(row.batch || 'Awaiting assignment')}</dd></div>
     <div><dt>Consent</dt><dd>${row.consent ? 'Recorded' : 'Pending'}</dd></div><div><dt>Status</dt><dd>${esc(row.stage||row.status)}</dd></div><div><dt>Academic requirements</dt><dd>${esc(row.requirements||'None supplied')}</dd></div><div><dt>Consultation</dt><dd>${esc(row.consultation?.replace('T',' ')||'Unscheduled')}</dd></div></dl>
     ${row.note ? `<p class="info-line">${esc(row.note)}</p>` : ''}`;
@@ -227,30 +245,31 @@ function admissionDetail(id) {
     showDialog(row.name, 'Admission application', detail + identity + access,{footer});
     return;
   }
-  const eligible = state.directory.batches.filter(batch => batch.active && batch.ends_on >= state.session.today && batch.enrolled < batch.capacity
-    && batch.class_id === row.class_id && (!row.session_id || batch.session_id === row.session_id)
-    && (!row.subject_id || batch.subject_id === row.subject_id) && offersBatchForBoard(row.board,batch));
-  const assignment = row.batch_id ? '' : eligible.length
-    ? field('Assign a batch for enrolment','batchId',{rows:eligible.map(batch => [batch.id,batch.name + ' · ' + batch.session]),placeholder:'Choose a matching batch',required:false,wide:true})
-    : '<p class="info-line">Create a matching batch with an available seat under Batches before approving this application.</p>';
-  showDialog(row.name, 'Review admission application', detail + formGrid(assignment,
-    field('Decision', 'status', { rows: [['Under review','Under review'],['Consultation scheduled','Consultation scheduled'],['Approved','Approved (awaiting enrolment)'],['approved','Approve and enrol'],['Waitlisted','Waitlisted'],['Cancelled','Cancel application'], ['correction','Request correction'], ['rejected','Reject']], wide: true }),
+  const eligible = state.directory.batches.filter(batch=>batch.active&&(!batch.ends_on||batch.ends_on>=state.session.today)&&(batch.capacity==null||batch.enrolled<batch.capacity)
+    &&(!row.class_id||batch.class_id===row.class_id)&&(!row.session_id||!batch.session_id||batch.session_id===row.session_id)
+    &&(!asks.some(x=>x.subject_id)||asks.some(x=>x.subject_id===batch.subject_id&&!['Withdrawn','Rejected','Completed'].includes(x.status)))&&offersBatchForBoard(row.board,batch));
+  const assignment=eligible.length?field('Batch · only for enrolment','batchId',{rows:eligible,placeholder:'Assign later',value:row.batch_id,required:false,wide:true}):'<p class="info-line wide">You can approve this account without a batch.</p>';
+  showDialog(row.name,'Review admission application',detail + formGrid(assignment,registration.confirmChecks(state.reg.rules),
+    field('Decision', 'status', { rows: [['pending','Keep pending'],['account','Approve account only'],['approved','Approve and enrol in batch'],['correction','Request corrections'],['rejected','Reject application'],['Consultation scheduled','Schedule consultation'],['Waitlisted','Waitlist']], wide: true }),
+    !row.prepared&&state.session.user.role==='owner'?'<details class="wide"><summary>Set up sign-in now (optional)</summary><p>For approval only. Leave blank to create access later.</p>'+field('Sign-in email','email',{type:'email',value:row.email,required:false})+field('Initial password · 12–128 characters','password',{type:'password',required:false})+'</details>':'',
     field('Consultation time in academy time zone','consultation',{type:'datetime-local',value:row.consultation,required:false,wide:true}),
-    field('Review note', 'note', { type: 'textarea', required: false, wide: true, placeholder: 'Required for corrections or rejection' })),
-  { label: 'Save decision', submit: async data => {
-    await api('/api/admissions/' + id + '/review', 'POST', data);
+    field('Review note', 'note', { type: 'textarea', value:row.note,required: false, wide: true, placeholder: 'Optional note' })),
+  { label: 'Save decision', submit: async (data,form) => {
+      if(!['account','approved'].includes(data.status)){delete data.password;delete data.email}
+      data.consulted=!!form.elements.consulted?.checked;data.documents=!!form.elements.documents?.checked;
+      await api('/api/admissions/' + id + '/review', 'POST', data);
     notice(data.status === 'approved' ? 'Application approved. Student record created.' : 'Application decision saved.');
-    if (data.status === 'approved') return () => admissionDetail(id);
+    if (['approved','account'].includes(data.status)) return () => admissionDetail(id);
   } });
 }
 
 function accountDialog(student) {
   const identity = student
-    ? `<p><strong>${esc(student.name)}</strong> · ${esc(student.number)} · ${esc(student.class_name)}</p>`
+    ? `<p><strong>${esc(student.name)}</strong> · ${esc(student.number)} · ${esc(student.class_name||'General account')}</p>`
     : field('Full name','name');
   const role = student ? '' : field('Role','role',{rows:['administrator','faculty','student','parent','accountant','receptionist'],placeholder:'Select role'});
   const links = student ? '' : field('Linked students for parent or student account','studentIds',{
-    rows:state.directory.students.map(row=>[row.id,`${row.name} · ${row.number} · ${row.class_name}`]),
+    rows:state.directory.students.map(row=>[row.id,`${row.name} · ${row.number} · ${row.class_name||'General account'}`]),
     multiple:true,required:false,wide:true,
   });
   showDialog(student ? 'Create student login' : 'Create user account',
@@ -271,7 +290,7 @@ async function enrolDialog(id) {
   const records = await dir();
   const row = selected(records.students, id);
   const current = new Set(records.enrolments.filter(link => link.student_id === id).map(link => link.batch_id));
-  const suitable = records.batches.filter(batch => batch.class_id === row.class_id && batch.session_id === row.session_id && batch.active);
+  const suitable = records.batches.filter(batch => (!row.class_id||batch.class_id===row.class_id)&&(!batch.session_id||!row.session_id||batch.session_id===row.session_id)&&(!batch.board_id||!row.board_id||batch.board_id===row.board_id)&&batch.active);
   showDialog('Enrol or transfer', row.name, formGrid(
     field('Destination batch', 'batchId', { rows: suitable.filter(batch => !current.has(batch.id) && offersBatchForBoard(row.board, batch)), placeholder: 'Select batch', wide: true }),
     field('Transfer from', 'fromBatchId', { rows: suitable.filter(batch => current.has(batch.id)), placeholder: 'Keep current enrolments', required: false, wide: true })),
@@ -281,20 +300,6 @@ async function enrolDialog(id) {
   } });
 }
 
-async function batchDialog() {
-  const records = await dir();
-  showDialog('Create batch', 'Set up a teaching group and its monthly fee.', formGrid(
-    field('Batch name', 'name', { wide: true }), field('Class', 'classId', { rows: catalogue('class'), placeholder: 'Select class' }),
-    field('Subject', 'subjectId', { rows: catalogue('subject'), placeholder: 'Select subject' }),
-    field('Faculty', 'teacherId', { rows: records.accounts.filter(row => row.role === 'faculty'), required: false, placeholder: 'Unassigned' }),
-    field('Branch', 'branchId', { rows: catalogue('branch'), placeholder: 'Select branch' }),
-    field('Academic session', 'sessionId', { rows: catalogue('session'), placeholder: 'Select session' }),
-    field('Capacity', 'capacity', { type: 'number', value: 24, min: 1, max: 1000 }),
-    field('Monthly fee (INR)', 'fee', { type: 'number', value: '0', min: 0, step: '.01' }),
-    field('Starts on', 'startsOn', { type: 'date', value: state.session.today }),
-    field('Ends on', 'endsOn', { type: 'date' })),
-  { label: 'Create batch', submit: async data => { await api('/api/batches', 'POST', data); notice('Batch created.'); } });
-}
 
 async function scheduleDialog(id) {
   const row = id ? selected(state.data, id) : null;
@@ -399,6 +404,7 @@ function bindSyllabusUpload(form,path='/api/syllabuses/import',content=form.elem
 }
 
 async function handle(action, id) {
+  if(action.startsWith('reg-'))return registration.action(action,id,{state,api,notice,showDialog});
   if(action.startsWith('family-'))return familyAction(action,id,{state,api,showDialog,notice,render});
   if(action==='classnote-new')return classroomAction(id,{state,api,showDialog,notice});
   if(action.startsWith('project-'))return projectAction(action,id,{state,api,showDialog,notice});
@@ -478,7 +484,7 @@ async function handle(action, id) {
     return showDialog('Student status', row.name, field('Status', 'status', { rows: ['active', 'suspended', 'withdrawn', 'completed'], value: row.status }),
       { submit: async data => { await api('/api/students/' + id + '/status', 'POST', data); notice('Student status updated.'); } });
   }
-  if (action === 'batch') return batchDialog();
+  if (action === 'batch') return handle('reg-batch');
   if (action === 'schedule') return scheduleDialog(id);
   if (action === 'schedule-cancel') return confirmAction('Cancel class', 'Cancel this occurrence and keep its entry in the timetable.', 'Cancel class', async () => {
     await api('/api/schedule/' + id + '/cancel', 'POST');
@@ -630,7 +636,10 @@ async function onSubmit(event) {
   }
 }
 
+document.addEventListener('input',e=>{if(e.target.id==='reg-search')registration.filterRecords()});
+document.addEventListener('change',e=>{if(['reg-filter','reg-sort'].includes(e.target.id))registration.filterRecords()});
 document.addEventListener('click', event => {
+  const metric=event.target.closest('[data-filter-reg]');if(metric)registration.filterRecords(metric.dataset.filterReg);
   const control = event.target.closest('[data-action]');
   if (control) handle(control.dataset.action, control.dataset.id).catch(error => notice(error.message, true));
   if (event.target.closest('.sidebar .nav-link')) {

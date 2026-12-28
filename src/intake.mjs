@@ -1,5 +1,6 @@
+import * as reg from './registration.mjs';
 import {createHash,randomBytes} from 'node:crypto';
-import {audit,localDate,saveAdmission} from './core.mjs';
+import {audit,localDate,saveAdmission,reviewAdmission} from './core.mjs';
 import {check,str,choice,whole,date,time,email,paise} from './validation.mjs';
 import {enquire} from './editorial.mjs';
 import {toolNames,programmeTypes} from '../public/academy-options.js';
@@ -87,10 +88,14 @@ export function publicApplication(s,t,b,demo,identity){
  check(!b.website&&b.consent===true,'Parent consent is required.');
  const requirements=clean(b.requirements,'Additional academic requirements',600);
  const {name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,subjectId,email}=b;
- if(batchId&&!demo)check(programmes(s,t,false).some(c=>c.id===batchId&&c.enrolled<c.capacity),'Choose a published batch with available seats.');
+ if(batchId&&!demo)check(programmes(s,t,false).some(c=>c.id===batchId&&(c.capacity==null||c.enrolled<c.capacity)),'Choose a published batch with available seats.');
  return s.transaction(()=>{
-   const {id}=saveAdmission(s,{tenant:t},{name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,subjectId,email,consent:true});
+   const policy=reg.rules(s,t);
+   check(policy.free,'Online registration is closed. Contact the academy.');
+   const {id}=saveAdmission(s,{tenant:t},{name,schoolName,guardian,guardianPhone,classId,sessionId,boardId,batchId,subjectId,email,consent:true,subjectIds:b.subjectIds,other:b.other,otherSubject:b.otherSubject});
    s.run('UPDATE admissions SET requirements=? WHERE tenant=? AND id=?',requirements,t,id);
+   reg.saveSecret(s,t,id,b);
+   if(policy.automatic&&b.password&&(!policy.profile||(classId&&schoolName&&boardId&&email)))reviewAdmission(s,{tenant:t,automatic:true},id,{status:'account'});
    const reference='VZ-'+randomBytes(16).toString('hex').toUpperCase();
    s.run('INSERT INTO admission_tracking VALUES(?,?,?)',t,id,hash(reference));
    if(identity) s.run('INSERT INTO admission_identities(tenant,admission_id,provider,subject_hash) VALUES(?,?,?,?)',
@@ -113,6 +118,11 @@ export function progress(s,a,id,b){
    check(row&&['pending','correction'].includes(row.status),'This application is closed.',409);
    check(stage!=='Approved'||row.status==='pending','First correct and resubmit the application.');
    s.run("UPDATE admissions SET stage=?,consultation=?,status=CASE WHEN ?='Cancelled' THEN 'rejected' ELSE status END WHERE tenant=? AND id=?",stage,consult,stage,a.tenant,id);
+   if(stage==='Cancelled'){
+     s.run('DELETE FROM signup_secrets WHERE tenant=? AND application=?',a.tenant,id);
+     s.run("UPDATE subject_requests SET status='Rejected',updated_at=? WHERE tenant=? AND application=? AND status!='Withdrawn'",new Date().toISOString(),a.tenant,id);
+   }
+   reg.log(s,a,stage,id);
    audit(s,a,'updated','admission',id,'Admission stage updated',{stage});
    return {ok:true};
  });
@@ -124,19 +134,19 @@ export function publishedGuides(s,t){
    FROM public_syllabuses p JOIN batches b ON (b.tenant,b.id)=(p.tenant,p.batch_id)
    JOIN catalogue c ON (c.tenant,c.id)=(b.tenant,b.class_id)
    JOIN catalogue q ON (q.tenant,q.id)=(b.tenant,b.subject_id)
-   WHERE p.tenant=? AND b.active=1 AND b.ends_on>=? ORDER BY c.name,q.name`,t,localDate(s,{tenant:t}));
+   WHERE p.tenant=? AND b.active=1 AND (b.ends_on IS NULL OR b.ends_on>=?) ORDER BY c.name,q.name`,t,localDate(s,{tenant:t}));
 }
 export function programmes(s,t,demo,desk=false){
  const day=localDate(s,{tenant:t});
- return s.all(`SELECT b.id,b.name,b.class_id,b.session_id,b.subject_id,c.name AS class_name,q.name AS subject,p.name AS branch,
+ return s.all(`SELECT b.id,b.name,b.board_id,b.class_id,b.session_id,b.subject_id,c.name AS class_name,q.name AS subject,p.name AS branch,
    b.fee_paise,b.capacity,b.starts_on,b.ends_on,u.name AS educator,w.mode,w.category,w.objectives,w.schedule,w.syllabus,w.live,w.revision,
    (SELECT count(*) FROM enrolments e WHERE e.tenant=b.tenant AND e.batch_id=b.id AND e.ends_on IS NULL) AS enrolled
    FROM batches b JOIN catalogue c ON (c.tenant,c.id)=(b.tenant,b.class_id)
-   JOIN catalogue q ON (q.tenant,q.id)=(b.tenant,b.subject_id) JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.branch_id)
+   JOIN catalogue q ON (q.tenant,q.id)=(b.tenant,b.subject_id) LEFT JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.branch_id)
    LEFT JOIN users u ON (u.tenant,u.id)=(b.tenant,b.teacher_id) AND u.active=1
    LEFT JOIN programme_publications w ON (w.tenant,w.batch_id)=(b.tenant,b.id)
    LEFT JOIN standard_catalogue d ON d.kind='class' AND c.name=d.name
-   WHERE b.tenant=? AND b.active=1 AND b.ends_on>=? AND (? OR (w.live=1 AND u.id IS NOT NULL))
+   WHERE b.tenant=? AND b.active=1 AND (b.ends_on IS NULL OR b.ends_on>=?) AND (? OR (w.live=1 AND u.id IS NOT NULL))
    ORDER BY COALESCE(d.sort_order,999),c.name,b.name`,t,day,Number(demo||desk));
 }
 export function publishProgramme(s,a,id,b){
@@ -152,8 +162,8 @@ export function publishProgramme(s,a,id,b){
   check(!live||b.consent===true,'Confirm permission to publish these details.');
   check(!live||batch.educator,'Assign an active educator to this batch before publishing.');
   if(b.fee!==undefined||b.capacity!==undefined){
-   const fee=b.fee===undefined?batch.fee_paise:paise(b.fee,true);
-   const capacity=b.capacity===undefined?batch.capacity:whole(b.capacity,'Capacity',Math.max(1,batch.enrolled),1000);
+   const fee=b.fee===undefined?batch.fee_paise:b.fee===''?null:paise(b.fee,true);
+   const capacity=b.capacity===undefined?batch.capacity:b.capacity===''?null:whole(b.capacity,'Capacity',Math.max(1,batch.enrolled),100000);
    if(fee!==batch.fee_paise||capacity!==batch.capacity){
     check(b.confirmTerms===true,'Confirm the changes to future charges and capacity.');
     s.run('UPDATE batches SET capacity=?,fee_paise=? WHERE tenant=? AND id=?',capacity,fee,a.tenant,id);

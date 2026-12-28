@@ -1,3 +1,4 @@
+import * as reg from './registration.mjs';
 import {displayInstitute} from './identity.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createIdentity } from './auth.mjs';
@@ -59,7 +60,7 @@ export function saveAccount(store, actor, input) {
     const students = children.map(id => getStudent(store, actor.tenant, id));
     check(role !== 'student' || !students[0].user_id, 'This student already has a login.', 409);
     const user = createIdentity(store, actor.tenant, { ...input, role });
-    if (role === 'student') store.run('UPDATE students SET user_id=? WHERE tenant=? AND id=?', user.id, actor.tenant, students[0].id);
+    if (role === 'student') {store.run('UPDATE students SET user_id=? WHERE tenant=? AND id=?', user.id, actor.tenant, students[0].id);reg.log(store,actor,'Student login created',null,students[0].id);}
     if (role === 'parent') for (const student of students) {
       store.run('INSERT INTO parent_links VALUES (?,?,?)', actor.tenant, user.id, student.id);
     }
@@ -113,25 +114,29 @@ function admissionFields(store, tenant, input) {
   const guardianPhone = str(input.guardianPhone, 'Parent’s phone number', { max: 25 });
   check(validPhone(guardianPhone), 'Enter a parent’s phone number with 7 to 15 digits.');
   check(!phone || validPhone(phone), 'Enter a valid student phone number.');
-  const schoolName = str(input.schoolName, 'School name');
-  const classId = reference(store, tenant, input.classId, 'class');
-  const boardId = reference(store, tenant, input.boardId, 'board');
-  const sessionId = input.sessionId ? reference(store, tenant, input.sessionId, 'session') : null;
-  const batch = input.batchId ? getBatch(store, tenant, input.batchId) : null;
-  const subjectId = input.subjectId ? reference(store, tenant, input.subjectId, 'subject') : batch?.subject_id;
-  check(subjectId, 'Choose a subject or a scheduled subject batch.');
-  if (batch) {
-    check(batch.class_id === classId && (!sessionId || batch.session_id === sessionId) && batch.subject_id === subjectId
-      && batch.active && batch.ends_on >= localDate(store, {tenant}), 'Choose a current or upcoming batch in the same class and academic session for this subject.');
-    checkBoardSubject(store, tenant, boardId, batch);
-  } else {
-    const labels = store.one(`SELECT c.name AS class_name, b.name AS board, s.name AS subject FROM catalogue c
-      JOIN catalogue b ON b.tenant=c.tenant AND b.id=? JOIN catalogue s ON s.tenant=c.tenant AND s.id=?
-      WHERE c.tenant=? AND c.id=?`,boardId,subjectId,tenant,classId);
-    check(offersRequestedSubject(labels.board,labels), 'Choose a subject available for the selected class and board.');
+  const policy=reg.rules(store,tenant);
+  const schoolName = str(input.schoolName,'School name',{optional:true}) || null;
+  check(!policy.school||schoolName,'Enter the school name.');
+  const classId = input.classId ? reference(store,tenant,input.classId,'class') : null;
+  const boardId = input.boardId ? reference(store,tenant,input.boardId,'board') : null;
+  const sessionId = input.sessionId ? reference(store,tenant,input.sessionId,'session') : null;
+  if(input.batchId)check(store.one('SELECT 1 FROM batches WHERE tenant=? AND id=?',tenant,input.batchId),'Select an available batch.');
+  const batch=input.batchId ? getBatch(store,tenant,input.batchId) : null;
+  check(!policy.email||address,'Enter a sign-in email.');
+  check(!policy.level||classId,'Choose a class.');
+  check(!policy.board||boardId,'Choose a board.');
+  check(!policy.batch||batch,'Choose a batch preference.');
+  check(!policy.session||sessionId||batch?.session_id,'Choose an academic session.');
+  if(batch){
+    check((!classId||batch.class_id===classId)&&(!sessionId||!batch.session_id||batch.session_id===sessionId)
+      &&batch.active&&(!batch.ends_on||batch.ends_on>=localDate(store,{tenant})),'Choose a current or upcoming batch in the same class and academic session for this subject.');
+    check(!batch.board_id||!boardId||batch.board_id===boardId,'Select a batch for this board.');
+    if(boardId)checkBoardSubject(store,tenant,boardId,batch);
   }
-  check(input.consent === true, 'Parent consent is required.');
-  return [name, dob, address, phone, guardian, guardianPhone, classId, boardId, sessionId || batch?.session_id || null, batch?.id || null, 1, schoolName, subjectId];
+  const asked=reg.requested(store,tenant,input,classId||batch?.class_id,boardId,batch?.subject_id,policy);
+  const subjectId=batch?.subject_id||asked.find(x=>x.id)?.id||null;
+  check(input.consent===true,'Parent consent is required.');
+  return {fields:[name,dob,address,phone,guardian,guardianPhone,classId,boardId,sessionId,batch?.id||null,1,schoolName,subjectId],asked};
 }
 
 function validPhone(value) {
@@ -140,9 +145,10 @@ function validPhone(value) {
 
 function checkDuplicate(store, tenant, fields, except = '') {
   const [name, dob, address, , , guardianPhone] = fields;
-  const match = `((? IS NOT NULL AND email=?) OR (lower(name)=lower(?) AND ((? IS NOT NULL AND dob=?) OR guardian_phone=?)))`;
-  const args = [address, address, name, dob, dob, guardianPhone];
-  check(!store.one(`SELECT id FROM students WHERE tenant=? AND ${match}`, tenant, ...args)
+  const match = `((? IS NOT NULL AND email=?) OR (lower(name)=lower(?) AND ((? IS NOT NULL AND dob=?) OR replace(replace(replace(replace(replace(guardian_phone,' ',''),'-',''),'(',''),')',''),'+','')=?)))`;
+  const args = [address, address, name, dob, dob, guardianPhone.replace(/\D/g,'')];
+  check((!address||!store.one(`SELECT s.id FROM students s JOIN users u ON (u.tenant,u.id)=(s.tenant,s.user_id) WHERE s.tenant=? AND u.email=?`,tenant,address))
+    && !store.one(`SELECT id FROM students WHERE tenant=? AND ${match}`, tenant, ...args)
     && !store.one(`SELECT id FROM admissions WHERE tenant=? AND id<>? AND status IN ('pending','correction') AND ${match}`, tenant, except, ...args),
   'A matching student or open application already exists. Review the existing record.', 409);
 }
@@ -153,13 +159,19 @@ export function saveAdmission(store, actor, input, existingId = '') {
     const row = existingId && store.one('SELECT * FROM admissions WHERE tenant=? AND id=?', t, existingId);
     if (existingId) check(row, 'Application not found.', 404);
     if (row) check(['pending', 'correction'].includes(row.status), 'This application is closed.', 409);
-    const fields = admissionFields(store, t, input);
+    const {fields,asked} = admissionFields(store,t,input);
     checkDuplicate(store, t, fields, existingId);
     const id = existingId || randomUUID();
+    if(row&&actor.role==='receptionist'){
+      const prior=reg.subjects(store,t,id).filter(x=>x.status!=='Withdrawn');
+      check(prior.filter(x=>x.status!=='Requested').every(x=>asked.some(y=>y.id===x.subject_id&&y.label===x.label)),'Only an administrator can amend reviewed subjects.',403);
+    }
     if (row) store.run(`UPDATE admissions SET name=?,dob=?,email=?,phone=?,guardian=?,guardian_phone=?,
       class_id=?,board_id=?,session_id=?,batch_id=?,consent=?,school_name=?,subject_id=?,status='pending',stage='Application received',consultation='',note='' WHERE tenant=? AND id=?`, ...fields, t, id);
     else store.run(`INSERT INTO admissions(tenant,id,name,dob,email,phone,guardian,guardian_phone,class_id,board_id,session_id,batch_id,consent,school_name,subject_id,status,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?)`, t, id, ...fields, now());
+    if(row&&row.email!==fields[2])store.run('DELETE FROM signup_secrets WHERE tenant=? AND application=?',t,id);
+    reg.syncRequests(store,actor,id,asked);
     if (actor.id) audit(store, actor, row ? 'updated' : 'created', 'admission', id, `${fields[0]} application ${row ? 'updated' : 'received'}`);
     else store.run('INSERT INTO public_admission_sources VALUES (?,?,?,?)',t,id,now(),'admissions-v2');
     return { id };
@@ -167,36 +179,60 @@ export function saveAdmission(store, actor, input, existingId = '') {
 }
 
 export function reviewAdmission(store, actor, id, input) {
-  const t = actor.tenant;
-  const status = choice(input.status, ['approved', 'correction', 'rejected'], 'Decision');
-  const note = str(input.note, 'Review note', { optional: status === 'approved', max: 500 });
-  return store.transaction(() => {
-    const a = store.one('SELECT * FROM admissions WHERE tenant=? AND id=?', t, id);
-    check(a, 'Application not found.', 404);
-    check(['pending', 'correction'].includes(a.status), 'This application is closed.', 409);
-    let studentId = null;
-    if (status === 'approved') {
-      check(a.consent, 'Record parent consent before approval.');
-      check(a.school_name?.trim() && a.guardian.trim() && validPhone(a.guardian_phone),
-        'Complete the school and parent details before approval.');
-      const batchId = a.batch_id || input.batchId;
-      check(batchId, 'Choose a matching batch before approval. The application remains pending.');
-      const batch = getBatch(store,t,batchId);
-      check(batch.class_id === a.class_id && (!a.subject_id || batch.subject_id === a.subject_id)
-        && (!a.session_id || batch.session_id === a.session_id), 'Choose a batch matching the application’s class, subject and session.');
-      checkDuplicate(store, t, [a.name, a.dob, a.email, a.phone, a.guardian, a.guardian_phone], id);
-      studentId = randomUUID();
-      const admissionDate = localDate(store, actor);
-      const number = `VZ-${admissionDate.slice(0, 4)}-${String(counter(store, t, 'student')).padStart(4, '0')}`;
+  const t=actor.tenant;
+  const auto=!actor.id&&actor.automatic===true;
+  check(auto||['owner','administrator'].includes(actor.role),'Owner or administrator required.',403);
+  const decision=choice(input.status,['account','approved','pending','correction','rejected'],'Decision');
+  const status=decision==='account'?'approved':decision;
+  const note=str(input.note,'Review note',{optional:true,max:500});
+  return store.transaction(()=>{
+    const a=store.one('SELECT * FROM admissions WHERE tenant=? AND id=?',t,id);
+    check(a,'Application not found.',404);
+    check(['pending','correction'].includes(a.status),'This application is closed.',409);
+    let studentId=null,activated=false;
+    if(status==='approved'){
+      const policy=reg.rules(store,t);
+      check(a.consent,'Record parent consent before approval.');
+      check(a.guardian.trim()&&validPhone(a.guardian_phone),'Complete the parent details before approval.');
+      check(!policy.consultation||input.consulted===true,'Confirm the consultation first.');
+      check(!policy.documents||input.documents===true,'Confirm the document review first.');
+      check(!policy.profile||(a.school_name&&a.class_id&&a.board_id&&a.email),'Complete the student profile first.');
+      let batch;
+      if(decision==='approved'){
+        const batchId=input.batchId||a.batch_id;
+        check(batchId,'Choose a matching batch before approval. The application remains pending.');
+        batch=getBatch(store,t,batchId);
+        const requested=reg.subjects(store,t,id).filter(x=>x.subject_id&&!['Rejected','Withdrawn','Completed'].includes(x.status));
+        check((!a.class_id||batch.class_id===a.class_id)&&(!requested.length||requested.some(x=>x.subject_id===batch.subject_id))
+          &&(!a.session_id||!batch.session_id||batch.session_id===a.session_id),'Choose a batch matching the application’s class, subject and session.');
+      }
+      checkDuplicate(store,t,[a.name,a.dob,a.email,a.phone,a.guardian,a.guardian_phone],id);
+      studentId=randomUUID();
+      const day=localDate(store,actor);
+      const number='VZ-'+day.slice(0,4)+'-'+String(counter(store,t,'student')).padStart(4,'0');
       store.run(`INSERT INTO students(tenant,id,number,name,dob,email,phone,guardian,guardian_phone,class_id,board_id,session_id,status,admitted_on,school_name)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?)`, t, studentId, number, a.name, a.dob, a.email, a.phone, a.guardian, a.guardian_phone, a.class_id, a.board_id, batch.session_id, admissionDate, a.school_name);
-      addEnrolment(store, actor, studentId, batch.id);
-      store.run('UPDATE admissions SET batch_id=?,session_id=?,subject_id=? WHERE tenant=? AND id=?',batch.id,batch.session_id,batch.subject_id,t,id);
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?)`,t,studentId,number,a.name,a.dob,a.email,a.phone,a.guardian,a.guardian_phone,
+        a.class_id,a.board_id,a.session_id,day,a.school_name);
+      store.run('UPDATE subject_requests SET student_id=? WHERE tenant=? AND application=?',studentId,t,id);
+      activated=reg.activate(store,actor,a,studentId);
+      if(!activated&&input.password){
+        saveAccount(store,actor,{role:'student',studentIds:[studentId],name:a.name,email:input.email||a.email,password:input.password});
+        activated=true;
+      }
+      if(batch){
+        addEnrolment(store,actor,studentId,batch.id);
+        store.run('UPDATE admissions SET batch_id=?,session_id=coalesce(session_id,?),subject_id=? WHERE tenant=? AND id=?',batch.id,batch.session_id,batch.subject_id,t,id);
+      }
     }
-    const stage = {approved:'Admission confirmed',correction:'Correction requested',rejected:'Cancelled'}[status];
-    store.run("UPDATE admissions SET status=?,stage=?,consultation='',note=?,student_id=? WHERE tenant=? AND id=?", status, stage, note, studentId, t, id);
-    audit(store, actor, status, 'admission', id, `${a.name} application ${status === 'correction' ? 'returned for correction' : status}`, { note, studentId });
-    return { id, studentId };
+    if(status==='rejected'){
+      store.run('DELETE FROM signup_secrets WHERE tenant=? AND application=?',t,id);
+      store.run("UPDATE subject_requests SET status='Rejected',updated_at=? WHERE tenant=? AND application=? AND status!='Withdrawn'",now(),t,id);
+    }
+    const stage={account:'Account approved',approved:'Admission confirmed',pending:'Application received',correction:'Correction requested',rejected:'Cancelled'}[decision];
+    store.run("UPDATE admissions SET status=?,stage=?,note=?,student_id=? WHERE tenant=? AND id=?",status,stage,note,studentId,t,id);
+    reg.log(store,actor,stage+(auto?' · automatic':''),id,studentId);
+    if(!auto)audit(store,actor,status,'admission',id,a.name+' · '+stage,{note,studentId,documents:!!input.documents,consulted:!!input.consulted});
+    return {id,studentId,activated};
   });
 }
 
@@ -220,26 +256,49 @@ function checkBoardSubject(store, tenant, boardId, batch) {
   check(board && offersBatchForBoard(board.name, batch), 'For CBSE Classes VI–X, choose Science for Physics, Chemistry and Biology.');
 }
 
-export function saveBatch(store, actor, input) {
-  const t = actor.tenant;
-  const id = randomUUID();
-  const name = str(input.name, 'Batch name', { max: 80 });
-  const classId = reference(store, t, input.classId, 'class');
-  const subjectId = reference(store, t, input.subjectId, 'subject');
-  const teacherId = teacher(store, t, input.teacherId);
-  const branchId = reference(store, t, input.branchId, 'branch');
-  const sessionId = reference(store, t, input.sessionId, 'session');
-  const capacity = whole(input.capacity, 'Capacity', 1, 1000);
-  const fee = paise(input.fee, true);
-  const starts = date(input.startsOn, 'Course start');
-  const ends = date(input.endsOn, 'Course end');
-  check(ends >= starts, 'Course end must be on or after the start date.');
-  return store.transaction(() => {
-    check(!store.one('SELECT id FROM batches WHERE tenant=? AND session_id=? AND branch_id=? AND name=?', t, sessionId, branchId, name), 'This batch already exists in the session and branch.', 409);
-    store.run(`INSERT INTO batches(tenant,id,name,class_id,subject_id,teacher_id,branch_id,session_id,capacity,fee_paise,starts_on,ends_on)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, t, id, name, classId, subjectId, teacherId, branchId, sessionId, capacity, fee, starts, ends);
-    audit(store, actor, 'created', 'batch', id, `${name} batch created`);
-    return { id };
+export function saveBatch(store,actor,input,existing=''){
+  check(['owner','administrator'].includes(actor.role),'Staff access required.',403);
+  const t=actor.tenant,id=existing||randomUUID();
+  return store.transaction(()=>{
+    const old=existing?store.one('SELECT * FROM batches WHERE tenant=? AND id=?',t,id):null;
+    check(!existing||old,'Batch unavailable.',404);
+    const take=(name,key)=>Object.hasOwn(input,name)?input[name]:old?.[key];
+    const name=str(take('name','name'),'Batch name',{max:80});
+    const ref=key=>take(key+'Id',key+'_id')?reference(store,t,take(key+'Id',key+'_id'),key):null;
+    const level=ref('class'),subject=ref('subject'),branch=ref('branch'),session=ref('session'),board=ref('board');
+    const faculty=teacher(store,t,take('teacherId','teacher_id'));
+    const seats=take('capacity','capacity');
+    const capacity=seats==null||seats===''?null:whole(seats,'Capacity',1,100000);
+    const fee=input.fee===undefined?old?.fee_paise??null:input.fee===''||input.fee===null?null:paise(input.fee,true);
+    const start=take('startsOn','starts_on'),end=take('endsOn','ends_on');
+    const starts=start?date(start,'Course start'):null,ends=end?date(end,'Course end'):null;
+    check(!starts||!ends||ends>=starts,'Course end must be on or after the start date.');
+    const lifecycle=choice(input.lifecycle??old?.lifecycle??(level&&subject?'active':'draft'),['active','draft','suspended','archived'],'batch state');
+    const active=Number(lifecycle==='active');
+    if(active){
+      check(level&&subject,'Select class and subject to activate this batch or save as draft.');
+      const r=reg.rules(store,t);
+      check(!r.branch||branch,'Select a branch for active batches.');
+      check(!r.session||session,'Select a session for active batches.');
+      reg.requested(store,t,{subjectId:subject},level,board,null,{multiple:true});
+    }
+    check(!store.one('SELECT id FROM batches WHERE tenant=? AND session_id IS ? AND branch_id IS ? AND name=? AND id<>?',t,session,branch,name,id),'This batch already exists in the session and branch.',409);
+    const data=[name,level,subject,faculty,branch,session,capacity,fee,starts,ends,active,board,lifecycle];
+    if(old){
+      const count=store.one('SELECT count(*) n FROM enrolments WHERE tenant=? AND batch_id=? AND ends_on IS NULL',t,id).n;
+      check(capacity===null||capacity>=count,'Capacity cannot be smaller than the current roster.');
+      if(count||store.one('SELECT 1 FROM enrolments WHERE tenant=? AND batch_id=?',t,id)){
+        check(lifecycle!=='draft'&&level===old.class_id&&subject===old.subject_id&&(!old.session_id||session===old.session_id)&&(!old.board_id||board===old.board_id),'Keep the existing class, subject, board and session for a batch with enrolment history.');
+        check(!store.one(`SELECT 1 FROM enrolments e JOIN students s ON (e.tenant,e.student_id)=(s.tenant,s.id)
+          WHERE e.tenant=? AND e.batch_id=? AND (s.board_id<>? OR s.session_id<>?)`,t,id,board,session),'The new board or session conflicts with enrolled profiles.');
+      }
+      check(!store.one("SELECT 1 FROM class_sessions WHERE tenant=? AND batch_id=? AND status='scheduled' AND (date<? OR date>?)",t,id,starts,ends),'Keep scheduled classes within the batch dates.');
+      if(old.fee_paise!==fee&&count)check(input.confirmFee===true,'Confirm changes to future charges.');
+      store.run('UPDATE batches SET name=?,class_id=?,subject_id=?,teacher_id=?,branch_id=?,session_id=?,capacity=?,fee_paise=?,starts_on=?,ends_on=?,active=?,board_id=?,lifecycle=? WHERE tenant=? AND id=?',...data,t,id);
+      store.run('UPDATE programme_publications SET live=0,revision=revision+1 WHERE tenant=? AND batch_id=? AND live=1',t,id);
+    }else store.run('INSERT INTO batches(tenant,id,name,class_id,subject_id,teacher_id,branch_id,session_id,capacity,fee_paise,starts_on,ends_on,active,board_id,lifecycle) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',t,id,...data);
+    audit(store,actor,old?'updated':'created','batch',id,name+' · '+lifecycle,{fee,capacity});
+    return {id};
   });
 }
 
@@ -248,12 +307,16 @@ function addEnrolment(store, actor, studentId, batchId) {
   const student = getStudent(store, t, studentId);
   const batch = getBatch(store, t, batchId);
   const day = localDate(store, actor);
-  check(student.status === 'active' && batch.active && batch.ends_on >= day, 'Choose an active student and a current or upcoming batch.');
-  check(student.class_id === batch.class_id && student.session_id === batch.session_id, 'Student and batch must share a class and academic session.');
-  checkBoardSubject(store, t, student.board_id, batch);
+  check(student.status === 'active' && batch.active && (!batch.ends_on || batch.ends_on >= day), 'Choose an active student and a current or upcoming batch.');
+  check((!student.class_id||student.class_id===batch.class_id) && (!student.session_id||!batch.session_id||student.session_id===batch.session_id), 'Student and batch must share a class and academic session.');
+  check(!student.board_id||!batch.board_id||batch.board_id===student.board_id,'Choose a matching board.');
+  if(student.board_id)checkBoardSubject(store,t,student.board_id,batch);
+  const req=store.one('SELECT status FROM subject_requests WHERE tenant=? AND student_id=? AND subject_id=?',t,studentId,batch.subject_id);
+  check(!req||!['Rejected','Withdrawn','Completed'].includes(req.status),'Update the subject decision before enrolling.');
+  store.run('UPDATE students SET class_id=coalesce(class_id,?),board_id=coalesce(board_id,?),session_id=coalesce(session_id,?) WHERE tenant=? AND id=?',batch.class_id,batch.board_id,batch.session_id,t,studentId);
   check(!store.one('SELECT 1 FROM enrolments WHERE tenant=? AND student_id=? AND batch_id=? AND ends_on IS NULL', t, studentId, batchId), 'Student is already enrolled in this batch.', 409);
-  check(store.one('SELECT COUNT(*) n FROM enrolments WHERE tenant=? AND batch_id=? AND ends_on IS NULL', t, batchId).n < batch.capacity, 'The batch is full.', 409);
-  const starts = day > batch.starts_on ? day : batch.starts_on;
+  check(batch.capacity===null||store.one('SELECT COUNT(*) n FROM enrolments WHERE tenant=? AND batch_id=? AND ends_on IS NULL', t, batchId).n < batch.capacity, 'The batch is full.', 409);
+  const starts = !batch.starts_on || day > batch.starts_on ? day : batch.starts_on;
   const conflict = store.one(`SELECT a.date,a.starts FROM class_sessions a JOIN class_sessions b
     ON b.tenant=a.tenant AND b.date=a.date AND a.starts<b.ends AND b.starts<a.ends
     JOIN enrolments e ON e.tenant=b.tenant AND e.batch_id=b.batch_id
@@ -263,6 +326,7 @@ function addEnrolment(store, actor, studentId, batchId) {
   const previous = store.one('SELECT MAX(ends_on) AS latest FROM enrolments WHERE tenant=? AND student_id=? AND batch_id=?', t, studentId, batchId);
   check(!previous.latest || previous.latest <= starts, 'This enrolment was already closed today. Retry after its closing date.', 409);
   store.run('INSERT INTO enrolments VALUES (?,?,?,?,NULL)', t, studentId, batchId, starts);
+  reg.recordEnrolment(store,actor,studentId,batch);
   audit(store, actor, 'enrolled', 'student', studentId, `${student.name} enrolled in ${batch.name}`);
 }
 
@@ -281,6 +345,11 @@ export function enrol(store, actor, studentId, input) {
       check(!existing, 'This transfer would invalidate attendance already marked for today or later.', 409);
       if (row.starts_on >= day) store.run('DELETE FROM enrolments WHERE tenant=? AND student_id=? AND batch_id=? AND ends_on IS NULL', t, studentId, previous);
       else store.run('UPDATE enrolments SET ends_on=? WHERE tenant=? AND student_id=? AND batch_id=? AND ends_on IS NULL', day, t, studentId, previous);
+      const prev=getBatch(store,t,previous);
+      if(!store.one('SELECT 1 FROM enrolments e JOIN batches b ON (e.tenant,e.batch_id)=(b.tenant,b.id) WHERE e.tenant=? AND e.student_id=? AND e.ends_on IS NULL AND b.subject_id=?',t,studentId,prev.subject_id)){
+        store.run("UPDATE subject_requests SET status='Approved',updated_at=? WHERE tenant=? AND student_id=? AND subject_id=? AND status='Enrolled'",now(),t,studentId,prev.subject_id);
+      }
+      reg.log(store,actor,'Transferred from '+prev.name,null,studentId);
       audit(store, actor, 'ended', 'enrolment', studentId, 'Original batch enrolment ended', { previous });
     }
     addEnrolment(store, actor, studentId, batchId);
@@ -334,7 +403,7 @@ export function saveSession(store, actor, input, id = undefined) {
     const ids = [];
     for (let week = 0; week < repeats; week += 1) {
       const occurrence = addDays(day, 7 * week);
-      check(batch.active && occurrence >= batch.starts_on && occurrence <= batch.ends_on, 'Every session must fall within the active batch dates.');
+      check(batch.active && (!batch.starts_on||occurrence >= batch.starts_on) && (!batch.ends_on||occurrence <= batch.ends_on), 'Every session must fall within the active batch dates.');
       const overlap = store.one(`SELECT s.starts,s.ends,b.name FROM class_sessions s JOIN batches b ON (b.tenant,b.id)=(s.tenant,s.batch_id)
         WHERE s.tenant=? AND s.date=? AND s.status='scheduled' AND s.id<>? AND s.starts<? AND s.ends>?
         AND (s.batch_id=? OR s.teacher_id=? OR s.room_id=? OR EXISTS (
@@ -435,8 +504,8 @@ export function generateFees(store, actor, month) {
     const items = store.all(`SELECT DISTINCT e.student_id,b.id AS batch_id,b.fee_paise FROM enrolments e
       JOIN students st ON (st.tenant,st.id)=(e.tenant,e.student_id)
       JOIN batches b ON (b.tenant,b.id)=(e.tenant,e.batch_id)
-      WHERE e.tenant=? AND st.status='active' AND b.active=1 AND b.fee_paise>0 AND b.starts_on<?
-       AND b.ends_on>=? AND e.starts_on<? AND (e.ends_on IS NULL OR e.ends_on>?)`, t, next, start, next, start);
+      WHERE e.tenant=? AND st.status='active' AND b.active=1 AND b.fee_paise>0 AND (b.starts_on IS NULL OR b.starts_on<?)
+       AND (b.ends_on IS NULL OR b.ends_on>=?) AND e.starts_on<? AND (e.ends_on IS NULL OR e.ends_on>?)`, t, next, start, next, start);
     let generated = 0;
     const affected = new Set();
     for (const item of items) {
@@ -543,8 +612,14 @@ export function receipt(store, actor, id) {
 
 export function notices(store, actor) {
   const filter = ['owner','administrator'].includes(actor.role) ? '' : "AND audience IN ('all',?)";
-  return store.all(`SELECT id,title,body,audience,created_at FROM notices WHERE tenant=? ${filter} ORDER BY created_at DESC,id DESC LIMIT 100`,
+  const alerts=!filter&&reg.rules(store,actor.tenant).notifications?store.all(`SELECT h.seq AS id,h.event AS title,
+    coalesce(st.name,p.name,'')||' · Review in Student Accounts' AS body,'staff' AS audience,h.created_at
+    FROM registration_history h LEFT JOIN students st ON (h.tenant,h.student)=(st.tenant,st.id)
+    LEFT JOIN admissions p ON (h.tenant,h.application)=(p.tenant,p.id)
+    WHERE h.tenant=? AND (h.event='New registration' OR h.event LIKE 'New subject request%') ORDER BY h.seq DESC LIMIT 25`,actor.tenant):[];
+  const posted=store.all(`SELECT id,title,body,audience,created_at FROM notices WHERE tenant=? ${filter} ORDER BY created_at DESC,id DESC LIMIT 100`,
     actor.tenant, ...(filter ? [actor.role] : []));
+  return [...posted,...alerts].sort((x,y)=>y.created_at.localeCompare(x.created_at));
 }
 
 export function publishNotice(store, actor, input) {
@@ -556,5 +631,40 @@ export function publishNotice(store, actor, input) {
     store.run('INSERT INTO notices VALUES (?,?,?,?,?,?,?)', actor.tenant, id, title, body, audience, actor.id, now());
     audit(store, actor, 'published', 'notice', id, `${title} published`);
     return { id };
+  });
+}
+
+export function profile(store,actor,id,b){
+  check(['owner','administrator'].includes(actor.role),'Staff access required.',403);
+  return store.transaction(()=>{
+    const t=actor.tenant,old=getStudent(store,t,id);
+    const ref=(key,kind)=>!Object.hasOwn(b,key)?old[kind+'_id']:b[key]?reference(store,t,b[key],kind):null;
+    const level=ref('classId','class'),board=ref('boardId','board'),session=ref('sessionId','session');
+    const school=b.schoolName===undefined?old.school_name:str(b.schoolName,'School name',{optional:true})||null;
+    for(const row of store.all('SELECT batch_id FROM enrolments WHERE tenant=? AND student_id=? AND ends_on IS NULL',t,id)){
+      const batch=getBatch(store,t,row.batch_id);
+      check(level===batch.class_id&&(!batch.session_id||session===batch.session_id)&&(!batch.board_id||board===batch.board_id),'This change conflicts with a current batch.');
+      if(board)checkBoardSubject(store,t,board,batch);
+    }
+    const address=b.email===undefined?old.email:email(b.email,true)||null;
+    check(!address||(!store.one('SELECT id FROM students WHERE tenant=? AND email=? AND id<>?',t,address,id)
+      && !store.one('SELECT st.id FROM students st JOIN users u ON (u.tenant,u.id)=(st.tenant,st.user_id) WHERE st.tenant=? AND u.email=? AND st.id<>?',t,address,id)),'This email is linked to another student.',409);
+    store.run('UPDATE students SET class_id=?,board_id=?,session_id=?,school_name=?,email=? WHERE tenant=? AND id=?',level,board,session,school,address,t,id);
+    audit(store,actor,'updated','student',id,'Student profile updated');
+    reg.log(store,actor,'Profile updated',null,id);
+    return {ok:true};
+  });
+}
+
+export function bulk(store,a,b){
+  check(a.role==='owner','Owner access required.',403);
+  const mode=choice(b.mode,['account','enrol'],'bulk action');
+  check(b.confirm===true&&Array.isArray(b.ids)&&b.ids.length>0&&b.ids.length<=100&&b.ids.length===new Set(b.ids).size,'Confirm between 1 and 100 unique records.');
+  return store.transaction(()=>{
+    for(const id of b.ids){
+      if(mode==='account')reviewAdmission(store,a,id,{status:'account',consulted:b.consulted,documents:b.documents});
+      else enrol(store,a,id,{batchId:b.batchId});
+    }
+    return {count:b.ids.length};
   });
 }

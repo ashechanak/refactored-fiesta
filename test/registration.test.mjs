@@ -1,0 +1,280 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,readdirSync,readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {randomUUID} from 'node:crypto';
+import {openStore} from '../src/db.mjs';
+import {createInstitute,seedDemo,demoPassword} from '../src/seed.mjs';
+import {changeStudentPassword,getUser,authenticate,changeAccess,newPasswordHash} from '../src/auth.mjs';
+import * as core from '../src/core.mjs';
+import * as reg from '../src/registration.mjs';
+import {progress,publicApplication,programmes} from '../src/intake.mjs';
+import {batchScope,learningBoard,publishLearning} from '../src/learning.mjs';
+import {directory,familyPortal,dashboard} from '../src/read.mjs';
+import {createApp} from '../server.mjs';
+
+const form=(extra={})=>({name:'Example learner',guardian:'Example guardian',guardianPhone:'0000001992',consent:true,...extra});
+const pwd=randomUUID(),email='child@fictional.example';
+function fixture(t){
+ const s=openStore(':memory:');t.after(()=>s.db.close());
+ const a=createInstitute(s,{name:'Owner Example',email:'owner@fictional.example',password:randomUUID()});
+ const apply=x=>{publicApplication(s,a.tenant,form(x));return s.one('SELECT id FROM admissions ORDER BY rowid DESC').id};
+ const grant=(id,x={})=>core.reviewAdmission(s,a,id,{status:'account',...x}).studentId;
+ const login=()=>getUser(s,authenticate(s,{email,password:pwd}));
+ return {s,a,apply,grant,login};
+}
+test('General approval activates one login without academic setup, charges or access to class materials',t=>{
+ const {s,a,apply,grant,login}=fixture(t);
+ const id=apply({email,password:pwd});
+ assert.throws(login,/Invalid/);
+ assert.notEqual(s.one('SELECT password_hash FROM signup_secrets').password_hash,pwd);
+ const st=grant(id);
+ const learner=login();
+ assert.equal(learner.role,'student');
+ assert.equal(familyPortal(s,learner).children[0].id,st);
+ assert.equal(reg.studentHome(s,learner).requests.length,0);
+ assert.equal(directory(s,a).students[0].class_name,null);
+ assert.equal(dashboard(s,a,core.localDate(s,a).slice(0,7)).metrics.students,1);
+ assert.throws(()=>grant(id),/closed/);
+ assert.throws(()=>apply({email,password:pwd}),/matching/);
+ for(const table of ['batches','invoices','enrolments','signup_secrets','class_sessions'])assert.equal(s.one('SELECT count(*) n FROM '+table).n,0);
+ assert.equal(s.one("SELECT count(*) n FROM catalogue WHERE kind IN ('session','branch')").n,0);
+ const b=core.saveBatch(s,a,{name:'Math',classId:'xi',subjectId:'math'}).id;
+ publishLearning(s,a,{kind:'material',batchId:b,title:'Class only',body:'Private assignment'});
+ reg.decideSubjects(s,learner,{subjectIds:['math'],student:'someone-else'});
+ const ask=reg.studentHome(s,learner).requests[0];
+ assert.equal(ask.name,'Mathematics');
+ reg.decideSubjects(s,a,{student:st,decisions:[{id:ask.id,status:'Approved'}]});
+ assert.deepEqual(batchScope(s,learner),[]);
+ assert.equal(JSON.stringify(learningBoard(s,learner)).includes('Private assignment'),false);
+ core.enrol(s,a,st,{batchId:b});
+ assert.equal(batchScope(s,learner).length,1);
+ assert.equal(JSON.stringify(learningBoard(s,learner)).includes('Private assignment'),true);
+});
+test('One profile, multiple catalogue subjects, independent decisions and two enrolments',t=>{
+ const {s,a,apply,grant,login}=fixture(t);
+ const id=apply({email,password:pwd,subjectIds:['physics','math','english','computer'],other:true,otherSubject:'Geology',classId:'xi',boardId:'cbse'});
+ const items=reg.subjects(s,a.tenant,id);
+ assert.equal(items.length,5);
+ assert.equal(items[4].name,'Geology');
+ reg.decideSubjects(s,a,{application:id,decisions:items.map(({id},i)=>({id,status:['Approved','Approved','Pending','Rejected','Withdrawn'][i]})),subjectIds:['chemistry']});
+ const st=grant(id);
+ const student=login();
+ assert.equal(reg.studentHome(s,student).requests.length,6);
+ assert.throws(()=>reg.decideSubjects(s,student,{decisions:[{id:items[3].id,status:'Approved'}]}),/staff/);
+ for(const sub of ['physics','math','computer']){
+   const batch=core.saveBatch(s,a,{name:sub,subjectId:sub,classId:'xi',fee:sub==='math'?'0':''});
+   if(sub==='computer')assert.throws(()=>core.enrol(s,a,st,{batchId:batch.id}),/subject decision/);
+   else core.enrol(s,a,st,{batchId:batch.id});
+ }
+ assert.equal(batchScope(s,student).length,2);
+ assert.equal(reg.studentHome(s,student).requests.filter(x=>x.status==='Enrolled').length,2);
+ assert.equal(s.one('SELECT count(*) n FROM students').n,1);
+ assert.equal(s.one('SELECT count(*) n FROM invoices').n,0);
+ assert.equal(s.one("SELECT COUNT(*) n FROM users WHERE role='student'").n,1);
+});
+test('Name-only drafts stay private, have no invented capacity or fee and can be completed and reactivated',t=>{
+ const {s,a}=fixture(t);
+ const {id}=core.saveBatch(s,a,{name:'New ideas'});
+ const draft=directory(s,a).batches[0];
+ assert.equal(draft.lifecycle,'draft');assert.equal(draft.active,0);
+ for(const k of ['teacher_id','class_id','branch_id','session_id','capacity','board_id','fee_paise','starts_on','ends_on'])assert.equal(draft[k],null);
+ assert.deepEqual(programmes(s,a.tenant,true),[]);
+ assert.throws(()=>core.saveBatch(s,a,{lifecycle:'active'},id),/class and subject/);
+ core.saveBatch(s,a,{lifecycle:'active',classId:'vi',subjectId:'science',fee:'0'},id);
+ for(const lifecycle of ['suspended','archived','active']){
+   core.saveBatch(s,a,{lifecycle},id);
+   const row=directory(s,a).batches[0];
+   assert.equal(row.active,Number(lifecycle==='active'));assert.equal(row.fee_paise,0);
+ }
+ assert.equal(programmes(s,a.tenant,false).length,0);
+});
+test('Owner policy cannot disable consent or elevate staff access. Automatic approval never enrols',t=>{
+ const {s,a,apply,login}=fixture(t);
+ const teacher=core.saveAccount(s,a,{name:'Teacher',email:'faculty@fictional.example',password:randomUUID(),role:'faculty'});
+ assert.throws(()=>reg.configure(s,teacher,{automatic:true}),/Owner/);
+ assert.throws(()=>reg.configure(s,a,{consent:false}),/settings/);
+ reg.configure(s,a,{subject:true,multiple:false,school:true});
+ assert.throws(()=>apply({}),/school/i);
+ assert.throws(()=>apply({schoolName:'Test'}),/subject/);
+ assert.throws(()=>apply({schoolName:'Test',subjectIds:['english','math']}),/one subject/);
+ reg.configure(s,a,{automatic:true,school:false,subject:false});
+ assert.throws(()=>apply({consent:false}),/consent/);
+ const id=apply({email,password:pwd,subjectId:'english',role:'owner'});
+ assert.equal(login().role,'student');assert.equal(s.one('SELECT status FROM admissions WHERE id=?',id).status,'approved');
+ assert.equal(s.one('SELECT COUNT(*) n FROM enrolments').n,0);
+ assert.throws(()=>reg.configure(s,a,{documents:true}),/manual/);
+ reg.configure(s,a,{automatic:false,free:false});
+ assert.throws(()=>apply({name:'New'}),/closed/);
+});
+test('Bulk decisions need confirmation, reject unauthorized access and roll back together on a full batch',t=>{
+ const {s,a,apply}=fixture(t);
+ const ids=[apply({name:'A'}),apply({name:'B'})];
+ assert.throws(()=>core.bulk(s,a,{mode:'account',ids}),/Confirm/);
+ assert.throws(()=>core.bulk(s,{...a,role:'administrator'},{mode:'account',ids,confirm:true}),/Owner/);
+ core.bulk(s,a,{mode:'account',ids,confirm:true});
+ const students=directory(s,a).students.map(x=>x.id);
+ const batchId=core.saveBatch(s,a,{name:'Test',classId:'vi',subjectId:'math',capacity:1}).id;
+ const job={mode:'enrol',batchId,ids:students,confirm:true};
+ assert.throws(()=>core.bulk(s,a,job),/full/);
+ assert.equal(s.one('SELECT count(*) n FROM enrolments').n,0);
+ core.saveBatch(s,a,{capacity:2},batchId);
+ core.bulk(s,a,job);
+ assert.equal(s.one('SELECT count(*) n FROM enrolments').n,2);
+});
+test('Student recovery expires, is single use and invalidates previous sessions. Suspension cancels outstanding codes',t=>{
+ const {s,a,apply,grant,login}=fixture(t);grant(apply({email,password:pwd}));
+ const session=authenticate(s,{email,password:pwd}),st=getUser(s,session);
+ assert.throws(()=>reg.issueReset(s,st,st.id),/Owner/);
+ assert.throws(()=>reg.issueReset(s,a,a.id),/student/);
+ const first=reg.issueReset(s,a,st.id);
+ s.run('UPDATE student_resets SET expires=0');
+ assert.throws(()=>reg.useReset(s,{...first,email,password:randomUUID()}),/expired/);
+ const next={...reg.issueReset(s,a,st.id),email,password:randomUUID()};
+ assert.notEqual(s.one('SELECT digest FROM student_resets').digest,next.code);
+ reg.useReset(s,next);
+ assert.equal(getUser(s,session),undefined);assert.throws(login,/Invalid/);
+ assert.throws(()=>reg.useReset(s,next),/expired/);
+ const current=authenticate(s,next);
+ const token=reg.issueReset(s,a,st.id);
+ changeAccess(s,a,st.id,false);assert.equal(getUser(s,current),undefined);
+ changeAccess(s,a,st.id,true);assert.throws(()=>reg.useReset(s,{...next,...token}),/expired/);
+ assert.ok(authenticate(s,next));
+ assert.ok(!JSON.stringify(reg.desk(s,a)).includes(next.password));
+});
+
+test('A file from migration 25 retains its pending application, previous login and original subject after migration and restart',t=>{
+ const path=join(mkdtempSync(join(tmpdir(),'aptilore-fixture-')),'sample.sqlite');
+ const db=new DatabaseSync(path);
+ const migrations=new URL('../migrations/',import.meta.url);
+ db.exec('CREATE TABLE schema_migrations(version TEXT PRIMARY KEY) STRICT');
+ for(const f of readdirSync(migrations).filter(f=>f.endsWith('.sql')&&f<'026').sort()){
+   db.exec(readFileSync(new URL(f,migrations),'utf8'));
+   db.prepare('INSERT INTO schema_migrations VALUES (?)').run(f);
+ }
+ db.exec(`INSERT INTO institutes(id,name,tagline,timezone,accent,contact) VALUES('demo','Fixture','Test','Asia/Kolkata','#111111','');
+ INSERT INTO catalogue SELECT 'demo',id,kind,name FROM standard_catalogue;
+ INSERT INTO catalogue VALUES('demo','year','session','Session');
+ INSERT INTO catalogue VALUES('demo','branch','branch','North');`);
+ const pass=randomUUID();
+ for(const role of ['owner','student'])db.prepare('INSERT INTO users(tenant,id,name,email,password,role) VALUES(?,?,?,?,?,?)').run('demo',role,role,role+'@example.test',newPasswordHash(pass),role);
+ db.exec(`INSERT INTO students(tenant,id,number,name,class_id,board_id,session_id,status,admitted_on,user_id) VALUES('demo','old','N1','Previous','vi','cbse','year','active','2026-01-01','student');
+ INSERT INTO batches(tenant,id,name,class_id,subject_id,branch_id,session_id,capacity,fee_paise,starts_on,ends_on) VALUES('demo','b','Batch','vi','science','branch','year',8,50000,'2026-01-01','2099-01-01');
+ INSERT INTO enrolments VALUES('demo','old','b','2026-01-01',NULL);
+ INSERT INTO admissions(tenant,id,name,phone,guardian,guardian_phone,class_id,board_id,consent,status,created_at,subject_id)
+ VALUES('demo','old-app','New learner','','Guardian','0000011111','vi','cbse',1,'pending','2026-01-01','math');
+ INSERT INTO public_admission_sources VALUES('demo','old-app','2026-01-01','admissions-v2')`);
+ db.close();
+ let s=openStore(path);
+ const previous=getUser(s,authenticate(s,{email:'student@example.test',password:pass}));
+ const a=getUser(s,authenticate(s,{email:'owner@example.test',password:pass}));
+ assert.equal(familyPortal(s,previous).children[0].id,'old');
+ assert.equal(reg.subjects(s,'demo','old-app')[0].subject_id,'math');
+ assert.equal(reg.studentHome(s,previous).requests[0].status,'Enrolled');
+ const newId=core.reviewAdmission(s,a,'old-app',{status:'account',email,password:pwd}).studentId;
+ s.db.close();s=openStore(path);t.after(()=>s.db.close());
+ assert.equal(s.one('PRAGMA foreign_keys').foreign_keys,1);assert.deepEqual(s.all('PRAGMA foreign_key_check'),[]);
+ assert.equal(s.one('PRAGMA integrity_check').integrity_check,'ok');
+ assert.equal(s.one('SELECT COUNT(*) n FROM public_admission_sources').n,1);
+ assert.equal(s.one('SELECT fee_paise FROM batches').fee_paise,50000);
+ assert.equal(s.one('SELECT count(*) n FROM enrolments').n,1);
+ assert.equal(reg.studentHome(s,getUser(s,authenticate(s,{email,password:pwd}))).profile.id,newId);
+ assert.equal(reg.subjects(s,'demo','old-app').length,1);
+});
+test('Private HTTP endpoints restrict staff, students and parents. No login hashes are returned to the owner',async t=>{
+ const s=openStore(':memory:'),a=seedDemo(s),app=createApp(s);
+ await new Promise(done=>app.listen(0,'127.0.0.1',done));
+ t.after(()=>{app.closeAllConnections();app.close();s.db.close()});
+ const origin='http://127.0.0.1:'+app.address().port;
+ const hit=(path,cookie,body)=>fetch(origin+'/api/'+path,{headers:{origin,cookie,'content-type':'application/json'},method:body?'POST':'GET',body:body?JSON.stringify(body):undefined});
+ const sign=async name=>{
+   const res=await hit('login','',{email:name+'@aptilore.example',password:demoPassword});
+   assert.equal(res.status,200);return res.headers.get('set-cookie').split(';')[0];
+ };
+ assert.equal((await hit('registrations','')).status,401);
+ for(const who of ['faculty','parent','student']){
+   const c=await sign(who);
+   assert.equal((await hit('registrations',c)).status,403);
+   assert.equal((await hit('registration-settings',c,{automatic:true})).status,403);
+   assert.equal((await hit('accounts/'+a.id+'/reset',c,{})).status,403);
+   assert.equal((await hit('my-registration',c)).status,who==='student'?200:403);
+   if(who!=='student')assert.equal((await hit('subject-requests',c,{subjectIds:['math']})).status,403);
+ }
+ const c=await sign('owner');
+ for(const p of ['registrations','directory']){
+   const r=await hit(p,c);
+   assert.equal(r.status,200);assert.match(r.headers.get('cache-control'),/no-store/);
+   assert.doesNotMatch(await r.text(),/"password"|password_hash|signup_secrets|token_hash/);
+ }
+});
+test('A student must know their current password. Changing it expires sessions and recovery codes',t=>{
+ const {s,a,apply,grant,login}=fixture(t);
+ grant(apply({email,password:pwd}));
+ const actor=login(),password=randomUUID();
+ const {code}=reg.issueReset(s,a,actor.id);
+ assert.throws(()=>changeStudentPassword(s,a,{current:pwd,password}),/Student/);
+ assert.throws(()=>changeStudentPassword(s,actor,{current:'wrong',password}),/current/);
+ changeStudentPassword(s,actor,{current:pwd,password});
+ assert.equal(s.one('SELECT count(*) n FROM auth_sessions').n,0);
+ assert.throws(login,/Invalid/);
+ assert.throws(()=>reg.useReset(s,{email,code,password:randomUUID()}),/invalid/);
+ assert.equal(getUser(s,authenticate(s,{email,password})).id,actor.id);
+});
+test('Profile edits, review controls, in-app alerts and corrections preserve one application',t=>{
+ const {s,a,apply,grant,login}=fixture(t);
+ reg.configure(s,a,{documents:true,consultation:true});
+ const id=apply({email,password:pwd,subjectIds:['math']});
+ assert.ok(core.notices(s,a).some(x=>x.title==='New registration'));
+ core.reviewAdmission(s,a,id,{status:'correction'});
+ assert.equal(s.one('SELECT stage FROM admissions').stage,'Correction requested');
+ core.reviewAdmission(s,a,id,{status:'pending'});
+ assert.throws(()=>grant(id),/consultation/);
+ assert.throws(()=>grant(id,{consulted:true}),/document/);
+ const student=grant(id,{consulted:true,documents:true});
+ const actor=login();
+ assert.equal(core.notices(s,actor).length,0);
+ core.profile(s,a,student,{classId:'vi',boardId:'cbse',schoolName:'Fictional academy'});
+ assert.equal(reg.studentHome(s,actor).profile.school_name,'Fictional academy');
+ core.profile(s,a,student,{classId:'',boardId:'',schoolName:''});
+ assert.equal(reg.studentHome(s,actor).profile.class_id,null);
+ reg.decideSubjects(s,actor,{subjectIds:['english']});
+ assert.ok(core.notices(s,a).some(x=>x.title.startsWith('New subject request')));
+ reg.configure(s,a,{notifications:false});
+ assert.equal(core.notices(s,a).length,0);
+ assert.equal(s.one('SELECT count(*) n FROM admissions').n,1);
+});
+test('End enrolments by subject only with confirmation, keeping other classes and history',t=>{
+ const {s,a,apply,grant,login}=fixture(t);
+ const student=grant(apply({email,password:pwd,subjectIds:['math','english']}));
+ const actor=login();
+ for(const subjectId of ['math','english']){
+   const batchId=core.saveBatch(s,a,{classId:'vi',subjectId,name:subjectId}).id;
+   core.enrol(s,a,student,{batchId});
+ }
+ const id=reg.studentHome(s,actor).requests.find(x=>x.subject_id==='math').id;
+ const update={student,decisions:[{id,status:'Completed'}]};
+ assert.throws(()=>reg.decideSubjects(s,a,update),/Confirm/);
+ update.confirmEnd=true;
+ assert.throws(()=>reg.decideSubjects(s,a,update),/first day/);
+ s.run("UPDATE enrolments SET starts_on='2020-01-01'");
+ reg.decideSubjects(s,a,update);
+ assert.equal(s.one('SELECT count(*) n FROM enrolments').n,2);
+ assert.equal(s.one('SELECT count(*) n FROM enrolments WHERE ends_on IS NULL').n,1);
+ assert.equal(batchScope(s,actor).length,1);
+ assert.equal(reg.studentHome(s,actor).requests.find(x=>x.id===id).status,'Completed');
+});
+
+test('Rejection and legacy cancellation both retire pending sign-in and close subject requests',t=>{
+ const {s,a,apply,login}=fixture(t);
+ for(const how of ['rejected','Cancelled']){
+   const id=apply({email,password:pwd,subjectIds:['math','english']});
+   if(how==='rejected')core.reviewAdmission(s,a,id,{status:how});
+   else progress(s,a,id,{status:how});
+   assert.equal(s.one('SELECT COUNT(*) n FROM signup_secrets').n,0);
+   assert.ok(reg.subjects(s,a.tenant,id).every(x=>x.status==='Rejected'));
+   assert.throws(login,/Invalid/);
+   assert.throws(()=>core.reviewAdmission(s,a,id,{status:'account'}),/closed/);
+ }
+});
