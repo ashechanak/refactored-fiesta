@@ -22,6 +22,14 @@ Open **Student Accounts → New registration**. Select an academic session or en
 
 In the student or linked parent overview, **Student ID card** opens the printable card with the student's enrolled batch names. The underlying account number is unchanged. **My subjects** shows class, teacher and published syllabus links. **View routine** goes to the next 30 days of scheduled classes. **Homework** shows upcoming work and missed deadlines this week. Open **Learning** for older assignments, exams, submissions and results.
 
+## Student profile requests
+
+Students can open **My profile** from their initials next to **Sign out**, their name in the sidebar or **My registration** on Overview. **Edit profile & photo** lets a student propose a new picture, name, sign-in email, contact email, gender, phone, school or date of birth. The square photo preview uses the same crop as the ID card. Confirm permission before submitting. One request can be pending at a time. It can be withdrawn and replaced. Use the Learning Passport link to see goals and milestones.
+
+The institute owner can open **Operations → Student Accounts → Profile requests → Review changes**. Compare the proposed values with the current ones, choose **Approve changes** or **Decline request**, optionally add a note and select **Save decision**. The decision covers the entire request. If a proposed field has changed in the meantime, decline and ask for a new request. Students can reopen **My profile** to see the latest decision and note.
+
+Verify changes to sign-in email directly with the student or guardian. The verification checkbox records your confirmation. The website sends no verification email. A new sign-in email ends the student's current sessions and invalidates existing reset codes. The same password and student number still work. A change to contact email alone leaves sign-in unchanged. Unapproved changes stay separate from the student record. After a decision the request keeps its status and note while the proposed values and temporary picture are cleared.
+
 ## Correct a student profile
 
 Owners can open **Students → Edit profile**. Owners and administrators can also use **Operations → Student Accounts → Edit name & gender** directly on an account or from **Details**. Correct the name, gender, student phone, contact email, date of birth, school, guardian contacts and academic fields, then select **Save changes**. The name appears on the ID card and student account. The login email and student number stay unchanged. The original application remains a historical record.

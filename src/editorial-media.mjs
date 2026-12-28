@@ -16,6 +16,10 @@ export async function readPng(req,width,height){
  const data=Buffer.alloc(expected);let size=0;
  for await(const part of req){check(size+part.length<=expected,'Image is too large.',413);part.copy(data,size);size+=part.length;}
  check(size===expected,'Incomplete image.');
+ return pixelsToPng(data,width,height);
+}
+export function pixelsToPng(data,width,height){
+ check(data.length===width*height*4,'Incomplete image.');
  const scan=Buffer.alloc(height*(1+width*4));for(let y=0;y<height;y++)data.copy(scan,y*(1+width*4)+1,y*width*4,(y+1)*width*4);
  const chunk=(key,buf)=>{const out=Buffer.alloc(buf.length+12);out.writeUInt32BE(buf.length);out.write(key,4);buf.copy(out,8);out.writeUInt32BE(crc32(out.subarray(4,-4)),out.length-4);return out;};
  const head=Buffer.alloc(13);head.writeUInt32BE(width);head.writeUInt32BE(height,4);head[8]=8;head[9]=6;

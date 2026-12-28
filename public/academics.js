@@ -36,7 +36,11 @@ export function photoEditor(p,showDialog,notice,reopen){
       notice('Profile photo updated.');
       return reopen;
     }});
-  const box=document.querySelector('.portrait-editor'),input=box.querySelector('[type=file]'),canvas=box.querySelector('canvas'),msg=box.querySelector('.photo-result');
+  bindPortrait(document.querySelector('.portrait-editor'));
+}
+
+export function bindPortrait(box){
+  const input=box.querySelector('[type=file]'),canvas=box.querySelector('canvas'),msg=box.querySelector('.photo-result');
   input.onchange=async()=>{
     const file=input.files[0];
     canvas.hidden=true;msg.textContent='';

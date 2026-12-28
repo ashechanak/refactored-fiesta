@@ -1,3 +1,4 @@
+import {profileAction} from './student-profile.js';
 import * as registration from './registration.js';
 import {familyAction} from './family.js';
 import {classroomView,classroomAction} from './classroom.js';
@@ -507,6 +508,7 @@ function bindSyllabusUpload(form,path='/api/syllabuses/import',content=form.elem
 }
 
 async function handle(action, id) {
+  if(action==='my-profile'||action.startsWith('profile-'))return profileAction(action,id,{api,showDialog,notice,session:state.session});
   if(action==='pause-work')return pauseForm();
   if(action==='resume-work')return resumeForm(id);
   if(action==='student-quick'&&office()){
@@ -805,7 +807,7 @@ document.addEventListener('click', event => {
   const metric=event.target.closest('[data-filter-reg]');if(metric)registration.filterRecords(metric.dataset.filterReg);
   const control = event.target.closest('[data-action]');
   if (control) handle(control.dataset.action, control.dataset.id).catch(error => notice(error.message, true));
-  if (event.target.closest('.sidebar .nav-link,.sidebar .portal-home')) {
+  if (event.target.closest('.sidebar .nav-link,.sidebar .portal-home,.student-profile-link')) {
     app.querySelector('.layout')?.classList.remove('menu-open');
     app.querySelector('.mobile-menu')?.setAttribute('aria-expanded', false);
   }

@@ -605,3 +605,39 @@ dialog::backdrop { background: #14203c7d; }
 .course-syllabus{border-top:1px solid var(--line);margin-top:5px;padding-top:11px;font-size:.85rem}
 .course-syllabus>div{display:flex;gap:4px 17px;flex-wrap:wrap}
 .course-syllabus a{min-height:32px}
+
+/* Student profile and owner review */
+button.top-avatar { border:0; padding:0; }
+button.top-avatar:hover { box-shadow:0 0 0 3px #8599de66; }
+.student-profile-link { grid-column:span 2; display:grid; grid-template-columns:34px minmax(0,1fr); align-items:center; gap:9px; text-align:left; background:none; color:inherit; border:0; padding:4px 0; border-radius:9px; }
+.student-profile-link:hover { background:#273753; }
+.student-profile-link small { color:#a1e7dc; }
+.my-identity,.my-upload { display:flex; gap:16px; align-items:center; margin-bottom:16px; overflow-wrap:anywhere; }
+.my-identity { background:var(--surface-muted); border-radius:13px; padding:16px; }
+.my-identity h3 { font-size:1.2rem; margin:3px 0; }
+.my-identity small,.my-identity span:not(.student-picture),.profile-help,.profile-compare small,.review-queue small { color:var(--muted); font-size:.83rem; line-height:1.5; }
+.my-fields dd,.profile-compare,.profile-status,.review-queue { overflow-wrap:anywhere; }
+.my-upload>div { min-width:0; flex:1; }
+.my-upload canvas:not([hidden]) { width:88px; height:88px; margin:0; }
+.my-upload:has(canvas:not([hidden]))>.student-picture { display:none; }
+.my-upload p { margin:6px 0; font-size:.8rem; }
+.my-upload [hidden] { display:none; }
+.profile-status { padding:13px; border:1px solid var(--line); border-radius:12px; margin:12px 0; font-size:.9rem; }
+.profile-status p,.my-fields+.profile-help { margin-top:10px; }
+.profile-compare>div { display:grid; gap:6px 12px; grid-template-columns:repeat(2,minmax(0,1fr)); padding:8px 0; border-bottom:1px solid var(--line); font-size:.9rem; }
+.profile-compare>div>strong { grid-column:1/-1; }
+.profile-compare small,.review-queue small { display:block; margin-bottom:3px; }
+@media(min-width:720px){
+  .profile-compare>div { grid-template-columns: minmax(120px,.7fr) repeat(2,minmax(0,1fr)); align-items:center; }
+  .profile-compare>div>strong { grid-column:1; }
+}
+.verify-address,.profile-compare,.modal-body:has(.profile-compare)>.field { margin-bottom:14px; }
+.review-queue>div { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; border-top:1px solid var(--line); margin-top:10px; padding-top:12px; }
+@media(max-width:520px){
+  .my-upload { display:block; }
+  .my-upload>.student-picture,.my-upload canvas:not([hidden]) { margin:0 auto 12px; }
+  .my-identity { padding:10px; gap:10px; }
+  .my-identity .student-picture { width:62px; height:62px; }
+  .my-identity h3 { font-size:1rem; }
+  .modal-foot:has([data-action="profile-edit"],[data-action="profile-withdraw"]) { flex-wrap:wrap; }
+}

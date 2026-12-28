@@ -144,7 +144,7 @@ function admissionFields(store, tenant, input, staff, gender) {
   return {fields:[name,dob,address,phone,guardian,guardianPhone,classId,boardId,sessionId,batch?.id||null,1,schoolName,subjectId,gender],asked};
 }
 
-function validPhone(value) {
+export function validPhone(value) {
   return /^\+?[\d ()-]+$/.test(value) && /^\d{7,15}$/.test(value.replace(/\D/g, ''));
 }
 

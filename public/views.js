@@ -59,6 +59,8 @@ export function shell(state, content) {
   const { session, page } = state;
   const { user, institute } = session;
   const pages = pagesFor(user.role);
+  const student=user.role==='student';
+  const identity=`<span class="profile-avatar">${esc(initials(user.name))}</span><span><strong>${esc(user.name)}</strong><small>${student?'My profile':esc(roleLabel(user.role))}</small></span>`;
   const home=(pages.find(row=>row[1]==='Overview')||pages[0])[0];
   const active = pages.find(row => row[0] === page);
   const navigate = row => `<a href="#${row[0]}" class="nav-link${row[0] === page ? ' active' : ''}"${row[0] === page ? ' aria-current="page"' : ''}>${icon(row[2], 18)}<span>${row[1]}</span></a>`;
@@ -69,14 +71,14 @@ export function shell(state, content) {
       <a href="#${home}" class="academy portal-home" aria-label="Institute home"><span class="academy-icon">${icon('school', 19)}</span><div><strong>${esc(institute.name)}</strong><small>${esc(roleLabel(user.role))}</small></div></a>
       <nav aria-label="Main navigation">${pages.filter(row => !row[4]).map(navigate).join('')}${groups.map(group => `<div class="nav-group"><span>${esc(group)}</span>${pages.filter(row => row[4] === group).map(navigate).join('')}</div>`).join('')}</nav>
       <div class="sidebar-bottom">${session.demo ? '<div class="environment"><i></i> Demo workspace</div>' : ''}<div class="profile">
-        <span class="profile-avatar">${esc(initials(user.name))}</span><span><strong>${esc(user.name)}</strong><small>${esc(roleLabel(user.role))}</small></span>
+        ${student?'<button type="button" class="student-profile-link" data-action="my-profile" aria-haspopup="dialog">'+identity+'</button>':identity}
         <button class="icon-button" data-action="logout" title="Sign out" aria-label="Sign out">${icon('logout', 17)}</button></div>
       </div>
     </aside><div class="mobile-scrim" data-action="menu"></div>
     <div class="workspace"><header class="topbar"><div class="crumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Open menu" aria-expanded="false">${icon('menu')}</button><span>Workspace</span>${icon('right', 14)}<strong>${esc(active?.[1])}</strong></div>
     <div class="top-actions"><span class="top-date">${icon('calendar', 16)} ${dt(session.today, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
       <span class="top-divider"></span><button class="icon-button" data-action="theme" aria-label="Toggle light or dark theme" title="Toggle theme">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 18)}</button>
-      <a href="#notices" class="icon-button bell" aria-label="Notifications" title="Notifications">${icon('bell', 18)}</a><span class="top-avatar" title="${esc(user.name)}">${esc(initials(user.name))}</span>
+      <a href="#notices" class="icon-button bell" aria-label="Notifications" title="Notifications">${icon('bell', 18)}</a>${student?`<button class="top-avatar" type="button" data-action="my-profile" aria-haspopup="dialog" aria-label="My profile" title="My profile">${esc(initials(user.name))}</button>`:`<span class="top-avatar" title="${esc(user.name)}">${esc(initials(user.name))}</span>`}
       <button type="button" class="header-signout" data-action="logout">${icon('logout',16)}Sign out</button>
     </div></header>
     <main class="main-content" id="main-content" data-section="${esc(page)}">${content}</main></div>

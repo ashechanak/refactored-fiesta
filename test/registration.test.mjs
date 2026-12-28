@@ -11,6 +11,7 @@ import {changeStudentPassword,getUser,authenticate,changeAccess,newPasswordHash}
 import {savePublication,withdrawPublication} from '../src/published-syllabuses.mjs';
 import * as core from '../src/core.mjs';
 import * as reg from '../src/registration.mjs';
+import * as profiles from '../src/profile-requests.mjs';
 import {progress,publicApplication,programmes} from '../src/intake.mjs';
 import {batchScope,learningBoard,publishLearning} from '../src/learning.mjs';
 import {directory,familyPortal,dashboard} from '../src/read.mjs';
@@ -524,4 +525,77 @@ test('Gender is mandatory for student registration and editable with the name in
  assert.equal(directory(s,a).applications.find(x=>x.id===pending).gender,'Other');
  core.saveAdmission(s,a,form({name:'Amended application',gender:'Female'}),pending);
  assert.equal(core.getStudent(s,a.tenant,grant(pending)).gender,'Female');
+});
+
+test('Profile and login changes stay private until the institute owner approves the whole request',t=>{
+ const {s,a,grant,apply,login}=fixture(t);
+ const id=grant(apply({email,password:pwd}));
+ const token=authenticate(s,{email,password:pwd}),user=getUser(s,token);
+ const number=profiles.mine(s,user).profile.number;
+ const pixels=Buffer.alloc(240*240*4,127).toString('base64');
+ const loginEmail='learner-new@fictional.example';
+ const changes={name:'New Learner',loginEmail,email:'contact@fictional.example',gender:'Other',
+   phone:'0000002345',schoolName:'Academy',dob:'2011-12-11',pixels,consent:true};
+ for(const fields of [{name:user.name},{role:'owner'},{id},{email:'abc'},{phone:'bad'},{gender:''},
+   {pixels},{pixels:'abc',consent:true},{name:''},{dob:'2999-12-31'}])assert.throws(()=>profiles.submit(s,user,fields));
+ const request=profiles.submit(s,user,changes).id;
+ assert.throws(()=>profiles.submit(s,user,changes),/already/);
+ assert.equal(profiles.mine(s,user).request.status,'pending');
+ assert.equal(profiles.mine(s,user).profile.has_photo,0);
+ assert.equal(profiles.mine(s,user).profile.name,user.name);
+ assert.equal(profiles.pending(s,a)[0].id,request);
+ assert.equal(profiles.review(s,a,request).request.changes.loginEmail,loginEmail);
+ assert.ok(profiles.review(s,a,request).request.photo.startsWith('iVBOR'));
+ assert.throws(()=>profiles.review(s,{...a,tenant:'other'},request),/unavailable/);
+ for(const actor of [user,{...a,role:'administrator'},{...a,role:'parent'},{...a,role:'faculty'}]){
+   assert.throws(()=>profiles.review(s,actor,request),/Owner/);
+   assert.throws(()=>profiles.pending(s,actor),/Owner/);
+   assert.throws(()=>profiles.decide(s,actor,request,{status:'approved',verified:true}),/authorised/);
+ }
+ assert.throws(()=>profiles.decide(s,a,request,{status:'approved'}),/Verify/);
+ assert.equal(login().name,user.name);
+ reg.issueReset(s,a,user.id);
+ profiles.decide(s,a,request,{status:'approved',verified:true,note:'Verified'});
+ assert.equal(getUser(s,token),undefined);
+ assert.equal(s.one('SELECT count(*) n FROM student_resets').n,0);
+ assert.throws(login,/Invalid/);
+ const updated=getUser(s,authenticate(s,{email:loginEmail,password:pwd}));
+ assert.equal(updated.id,user.id);
+ assert.equal(updated.name,changes.name);
+ assert.equal(getUser(s,authenticate(s,{email:number,password:pwd,portal:'student'})).id,user.id);
+ const result=profiles.mine(s,updated);
+ for(const k of ['name','email','phone','gender','schoolName','dob','loginEmail'])assert.equal(result.profile[k],changes[k]);
+ assert.equal(result.profile.has_photo,1);
+ assert.equal(result.request.status,'approved');
+ assert.equal(result.request.photo,null);
+ assert.equal(result.request.note,'Verified');
+ assert.equal(result.profile.id,id);
+ assert.equal(profiles.pending(s,a).length,0);
+ assert.throws(()=>profiles.decide(s,a,request,{status:'approved',verified:true}),/closed/);
+});
+
+test('Withdrawals, conflicts, duplicate email and declined changes preserve existing profiles',t=>{
+ const {s,a,grant,apply,login}=fixture(t);
+ const student=grant(apply({email,password:pwd}));
+ const u=login(),other='another@fictional.example';
+ grant(apply({name:'Another learner',email:other,password:pwd}));
+ const second=getUser(s,authenticate(s,{email:other,password:pwd}));
+ const {id}=profiles.submit(s,u,{loginEmail:other,name:'Pending name'});
+ assert.equal(profiles.mine(s,second).request,null);
+ assert.throws(()=>profiles.decide(s,second,id,{status:'withdrawn'}),/own/);
+ assert.throws(()=>profiles.decide(s,a,id,{status:'approved',verified:true}),/in use/);
+ assert.equal(login().name,u.name);
+ profiles.decide(s,u,id,{status:'withdrawn'});
+ assert.equal(profiles.mine(s,u).request.status,'withdrawn');
+ const next=profiles.submit(s,u,{name:'New learner'}).id;
+ core.profile(s,a,student,{name:'Updated independently'});
+ assert.equal(profiles.review(s,a,next).stale,true);
+ assert.throws(()=>profiles.decide(s,a,next,{status:'approved'}),/profile changed/i);
+ profiles.decide(s,a,next,{status:'declined',note:'Please resubmit.'});
+ assert.equal(profiles.mine(s,u).request.note,'Please resubmit.');
+ assert.equal(login().name,'Updated independently');
+ const contact=profiles.submit(s,u,{email:'details@fictional.example'}).id;
+ profiles.decide(s,a,contact,{status:'approved'});
+ assert.equal(login().email,email);
+ assert.equal(profiles.mine(s,u).profile.email,'details@fictional.example');
 });

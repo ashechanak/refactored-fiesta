@@ -1,5 +1,11 @@
 # Aptilore verification | 28 December 2026
 
+## Student profile requests · 034 · local
+
+All 107 Node tests passed. Chrome opened My profile from the header initials and sidebar name, submitted a photo, name, sign-in email and contact email, verified the old name while pending, approved as owner, signed in with the new email and original password, and verified the updated welcome, profile, decision and ID portrait. Profile, edit and review dialogs fit at 320 CSS pixels. The production build passed.
+
+Additional checks covered role, tenant and student isolation, pending photo privacy, conflicts, duplicate sign-in addresses, reset and login invalidation, withdrawal, decline, and keeping contact changes independent of sign-in. A fictional file-backed SQLite database preserved a request and then the approved profile over two restarts with clean integrity and foreign-key checks. No live data was used.
+
 ## Student welcome · 29 December 2026 · production
 
 Release 769c508 passed the health check. Both domains passed HTTPS checks for home, admissions and student sign-in. The www hostname keeps the path and redirects to the apex. The live app, views, stylesheet and service worker matched the tested commit byte for byte on both hostnames. Required Gender, session controls and signed-out access protection passed. Student logins were exercised locally with fictional records only.

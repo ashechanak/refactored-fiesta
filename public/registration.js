@@ -1,3 +1,4 @@
+import {profileDate} from './student-profile.js';
 import {button,esc,field,dt,status} from './ui.js';
 import {genderOptions,offersRequestedSubject} from './admission-form.js';
 
@@ -19,7 +20,7 @@ export function shortcuts(s){
     ${button('Pending approvals','student-quick',{id:'pending'})}${button('Subject requests','student-quick',{id:'requests'})}
     ${owner(s)?button('Create student login','student-quick',{id:'needs login'}):''}${button('Assign batch','student-quick',{id:'students'})}${button('Student activity','student-quick',{id:'activity'})}
     ${nav('Manage fees','fees')}${owner(s)?nav('Manage faculty','settings'):''}${nav('Courses','editorial')}${nav('Learning materials','learning')}
-    </div>${s.reg.rules.notifications&&(open||asks)?`<p role="status">${open} open registration${open===1?'':'s'} · ${asks} new subject request${asks===1?'':'s'} · ${nav('Review requests','registrations')}</p>`:''}</section>`;
+    </div>${owner(s)&&s.reg.profileRequests?.length?'<p>'+nav('Profile requests awaiting review ('+s.reg.profileRequests.length+')','registrations')+'</p>':''}${s.reg.rules.notifications&&(open||asks)?`<p role="status">${open} open registration${open===1?'':'s'} · ${asks} new subject request${asks===1?'':'s'} · ${nav('Review requests','registrations')}</p>`:''}</section>`;
 }
 function entries(s){
   const d=s.directory,apps=new Map(d.applications.filter(x=>x.student_id).map(x=>[x.student_id,x]));
@@ -43,6 +44,10 @@ export function accountsView(s){
   const isOwner=owner(s);
   const rows=entries(s).sort((a,b)=>b.when.localeCompare(a.when));
   return heading('Student Accounts','Review applications, manage access and assign subjects independently.',button('New registration','admission',{type:'primary',symbol:'plus'}))+
+    (isOwner&&s.reg.profileRequests?.length?`<section class="panel reg-section review-queue">
+      <h2>Profile requests · ${s.reg.profileRequests.length}</h2>
+      ${s.reg.profileRequests.map(r=>`<div><span><strong>${esc(r.name)}</strong><small>${esc(r.number)} · ${profileDate(r.created_at,s.session)}</small></span>${button('Review changes','profile-review',{id:r.id,type:'primary'})}</div>`).join('')}
+    </section>`:'')+
     cards(s)+`<section class="panel reg-section"><div class="reg-tools">
     <label>Search<input type="search" id="reg-search" placeholder="Name, email or subject"></label>
     <label>Show<select id="reg-filter">${[['all','All records'],['pending','Pending applications'],['students','Approved accounts'],['requests','New subject requests'],['unassigned','Without batches'],['multi','Multiple subjects'],['rejected','Rejected'],...(isOwner?[['active','Active'],['suspended','Suspended'],['needs login','Needs login']]:[])].map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></label>
@@ -90,7 +95,7 @@ export function personal(s){
   const d=s.personal;
   return `<section class="panel reg-section"><h2>My registration</h2><p>${esc(d.profile.stage||'Account approved')} · ${esc(d.profile.name)} · ${esc(s.session.user.email)}</p>
   <p>${esc([d.profile.school_name,...d.catalogue.filter(c=>[d.profile.class_id,d.profile.board_id,d.profile.session_id].includes(c.id)).map(x=>x.name)].filter(Boolean).join(' · ')||'Academic details can be added later.')}</p><div class="reg-pills">${d.requests.map(x=>`<span>${esc(x.name)} · ${esc(x.status)}</span>`).join('')||'Choose subjects when you’re ready.'}</div>
-  <div class="reg-tools">${button('Request subjects','reg-request',{type:'primary'})}<a href="/courses">Courses</a><a href="/library">Syllabus library</a><a href="/free-study-material">Free materials</a>${nav('Announcements','notices')}${button('Account settings','reg-personal')}</div>
+  <div class="reg-tools">${button('Request subjects','reg-request',{type:'primary'})}<a href="/courses">Courses</a><a href="/library">Syllabus library</a><a href="/free-study-material">Free materials</a>${nav('Announcements','notices')}${button('My profile','my-profile')}${button('Account settings','reg-personal')}</div>
   <details><summary>Recent updates</summary>${d.updates.map(x=>`<p>${esc(x.event)} · ${dt(x.created_at)}</p>`).join('')}</details></section>`;
 }
 

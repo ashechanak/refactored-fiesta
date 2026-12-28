@@ -1,5 +1,6 @@
 import {changeStudentPassword} from './src/auth.mjs';
 import * as reg from './src/registration.mjs';
+import * as profileRequests from './src/profile-requests.mjs';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -48,6 +49,7 @@ const family = ['student', 'parent'];
 const staff = [...new Set([...office, ...academic, ...finance])];
 const assets = {
   '/academics.js':['academics.js','text/javascript; charset=utf-8'],
+  '/student-profile.js':['student-profile.js','text/javascript; charset=utf-8'],
   '/registration.js':['registration.js','text/javascript; charset=utf-8'],
   '/share.png':['share.png','image/png'],
   '/aptilore.css':['aptilore.css','text/css; charset=utf-8'],
@@ -125,7 +127,11 @@ async function body(req,limit=128*1024) {
 
 const route = (method, path, roles, operate, bodyLimit) => ({ method, path, roles, operate, bodyLimit });
 const routes = [
-  route('GET', /^\/api\/registrations$/, owner, ({s,a})=>reg.desk(s,a)),
+  route('GET', /^\/api\/registrations$/, owner, ({s,a})=>({...reg.desk(s,a),profileRequests:a.role==='owner'?profileRequests.pending(s,a):[]})),
+  route('GET', /^\/api\/my-profile$/, ['student'], ({s,a})=>profileRequests.mine(s,a)),
+  route('POST', /^\/api\/my-profile$/, ['student'], ({s,a,b})=>profileRequests.submit(s,a,b),()=>320*1024),
+  route('GET', /^\/api\/profile-requests\/([\w-]+)$/, ['owner'], ({s,a,id})=>profileRequests.review(s,a,id)),
+  route('POST', /^\/api\/profile-requests\/([\w-]+)$/, ['student','owner'], ({s,a,id,b})=>profileRequests.decide(s,a,id,b)),
   route('GET', /^\/api\/my-registration$/, ['student'], ({s,a})=>reg.studentHome(s,a)),
   route('POST', /^\/api\/subject-requests$/, [...owner,'student'], ({s,a,b})=>reg.decideSubjects(s,a,b)),
   route('POST', /^\/api\/registration-settings$/, ['owner'], ({s,a,b})=>reg.configure(s,a,b)),
@@ -473,6 +479,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       check(item, 'Page not found.', 404);
       check(!item.roles || item.roles.includes(a.role), 'You do not have access to this operation.', 403);
       const [, id, extra] = path.match(item.path);
+      if(path==='/api/my-profile'&&req.method==='POST')throttle(applicationAttempts,'profile:'+a.tenant+':'+a.id,20,60000);
       const contentType=req.headers['content-type']||'';
       if((req.method==='POST'&&path==='/api/syllabuses'||req.method==='PATCH'&&path==='/api/syllabuses/'+id)
           && /^multipart\/form-data;/i.test(contentType)){

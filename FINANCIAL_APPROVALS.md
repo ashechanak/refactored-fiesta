@@ -42,3 +42,5 @@ On 28 December 2026 the owner approved production changes and migrations 031–0
 29 December 2026 · Student welcome implemented and tested locally at ₹0. No external service, purchase, deployment or database access to production.
 
 29 December 2026 · The owner approved deployment of the personalised student welcome at ₹0. Railway reported a trial with no invoicing, zero current bill and zero projected bill both before and after deployment. No plan change, purchase or new service.
+
+Student profile requests for 034 were developed locally at ₹0 with fictional accounts. No paid email service, hosting change or new dependency. Pending pictures temporarily increase database and backup storage. Recheck volume capacity and costs before releasing.

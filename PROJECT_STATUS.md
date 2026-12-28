@@ -1,5 +1,9 @@
 # Aptilore | 29 December 2026
 
+## Student profile requests · 034 · local
+
+Students can use the header and sidebar controls to open their profile, request changes and check the owner's decision. Operations → Student Accounts shows pending requests to the owner. Migration 034 adds a separate request table and indexes. The live release remains 769c508. A release requires explicit approval, a new verified backup and confirmation of zero additional cost.
+
 ## Student sign-in welcome · 29 December 2026 · live
 
 The student Overview greets the student by the full name shown on the portal. A brief animation runs once per successful student sign-in. Reduced motion keeps the greeting still. Navigating back to Overview does not replay it. Parent and staff views are unchanged. No database migration or new dependency. Production runs 769c508. The independent backup Aptilore-before-welcome-20261229-010233.dpapi and Aptilore-verify-welcome.zip are in the local outputs folder. Both HTTPS addresses serve the reviewed welcome files.
