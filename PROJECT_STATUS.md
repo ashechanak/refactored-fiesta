@@ -1,14 +1,14 @@
-# Aptilore | 28 December 2026
+# Aptilore | 29 December 2026
 
-## Student sign-in welcome · 29 December 2026 · local
+## Student sign-in welcome · 29 December 2026 · live
 
-The student Overview greets the student by the full name shown on the portal. A brief animation runs once per successful student sign-in. Reduced motion keeps the greeting still. Navigating back to Overview does not replay it. Parent and staff views are unchanged. No database migration or new dependency. Production remains on a2a7daf pending separate approval.
+The student Overview greets the student by the full name shown on the portal. A brief animation runs once per successful student sign-in. Reduced motion keeps the greeting still. Navigating back to Overview does not replay it. Parent and staff views are unchanged. No database migration or new dependency. Production runs 769c508. The independent backup Aptilore-before-welcome-20261229-010233.dpapi and Aptilore-verify-welcome.zip are in the local outputs folder. Both HTTPS addresses serve the reviewed welcome files.
 
 ## Released 031–033 · 28 December 2026
 
-Production runs a2a7daf. Operations → Student Accounts offers Edit name & gender. The public form requires a gender selection. Profile and syllabus edits, original document storage, online reading and PDF downloads are live. Old text-only publications need their original file attached to recover the original layout. The historical local checkpoints below predate deployment.
+Release 033 was deployed at a2a7daf. Operations → Student Accounts offers Edit name & gender. The public form requires a gender selection. Profile and syllabus edits, original document storage, online reading and PDF downloads are live. Old text-only publications need their original file attached to recover the original layout. The historical local checkpoints below predate deployment.
 
-The encrypted pre-release archive ${file} and verification toolkit are in the local outputs directory. The restore and migration rehearsal passed before the production branch advanced. Railway also verified its on-volume snapshot before upgrade. Both domains passed HTTPS registration checks. The current hosting plan remains a trial.
+The encrypted pre-release archive Aptilore-before-033-20261228-205813.dpapi and verification toolkit are in the local outputs directory. The restore and migration rehearsal passed before the production branch advanced. Railway also verified its on-volume snapshot before upgrade. Both domains passed HTTPS registration checks. The current hosting plan remains a trial.
 
 ## Student Accounts and registration gender · 033 · local
 

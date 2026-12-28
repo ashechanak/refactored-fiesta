@@ -1,5 +1,11 @@
 # Aptilore verification | 28 December 2026
 
+## Student welcome · 29 December 2026 · production
+
+Release 769c508 passed the health check. Both domains passed HTTPS checks for home, admissions and student sign-in. The www hostname keeps the path and redirects to the apex. The live app, views, stylesheet and service worker matched the tested commit byte for byte on both hostnames. Required Gender, session controls and signed-out access protection passed. Student logins were exercised locally with fictional records only.
+
+The independent encrypted backup passed a restore check before deployment. The volume archive contained the main database plus 51 additional files, including 30 verified SQLite snapshots. All 33 migrations matched. The temporary SSH key was revoked and its absence rechecked. The CLI signed out. No migration ran for this release.
+
 ## Student welcome · 29 December 2026 · local
 
 Production packaging and the full Chrome workflow passed with fictional accounts. The student greeting, emblem, halo and stars animated on sign-in. Returning from Learning did not repeat the animation. A second student saw a corrected name with reduced motion and no animation. The parent view kept the selected child's name. The student ID card and print workflow passed. The offline preview replayed and finished all animations, and a 150-character name wrapped at 320, 390, 768 and 1440 pixels. A standalone rendering check confirmed name escaping.
