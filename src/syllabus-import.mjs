@@ -28,6 +28,8 @@ function readDocument(bytes,format,syllabus) {
     const child = execFile(process.execPath,args,{windowsHide:true,env:{SystemRoot:process.env.SystemRoot || ''},
       timeout:15000,killSignal:'SIGKILL',maxBuffer:syllabus?Math.max(1,syllabusBudget()):24*1024*1024,encoding:'utf8'},(error,output) => {
       if (error) {
+        // Valid scans may be attached with owner-supplied reading text.
+        if(syllabus && format==='pdf' && error.code===3)return resolve({text:''});
         const messages = {3:'This document has no readable text. For scans, run text recognition (OCR) first.',
           5:'This document is too large to process. Upload a smaller document.'};
         return reject(new HttpError(422,messages[error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' ? 5 : error.code] || 'This document could not be read. Check that it opens without a password, or paste the syllabus text.'));

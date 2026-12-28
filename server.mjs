@@ -34,6 +34,7 @@ import {passport,plan,finish} from './src/passport.mjs';
 import {uploadImage} from './src/editorial-media.mjs';
 import {library as websiteLibrary,savePage,history,enquire,kinds} from './src/editorial.mjs';
 import { syllabusLibrary } from './src/syllabuses.mjs';
+import {downloadSyllabus,readSyllabusUpload} from './src/syllabus-documents.mjs';
 import { importSyllabus, syllabusBudget } from './src/syllabus-import.mjs';
 import * as learning from './src/learning.mjs';
 import { isDemo, startMaintenance, validateProduction,archivedReports,archivedReportPath } from './src/operations.mjs';
@@ -100,8 +101,7 @@ function download(res, type, name, content) {
   res.end(content);
 }
 
-async function body(req,limit=128*1024) {
-  check(/^application\/json(?:;|$)/i.test(req.headers['content-type'] || ''), 'Expected a JSON request.', 415);
+async function requestBytes(req,limit) {
   check(Number(req.headers['content-length'] || 0)<=limit,'Request is too large.',413);
   const chunks = [];
   let bytes = 0;
@@ -111,8 +111,14 @@ async function body(req,limit=128*1024) {
     chunks.push(chunk);
   }
   check(bytes <= limit, 'Request is too large.', 413);
+  return Buffer.concat(chunks);
+}
+
+async function body(req,limit=128*1024) {
+  check(/^application\/json(?:;|$)/i.test(req.headers['content-type'] || ''), 'Expected a JSON request.', 415);
+  const bytes=await requestBytes(req,limit);
   let value;
-  try { value = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new HttpError(400, 'Invalid JSON.'); }
+  try { value = JSON.parse(bytes.toString('utf8')); } catch { throw new HttpError(400, 'Invalid JSON.'); }
   check(value && typeof value === 'object' && !Array.isArray(value), 'Expected a JSON object.');
   return value;
 }
@@ -160,7 +166,7 @@ const routes = [
     LEFT JOIN catalogue sub ON (sub.tenant,sub.id)=(p.tenant,p.subject_id)
     WHERE p.tenant=? ORDER BY b.name,c.name,p.state_name`,a.tenant)),
   route('GET', /^\/api\/syllabuses\/([\w-]+)$/, ['owner'], ({s,a,id}) => {
-    const row=s.one('SELECT content FROM public_syllabuses WHERE tenant=? AND id=?',a.tenant,id);
+    const row=s.one('SELECT p.content,d.filename,d.format FROM public_syllabuses p LEFT JOIN syllabus_documents d ON (d.tenant,d.publication_id)=(p.tenant,p.id) WHERE p.tenant=? AND p.id=?',a.tenant,id);
     check(row,'Publication unavailable.',404);
     return row;
   }),
@@ -280,6 +286,12 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
         const tenant=store.one('SELECT id FROM institutes LIMIT 1')?.id;
         check(tenant,'Academy unavailable.',404);
         return serveResource(store,tenant,path.split('/').at(-1),res,req.method==='HEAD');
+      }
+      const downloadPath=/^\/syllabus-file\/([a-f0-9-]{36})\/(pdf|original)$/.exec(path);
+      if(downloadPath && ['GET','HEAD'].includes(req.method)){
+        const tenant=store.one('SELECT id FROM institutes LIMIT 1')?.id;
+        check(tenant,'Academy unavailable.',404);
+        return await downloadSyllabus(store,tenant,downloadPath[1],downloadPath[2],res,req.method==='HEAD');
       }
       const forwarded=String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim();
       const client=trustedProxy && isIP(forwarded) ? forwarded : req.socket.remoteAddress;
@@ -461,6 +473,12 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       check(item, 'Page not found.', 404);
       check(!item.roles || item.roles.includes(a.role), 'You do not have access to this operation.', 403);
       const [, id, extra] = path.match(item.path);
+      const contentType=req.headers['content-type']||'';
+      if((req.method==='POST'&&path==='/api/syllabuses'||req.method==='PATCH'&&path==='/api/syllabuses/'+id)
+          && /^multipart\/form-data;/i.test(contentType)){
+        const upload=await readSyllabusUpload(await requestBytes(req,syllabusBudget()),contentType);
+        return json(res,savePublication(store,a,upload.fields,id,upload.document));
+      }
       const day = core.localDate(store, a);
       const q = url.searchParams;
       const dates = () => {

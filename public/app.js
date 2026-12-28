@@ -71,7 +71,7 @@ async function api(path, method = 'GET', payload = {}) {
   let res;
   try {
     res = await fetch(path, method === 'GET' ? {} : {
-      method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      method, ...(payload instanceof FormData?{body:payload}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),
     });
   } catch { throw new RequestError('The local server is unavailable. Check the connection and try again.', 0); }
   const data = await res.json();
@@ -422,6 +422,7 @@ function confirmAction(title, copy, label, run) {
 }
 
 function bindSyllabusUpload(form,path='/api/syllabuses/import',content=form.elements.content) {
+  const isSyllabus=path==='/api/syllabuses/import';
   const picker = form.querySelector('[data-syllabus-upload]');
   const status = form.querySelector('#syllabus-import-status');
   const publish = form.querySelector('button[type=submit]');
@@ -444,6 +445,30 @@ function bindSyllabusUpload(form,path='/api/syllabuses/import',content=form.elem
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Document import failed.');
       if (!form.isConnected) return;
+      if(isSyllabus){
+        // Only the most recently accepted file belongs to the draft. A failed import leaves it alone.
+        const revert=form.querySelector('[data-undo-document]');
+        const attached=form.querySelector('[data-attached-document]');
+        if(!form.syllabusFile){
+          const previous=content.value,previousLabel=attached.textContent;
+          revert.onclick=()=>{
+            if(form.dataset.importing)return;
+            form.syllabusFile=null;
+            picker.value='';
+            content.value=previous;
+            attached.textContent=previousLabel;
+            status.textContent='Previous text and document selection restored.';
+            revert.hidden=true;
+          };
+        }
+        form.syllabusFile=new File([file],file.name,{type:types[extension]});
+        attached.textContent='Selected original · '+file.name;
+        if(result.text)content.value=result.text;
+        content.dispatchEvent(new Event('input',{bubbles:true}));
+        status.textContent=result.text?'Review the online text below. Edits do not change the original file.':'This PDF has no selectable text. Enter or review the online text before publishing.';
+        revert.hidden=false;
+        return;
+      }
       const draft = content.value ? content.value.trimEnd() + '\n\n' + result.text : result.text;
       if (content.maxLength >= 0 && draft.length > content.maxLength) throw new Error('The combined draft exceeds the field limit. Shorten it and upload again.');
       content.value = draft;
@@ -454,7 +479,12 @@ function bindSyllabusUpload(form,path='/api/syllabuses/import',content=form.elem
     } finally {
       modal.removeEventListener('close',abort);
       delete form.dataset.importing;
-      picker.value = '';
+      if(!form.syllabusFile) picker.value = '';
+      else if(picker.files[0]!==form.syllabusFile){
+        const selection=new DataTransfer();
+        selection.items.add(form.syllabusFile);
+        picker.files=selection.files;
+      }
       picker.disabled = publish.disabled = false;
     }
   });
@@ -628,15 +658,24 @@ async function handle(action, id) {
     ];
     showDialog(current ? 'Edit public syllabus' : 'Publish a syllabus',current ? [current.batch,current.class_name,current.board,current.state_name].filter(Boolean).join(' · ') : 'Students will see this syllabus in Find your class.',
       formGrid(...selection,
-        '<label class="field wide"><span>Upload syllabus document</span><input type="file" data-syllabus-upload accept=".pdf,.doc,.docx" aria-describedby="syllabus-import-status"></label>',
-        '<p class="wide" id="syllabus-import-status" role="status">PDF, DOC or DOCX. Imported text is added to your draft for review.</p>',
-        field('Full syllabus','content',{type:'textarea',wide:true,value:draft?.content || ''})),
-      {wide:true,label:'Publish syllabus',submit:async data => {
+        '<div class="wide syllabus-file-box"><label class="field"><span>'+(draft?.filename?'Replace syllabus document':'Upload syllabus document')+'</span><input type="file" data-syllabus-upload accept=".pdf,.doc,.docx" aria-describedby="syllabus-import-status"></label>'+
+        '<strong data-attached-document>'+esc(draft?.filename?'Current original · '+draft.filename:current?'Text only · Attach the original to preserve its layout.':'')+'</strong>'+
+        '<button type="button" class="button secondary" data-undo-document hidden>Undo file selection</button>'+
+        '<p>Publishing shares the entire original file publicly, including its metadata. PDF, DOC and DOCX are supported.</p>'+
+        '<p id="syllabus-import-status" role="status">Students can read the text online and download a PDF. Without an original PDF, the download uses the text below.</p></div>',
+        field('Full syllabus · online text','content',{type:'textarea',wide:true,value:draft?.content || ''})),
+      {wide:true,label:'Publish syllabus',submit:async (data,form) => {
         if(!current){
           const fields=modal.querySelector('form').elements;
           data.classId=fields.classId.value;data.subjectId=fields.subjectId.value;
         }
-        await api('/api/syllabuses' + (current ? '/' + current.id : ''),current ? 'PATCH' : 'POST',data);
+        let payload=data;
+        if(form.syllabusFile){
+          payload=new FormData();
+          payload.set('fields',JSON.stringify(data));
+          payload.set('document',form.syllabusFile);
+        }
+        await api('/api/syllabuses' + (current ? '/' + current.id : ''),current ? 'PATCH' : 'POST',payload);
         notice('Course syllabus published.');
       }});
     bindSyllabusUpload(modal.querySelector('form'));

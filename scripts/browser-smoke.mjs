@@ -478,6 +478,9 @@ try {
   await wait('!document.querySelector("dialog").open && document.body.textContent.includes("Fictional Board")');
   const published=await evaluate(`fetch('/syllabus?subject=english&board=other-state&batch='+encodeURIComponent(${JSON.stringify(publishedBatch)})).then(r=>r.text())`);
   assert.ok(published.includes(fullText)&&published.includes('<em>English</em>'));
+  assert.ok(published.includes('Original DOCX'));
+  const originalWord=await fetch(origin+published.match(/href="(\/syllabus-file\/[^"]+\/original)"/)[1]);
+  assert.ok(Buffer.from(await originalWord.arrayBuffer()).toString('base64')===fileBytes);
   assert.match(published,/Edited by educator/);
   await click('[data-action="publish-syllabus"][data-id]');
   await wait('document.querySelector("dialog[open] [name=content]")?.value.endsWith("Edited by educator")');
@@ -488,7 +491,21 @@ try {
   })()`));
   await wait('!document.querySelector("dialog").open && [...document.querySelectorAll("tr")].some(r=>r.textContent.includes("Fictional Board")&&r.textContent.includes("Science"))');
   assert.equal(store.one('SELECT subject_id FROM batches WHERE id=?',publishedBatch).subject_id,'math');
-  assert.ok(await evaluate(`fetch('/api/syllabuses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({batchId:${JSON.stringify(publishedBatch)},boardId:'icse',subjectId:'english',content:'Fictional student guide'})}).then(r=>r.ok)`));
+  await click('[data-action="publish-syllabus"]:not([data-id])');
+  const pdf64=readFileSync(new URL('../test/fixtures/syllabus.pdf',import.meta.url)).toString('base64');
+  await evaluate(`(() => {
+    const f=document.querySelector('[data-modal-form]');
+    f.elements.batchId.value=${JSON.stringify(publishedBatch)};
+    f.elements.batchId.dispatchEvent(new Event('change'));
+    f.elements.subjectId.value='english';f.elements.boardId.value='icse';
+    const input=f.querySelector('[data-syllabus-upload]'),transfer=new DataTransfer();
+    transfer.items.add(new File([Uint8Array.from(atob(${JSON.stringify(pdf64)}),c=>c.charCodeAt(0))],'English syllabus.pdf',{type:'application/pdf'}));
+    input.files=transfer.files;input.dispatchEvent(new Event('change'));
+  })()`);
+  await wait('document.querySelector("dialog[open] [name=content]")?.value.includes("Fictional syllabus unit one")');
+  await screenshot('syllabus-attachment-032');
+  await evaluate(`{const f=document.querySelector('[data-modal-form]');f.elements.content.value='Fictional student guide';f.requestSubmit()}`);
+  await wait('!document.querySelector("dialog").open && !!document.querySelector("[data-action=publish-syllabus][data-id]")');
   await navigate('notices', 'Notifications');
   await navigate('dashboard', 'Command centre');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -515,6 +532,10 @@ try {
   await screenshot('student-my-day-mobile');
   await evaluate('document.querySelector(".course-desk").scrollIntoView({block:"center"})');
   await screenshot('student-courses-mobile');
+  const pdfLink=await evaluate('document.querySelector(".course-syllabus a[download]").href');
+  const savedPdf=await fetch(pdfLink);
+  assert.equal(savedPdf.headers.get('content-type'),'application/pdf');
+  assert.ok(Buffer.from(await savedPdf.arrayBuffer()).toString('base64')===pdf64);
   await click('[data-action=family-id]');
   await wait('document.querySelector("dialog[open] .identity-card")?.innerText.includes("IX Mathematics")');
   await screenshot('student-card-mobile');
@@ -531,7 +552,7 @@ try {
   await click('[data-action=close]');
   await wait('document.querySelector(".course-list h3")?.textContent==="Mathematics"');
   assert.ok(await evaluate('document.querySelector(".course-list").textContent.includes("Class IX")'));
-  assert.ok(await evaluate('document.querySelector(".course-list a").innerText.includes("English")'));
+  assert.ok(await evaluate('document.querySelector(".course-syllabus").innerText.includes("English")'));
   assert.ok(await evaluate('fetch(document.querySelector(".course-list a").href).then(r=>r.text()).then(t=>t.includes("Fictional student guide"))'));
   await click('[data-action=show-routine]');
   await wait('document.activeElement.id==="class-routine"');

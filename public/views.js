@@ -332,7 +332,13 @@ function coursePanel(child, insights, role) {
   };
   const syllabus=g=>{
     const query=new URLSearchParams({batch:g.batch_id,board:g.board_id,edition:g.publication_id});
-    return `<a class="action-link" href="/syllabus?${esc(query.toString())}" target="_blank" rel="noopener">Read syllabus · ${esc(g.subject)} · ${esc(g.state_name||g.board)}${icon('arrow',16)}</a>`;
+    const base='/syllabus-file/'+encodeURIComponent(g.publication_id);
+    return `<div class="course-syllabus">
+      <strong>${esc(g.subject)} · ${esc(g.state_name||g.board)}</strong>
+      <div><a class="action-link" href="/syllabus?${esc(query.toString())}#online-syllabus" target="_blank" rel="noopener">Read online${icon('arrow',16)}</a>
+      <a class="action-link" href="${base}/pdf" download>Download PDF${icon('download',16)}</a>
+      ${g.format&&g.format!=='pdf'?'<a class="action-link" href="'+base+'/original" download>Original '+esc(g.format.toUpperCase())+'</a>':''}</div>
+    </div>`;
   };
   const cards=courses.map(course=>`<article>
     <small>${esc(course.class_name||child.class_name||'Class pending')} · ${esc(course.session||child.session||'Session pending')}</small>

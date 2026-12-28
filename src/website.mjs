@@ -298,7 +298,12 @@ function syllabusPage({ course, boards, board, session, reading, publications, p
     </nav><section class="syllabus-reader" aria-labelledby="reading-title">
     <h2 id="reading-title">${html(board?.name || 'Syllabus')}</h2>
     ${publications.length > 1 || (board?.name === 'Other state boards' && publications.length) ? `<nav class="state-picker" aria-label="State board">${publications.map(p => `<a href="${html(boardUrl(board.id) + '&edition=' + encodeURIComponent(p.id))}" ${publication?.id === p.id ? 'aria-current="page"' : ''}>${html(p.state_name)}</a>`).join('')}</nav>` : ''}
-    ${publication ? `<article class="published-syllabus"><h3>${html(publication.state_name || course.subject)} · Academy syllabus</h3><div>${html(publication.content)}</div></article>` : ''}
+    ${publication ? `<article class="published-syllabus" id="online-syllabus"><h3>${html(publication.state_name || course.subject)} · Academy syllabus</h3>
+    <nav class="syllabus-downloads" aria-label="Syllabus downloads">
+      <a class="btn ink" href="/syllabus-file/${encodeURIComponent(publication.id)}/pdf" download>Download PDF</a>
+      ${publication.format&&publication.format!=='pdf'?'<a class="btn" href="/syllabus-file/'+encodeURIComponent(publication.id)+'/original" download>Original '+html(publication.format.toUpperCase())+'</a>':''}
+      <small>${publication.format==='pdf'?'Original PDF':'PDF from the online text'}</small>
+    </nav><div>${html(publication.content)}</div></article>` : ''}
     ${course.live&&course.syllabus?`<article class="published-syllabus"><h3>Programme outline · ${html(course.name)}</h3><div>${html(course.syllabus)}</div></article>`:''}
     ${reading.note && reading.sections.length ? `<p class="reading-note">${html(reading.note)}</p>` : ''}
     ${reading.sections.map(section => `<section class="syllabus-unit"><h3>${html(section.title)}</h3><ul>${section.topics.map(topic => `<li>${html(topic)}</li>`).join('')}</ul></section>`).join('')}

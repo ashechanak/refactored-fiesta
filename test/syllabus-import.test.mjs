@@ -82,8 +82,8 @@ test('029 retains existing board editions and constraints across a restart',t=>{
   t.after(()=>{store.db.close();rmSync(dir,{recursive:true,force:true});});
   seedDemo(store);
   // Recreate the original table only in the new fictional database.
-  store.db.exec('DROP VIEW student_syllabuses; DROP TABLE public_syllabuses');
-  store.run("DELETE FROM schema_migrations WHERE version IN ('030_student_courses.sql','031_syllabus_subjects.sql')");
+  store.db.exec('DROP TABLE syllabus_documents; DROP VIEW student_syllabuses; DROP TABLE public_syllabuses');
+  store.run("DELETE FROM schema_migrations WHERE version IN ('030_student_courses.sql','031_syllabus_subjects.sql','032_syllabus_documents.sql')");
   store.db.exec(readFileSync(new URL('../migrations/008_public_syllabuses.sql',import.meta.url),'utf8'));
   store.run("DELETE FROM schema_migrations WHERE version='029_long_syllabuses.sql'");
   const {tenant,id}=store.one("SELECT tenant,id FROM batches WHERE name='IX Mathematics'");

@@ -13,7 +13,7 @@ export function syllabusForCourse(store, tenant, course, catalogue, params) {
   const publications = board && course.id ? store.all('SELECT id,state_name FROM public_syllabuses WHERE tenant=? AND batch_id=? AND board_id=? AND subject_id=? ORDER BY state_name', tenant,course.id,board.id,course.subject_id) : [];
   const choice = params.has('edition') ? publications.find(p => p.id === params.get('edition')) : publications[0];
   check(choice || !params.has('edition'), 'This syllabus edition is unavailable.', 404);
-  const publication = choice && store.one('SELECT state_name,content,id FROM public_syllabuses WHERE tenant=? AND id=?', tenant, choice.id);
+  const publication = choice && store.one('SELECT p.state_name,p.content,p.id,d.format FROM public_syllabuses p LEFT JOIN syllabus_documents d ON (d.tenant,d.publication_id)=(p.tenant,p.id) WHERE p.tenant=? AND p.id=?', tenant, choice.id);
   const query = courseParams(course);
   if (board) query.set('board',board.id);
   if (publication?.state_name) query.set('edition',publication.id);
@@ -57,7 +57,7 @@ function publicationBatch(store,actor,input) {
   return course;
 }
 
-export function savePublication(store, actor, input, id) {
+export function savePublication(store, actor, input, id, document) {
   check(actor.role === 'owner', 'Only an educator account can publish a syllabus.', 403);
   const content = syllabusText(input.content);
   return store.transaction(() => {
@@ -75,7 +75,7 @@ export function savePublication(store, actor, input, id) {
       check(syllabusBoards([board],course).length,'Choose a board offered for the selected class and subject.');
       const state=previous?.state_name??(board.name==='Other state boards'?str(input.stateName,'State board name',{max:100}):'');
       const existing=store.one('SELECT id,content FROM public_syllabuses WHERE tenant=? AND batch_id=? AND subject_id=? AND board_id=? AND state_name=?',t,batchId,course.subject_id,board.id,state);
-      if(!id && existing?.content===content)return {id:existing.id};
+      if(!id && existing?.content===content && !document)return {id:existing.id};
       check(!existing,'A syllabus already exists for this subject and board. Edit the existing publication.',409);
       if(previous){
         store.run('UPDATE public_syllabuses SET subject_id=?,content=? WHERE tenant=? AND id=?',course.subject_id,content,t,id);
@@ -83,6 +83,12 @@ export function savePublication(store, actor, input, id) {
         id=randomUUID();
         store.run('INSERT INTO public_syllabuses(tenant,id,batch_id,board_id,state_name,content,subject_id) VALUES (?,?,?,?,?,?,?)',t,id,batchId,board.id,state,content,course.subject_id);
       }
+    }
+    if(document){
+      store.run(`INSERT INTO syllabus_documents(tenant,publication_id,filename,format,content) VALUES (?,?,?,?,?)
+        ON CONFLICT(tenant,publication_id) DO UPDATE SET
+        filename=excluded.filename,format=excluded.format,content=excluded.content`,
+        t,id,document.filename,document.format,document.bytes);
     }
     audit(store,actor,'published','syllabus',id,'Published public course syllabus');
     return { id };

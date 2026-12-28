@@ -169,9 +169,10 @@ export function familyPortal(store, actor, requested) {
       WHERE e.tenant=? AND e.student_id=? AND e.ends_on IS NULL AND b.active=1
         AND (b.ends_on IS NULL OR b.ends_on>=?) ORDER BY q.name,b.name`,t,child.id,day);
     child.batches = child.courses.map(b=>b.name||'Unnamed batch').join(', ');
-    const guides = store.all(`SELECT v.batch_id,v.board_id,v.publication_id,v.state_name,c.name AS board,v.subject_id,sub.name AS subject
+    const guides = store.all(`SELECT v.batch_id,v.board_id,v.publication_id,v.state_name,c.name AS board,v.subject_id,sub.name AS subject,d.format
       FROM student_syllabuses v JOIN catalogue c ON (c.tenant,c.id)=(v.tenant,v.board_id)
       JOIN catalogue sub ON (sub.tenant,sub.id)=(v.tenant,v.subject_id)
+      LEFT JOIN syllabus_documents d ON (d.tenant,d.publication_id)=(v.tenant,v.publication_id)
       WHERE v.tenant=? AND v.student_id=? ORDER BY sub.name,c.name,v.state_name`,t,child.id);
     for(const course of child.courses)course.syllabuses=guides.filter(g=>g.batch_id===course.id);
     child.schedule = store.all(`SELECT DISTINCT s.id,s.date,s.starts,s.ends,s.status,s.label,b.name AS batch,q.name AS subject,r.name AS room

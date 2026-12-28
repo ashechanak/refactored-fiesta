@@ -1,5 +1,11 @@
 # Aptilore | 28 December 2026
 
+## Original syllabus downloads · 032 · local
+
+Migration 032 adds an optional original document to each published syllabus. Students and linked parents can read the editable text or download the PDF. The public syllabus reader also offers the file, so the publishing form warns owners to review document metadata. For Word uploads, the original file is available alongside the PDF generated from the online text. Old publications still work with no file. Reattach an original to recover its layout.
+
+031 and 032 remain local pending explicit release approval, a fresh verified backup and confirmation of sufficient storage and zero additional cost.
+
 ## Editing syllabus subjects and student profiles · 031 · local
 
 Production baseline 030 was released at 1e0d8ab. This local change keeps the default batch subject and enrolment history intact while allowing one published syllabus per subject, board and state edition in each batch. Migration 031 copies existing publication IDs and text with the original subject, then updates the student syllabus view. If a legacy batch had no subject, its publication text remains available in Settings. Any live release requires approval, a new verified backup and a zero-cost check.

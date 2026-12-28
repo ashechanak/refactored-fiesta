@@ -1,5 +1,11 @@
 # Aptilore verification | 28 December 2026
 
+## Syllabus originals and reading copies · 032 · local
+
+All 104 Node tests, the local production build and Chrome workflow passed with fictional data. A packaged worker produced a three-page reading copy. Rendered pages were inspected for page flow, headings, footers and mixed-script text.
+
+The tests compared original PDF and DOCX download bytes, including a browser upload over 5 MB. Checks covered separate editable online text, persistence across restart, role restrictions, invalid replacement, inactive batches, withdrawal, older text-only publications, and four concurrent PDF requests for the same Word edition. The student portal exposed Read online and Download PDF. Chrome reported no layout overflow at 320, 390, 768 and 1440 pixels. No live student record or production database was used.
+
 ## Editable syllabus subjects and student details · 031 · local
 
 All 103 Node tests, the local production build and headless Chrome workflow passed with fictional data. Chrome chose English for a Mathematics batch, read the public English edition, edited it to Science and verified that the original Mathematics batch was unchanged. A student followed the separately labelled English syllabus from the portal. Further checks covered subject-specific uniqueness, board restrictions, duplicate rejection, scope, enrolment stability, migration of prior editions, SQLite integrity and restart.

@@ -32,3 +32,5 @@ Long syllabus work on 28 December 2026 stayed local at ₹0. The owner deferred 
 Student portal and syllabus changes through 030 were developed and tested locally for ₹0. No external service, release, live database access or new billing authorization was used for this work.
 
 Release 030 was deployed within the no-invoice allowance. The separate subject and profile edits for 031 are local only, with ₹0 additional expenditure. No further live deployment or migration is included.
+
+Original syllabus downloads for 032 cost ₹0 in local development. PDFKit and bundled Noto fonts generate reading copies locally. No external conversion service, new subscription or hosted resource was activated. Stored originals increase SQLite and backup sizes. Verify storage headroom and continued zero additional cost before release.

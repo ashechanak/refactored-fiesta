@@ -494,3 +494,7 @@ html:has(#admissions-welcome[open]) { overflow: hidden }
 .subject-pick .chosen button{padding:6px 12px;border-radius:20px;text-decoration:none;overflow-wrap:anywhere}
 .subject-pick .subject-options input[type=checkbox]{margin:0;width:17px;height:17px;min-height:0;flex:none;accent-color:#3455ba}
 .subject-pick [hidden],#application-form [hidden]{display:none!important}
+
+#online-syllabus{scroll-margin-top:6rem}
+.syllabus-downloads{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center;margin:1rem 0}
+.syllabus-downloads small{font-size:.85rem;color:inherit}
