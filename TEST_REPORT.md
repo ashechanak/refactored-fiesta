@@ -1,0 +1,24 @@
+# Aptilore verification | 28 December 2026
+
+## Deployment record
+
+Release 3325d80 on Railway production passed startup, mount, SQLite and latest daily backup integrity and owner checks. The deployment and GitHub status reported success. The public origin was https://refactored-fiesta-production-74e294ab.up.railway.app. A follow-up corrects the standalone portal directory heading. Verify the deployed commit before relying on that correction.
+
+| Scope | Result | Evidence and limits |
+|---|---|---|
+| Baseline and revised suite | PASSED | 70 before, 74 after. Node 24.24.0 on Windows, all tests, no skips. Local release packaging passed. Docker build on Railway also passed for 3325d80. |
+| Dependency and secret checks | PASSED | npm audit reported zero advisories. A pattern scan of tracked files found no matching private key headers or common provider token formats. Neither check covers all vulnerabilities or Git history. |
+| Local branding, navigation and SEO | PASSED | 48 sitemap pages, 163 local references checked with a synthetic institute. Legacy profile and editorial display without rewriting rows. Tests cover redirect targets, unknown hosts, no-store, noindex and 404s. |
+| Chrome and Edge on Windows | PASSED | Isolated local profiles with synthetic data. Header and layout widths from 320 to 1920 CSS pixels, light and dark menu checks, pop-up, slideshow, forms, board filters, library, learning tools, 41 models, student and educator workflows, attendance, exam results, receipts and publishing. No uncaught exceptions in the completed runs. |
+| Local performance | PASSED | One Chrome sample recorded 402 ms load, 880 ms observed LCP and 0.0084 CLS. Edge sample 400 ms, 480 ms and 0.0167. Local samples only. No field score or performance guarantee. |
+| Accounts and storage | PASSED | Fixture login, role rejection, logout, parent scope, owner recovery, secure startup, migrations, backup and restore. No migration added. No live account created or changed by this work. |
+| Public Railway URL | PASSED | HTTPS and health 200. Public HTML used Aptilore. All 48 live sitemap URLs had distinct titles, current canonicals and no matching previous identity. Icon, CSS and share image matched local bytes. Manifest and worker version passed. Signed-out session showed demo off, no user or demo access. Student and educator sign-in pages and portal returned noindex, nofollow. 404 returned a branded page. |
+| External learning links | PASSED | 20 public NASA, IUPAC, OpenStax and tsunami information URLs returned HTTP 200 to HEAD requests. No assertions about third-party content quality. |
+| Custom domain | FAILED | The apex HTTPS request timed out. HTTP apex sent a 302 to HTTP www, which sent a 301 to HTTPS www. The latter returned 200 on Namecheap parking. No working Aptilore custom host. |
+| Domain SSL and callbacks | PENDING | Verify both certificates, renewals, HTTP-to-HTTPS and www-to-apex paths after routing is authorised. Application redirect logic passed locally. |
+| Data preservation and independent restore | UNVERIFIED | Same volume and schema, live integrity check passed. No comparison of individual records, original documents or private histories. No off-volume copy or production restore test confirmed. |
+| Real accounts and devices | UNVERIFIED | No production logins, admissions submissions or student data used. Safari, Firefox, physical phones, tablets, screen readers and full WCAG review outstanding. |
+| New mail, OTP, tracking, payments, remote AI | NOT APPLICABLE | No activation. Social sign-up is optional, provider tests simulated. No verified self-service password email or MFA in the existing app. |
+| Ownership, privacy and security | PENDING | Owner account exists, owner control and recovery factors need private verification. Confirm guardian consent, rights, retention, child privacy, uploaded assets, incident response and independent backup before expanding processing. |
+
+Check [LAUNCH.md](LAUNCH.md) for operations and rollback. Public verification does not authorise student-data testing, any paid service or automatic releases outside the tested workflow.

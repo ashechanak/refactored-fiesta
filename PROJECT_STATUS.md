@@ -15,11 +15,11 @@
 2. [x] Update public identity, portal, search, sharing, mobile layout and branding compatibility without a database migration.
 3. [x] Test production packaging, role isolation, storage, public links, browser workflows and redirects using fixtures.
 4. [ ] Railway cost exposure, deployment, volume, snapshot log and provider switch names checked. Verify independent recovery, private content, owner login and registrar settings.
-5. [ ] Only after clearance, release, connect both domains and verify HTTPS, canonical paths and accounts. Recheck launch checklist before announcing.
+5. [ ] Existing service released. After clearance, connect both domains and verify HTTPS, canonical paths and accounts. Recheck launch checklist before announcing.
 6. [ ] Defer optional AI, billing, new exams, mobile apps, mailboxes, advanced analytics, new roles and bulk editorial tools.
 
-## Release candidate, 28 December 2026
+## Live on Railway, domain pending as of 28 December 2026
 
 Local Node 24.24.0 packaging and 74/74 automated tests passed, including 48 sitemap pages and 163 local references. Isolated Chrome and Edge workflows passed on desktop, tablet and phone widths. No database migration, no service rename. The previous mount and daily snapshot presence were confirmed in Railway logs. The production startup check now verifies the live database and latest daily snapshot before opening the application. Production restore, physical devices, Safari, Firefox, MFA, full accessibility and account privacy audits remain unverified.
 
-Next, compare the deployed revision with master and check the host and latest startup log. See LAUNCH.md. The custom domain still needs a durable host route, registrar access, full DNS snapshot, confirmed cost and certificate checks. No approved paid service. Keep the generated Railway endpoint until both names can be served securely. Status in older review files is historical. Check the latest release record before repeating any deployment.
+3325d80 went live and passed public and recovery checks. See [test record](TEST_REPORT.md). The portal directory heading fix also passed the 74 tests and the local Chrome suite. Confirm the current Railway commit before any further release. Next, verify registrant contact, check trial expiry and confirm a safe independent backup. Then inspect the complete DNS zone before deciding on routing. See LAUNCH.md. The custom domain still needs a durable host route, registrar access, full DNS snapshot, confirmed cost and certificate checks. No approved paid service. Keep the generated Railway endpoint until both names can be served securely. Status in older review files is historical. Check the latest release record before repeating any deployment.

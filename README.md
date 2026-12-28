@@ -1,6 +1,6 @@
 # Aptilore
 
-Read [current release status](PROJECT_STATUS.md), [launch and recovery](LAUNCH.md) and [financial rules](AGENTS.md) first. The target domain is aptilore.com.
+Read [current release status](PROJECT_STATUS.md), [verification](TEST_REPORT.md), [launch and recovery](LAUNCH.md) and [financial rules](AGENTS.md) first. The target domain is aptilore.com.
 
 Aptilore has a public course catalogue and online admission form connected to a private institute-management application. Staff manage admissions, batches, attendance, fees and learning activities. Students take timed examinations and submit assignments. Parents see linked students’ work and results.
 

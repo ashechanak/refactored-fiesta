@@ -37,7 +37,7 @@ a:hover{text-decoration:underline;text-underline-offset:.24em}
 .eyebrow{text-transform:uppercase;font-size:.77rem;letter-spacing:.16em;font-weight:740;color:#5c6a76}
 .eyebrow.gold{color:var(--gold)}
 .lesson .eyebrow{color:var(--studio-accent)}
-.hero-copy h1,.programs h2,.guide h2,.portal-band h2,.application-intro h1,.lesson h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:-.053em}
+.hero-copy h1,.programs h2,.guide h2,.portal-band :is(h1,h2),.application-intro h1,.lesson h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:-.053em}
 .hero-copy h1{font-size:clamp(3.4rem,5.65vw,6.45rem);line-height:1.005;margin-top:.95rem}
 .hero-copy h1 em,.application-intro h1 em{font-weight:400;color:var(--gold)}
 .hero-description{margin-top:1.26rem;max-width:32rem;font-size:clamp(1rem,1.3vw,1.18rem);color:#d2dce7;line-height:1.65}
@@ -106,7 +106,7 @@ a:hover{text-decoration:underline;text-underline-offset:.24em}
 }
 .programs,.guide,.portal-band>.wrap{padding-block:clamp(3.2rem,5.4vw,5.6rem)}
 .section-heading{justify-content:space-between;align-items:flex-end;gap:1rem}
-.programs h2,.guide h2,.portal-band h2{font-size:clamp(2.55rem,4vw,4.05rem);line-height:1.08;margin-top:.45rem}
+.programs h2,.guide h2,.portal-band :is(h1,h2){font-size:clamp(2.55rem,4vw,4.05rem);line-height:1.08;margin-top:.45rem}
 .filter{display:grid;gap:.14rem;font-size:.82rem;font-weight:650;color:var(--muted);min-width:9.5rem}
 select{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='m1 1 5 5 5-5' stroke='%23344253' fill='none' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right .8rem center;padding-right:2.25rem!important}
 .filter select,.form-card input:not([type=checkbox]),.form-card select{border:1px solid #b9c3c6;border-radius:.35rem;padding:.62rem .7rem;min-width:0;width:100%;font-size:1rem;line-height:1.35;color:var(--ink)}

@@ -71,6 +71,7 @@ test('Public sitemap and every local link and image on its pages resolve without
     const {status,text}=await read(page);
     assert.equal(status,200,page);
     assert.doesNotMatch(text,/vedzora|Beyond Textbooks|The Dawn of Knowledge|Teach Smarter/i,page);
+    assert.equal(text.match(/<h1\b/g)?.length,1,page);
     assert.ok(text.includes('rel="canonical" href="'+origin+page+'"'),page);
     assert.ok(text.includes('https://aptilore.com/share.png'),page);
     for(const [,url] of text.matchAll(/(?:href|src)="(\/[^"]+)"/g))links.add(url.split('#')[0].replaceAll('&amp;','&'));
