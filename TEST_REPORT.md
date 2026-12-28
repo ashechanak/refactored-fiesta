@@ -1,5 +1,11 @@
 # Aptilore verification | 28 December 2026
 
+## Production release 034 · 29 December 2026
+
+Before publishing 96ae514, a fresh encrypted backup passed checksum and isolated restore checks with 53 additional files, including 30 verified SQLite copies. Migration 034 ran on a separate in-memory copy. Per-row comparisons confirmed all prior values were preserved. The empty request table and both indexes were present and foreign keys and SQLite integrity passed. The memory-only backup key was revoked and rechecked, and the CLI signed out.
+
+The successful deployment logged live database verification, a daily recovery point and a verified pre-upgrade snapshot for 034. Both HTTPS hosts passed home, registration and student sign-in checks with path-preserving www redirects. The seven changed browser files matched the tested release byte for byte from both hosts. The health check passed and signed-out profile requests returned 401. The authenticated workflow used fictional accounts locally only.
+
 ## Student profile requests · 034 · local
 
 All 107 Node tests passed. Chrome opened My profile from the header initials and sidebar name, submitted a photo, name, sign-in email and contact email, verified the old name while pending, approved as owner, signed in with the new email and original password, and verified the updated welcome, profile, decision and ID portrait. Profile, edit and review dialogs fit at 320 CSS pixels. The production build passed.
