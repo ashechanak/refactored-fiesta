@@ -1,4 +1,4 @@
-# Working on VEDZORA AI
+# Working on Aptilore
 
 Use Node.js 24.x, version 24.15 or newer. Start with the Phase 1 workflows in README.md and the status table in FEATURES.md. Keep the working database and user credentials out of source control. Develop with fictional records.
 

@@ -1,4 +1,4 @@
-# Hosting VEDZORA Academy
+# Hosting Aptilore
 
 One Node 24 container serves the public website, admissions, staff administration and family portals. SQLite uses a persistent volume. Railway provides the public HTTPS endpoint on Railway deployments. The self-hosted Compose deployment uses Caddy. Academy branches share the application and enrolled students can belong to several batches.
 

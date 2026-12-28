@@ -5,7 +5,7 @@ As of 28 December 2026 the additional approved limit is ₹0. No additional spen
 | Service | Provider | Request | Status | Estimated / incurred here | Limit | Cycle, renewal and cancellation | Exposure |
 |---|---|---|---|---|---|---|---|
 | Existing domain | Namecheap | Pre-existing | COMPLETED | Owner purchase, receipt kept private | ₹0 additional | Annual, exact renewal, auto-renewal and cancellation unverified | Renewal, taxes and currency charges may vary |
-| Existing hosting and volume | Railway | None | DEFERRED | Unverified / no deployment | ₹0 additional | Plan, trial, billing cycle, cancellation and renewal unverified | Metered infrastructure, builds, storage and traffic must be checked |
+| Existing hosting and volume | Railway | None | NOT REQUESTED | Existing no-invoice trial checked, ₹0 additional authorised | ₹0 additional | Trial limits and transition must be checked before each subsequent operation | Metered usage counts against trial allowances. No paid backup or upgrade approved |
 | Local implementation | Local | None | COMPLETED | ₹0 / ₹0 | ₹0 | No renewal or subscription | No hosted resources |
 | Other services | None | None | NOT REQUESTED | ₹0 / ₹0 | ₹0 | None | Do not activate |
 

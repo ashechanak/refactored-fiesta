@@ -1,10 +1,10 @@
-# VEDZORA AI product requirements
+# Aptilore product requirements
 
 Release 0.2 also includes the public website, guardian-submitted applications, role-specific portals, batch-scoped online academic work, private results and automatic backups. The current installation is local. Public hosting, domain registration and paid services require a separate owner decision.
 
 ## Phase 1
 
-VEDZORA Academy needs one workspace for admissions, enrolment, classes, attendance and tuition fees. Staff use the owner or authorised staff account, and families use separate student and parent accounts. The default timezone is Asia/Kolkata and fees are recorded in INR.
+Aptilore needs one workspace for admissions, enrolment, classes, attendance and tuition fees. Staff use the owner or authorised staff account, and families use separate student and parent accounts. The default timezone is Asia/Kolkata and fees are recorded in INR.
 
 | Workflow | Acceptance criteria |
 | --- | --- |

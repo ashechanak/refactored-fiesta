@@ -1,3 +1,7 @@
+# Aptilore · 28 December 2026
+
+Rebranded public pages, learning workspace, PWA, calendar and downloads. Reworked mobile and desktop course discovery, sharing, favicon and sign-in. Added display compatibility for saved content, host redirects for the eventual switch, private indexing headers, recovery checks and automated release tests. No schema change.
+
 # Change history
 
 ## 0.2.0 · 9 December 2026

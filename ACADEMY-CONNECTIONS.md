@@ -1,4 +1,6 @@
-# VEDZORA public social links and optional sign-up
+# Aptilore public social links and optional sign-up
+
+For the domain switch see [LAUNCH.md](LAUNCH.md). The callback addresses below describe the original service origin.
 
 ## Public links
 

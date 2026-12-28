@@ -1,10 +1,10 @@
-# VEDZORA production on Railway
+# Aptilore production on Railway
 
 The service `refactored-fiesta` in `patient-reverence` deploys the GitHub branch `ashechanak/refactored-fiesta@master`. Railway builds the Dockerfile and starts `scripts/railway-start.mjs`. The startup script verifies the volume and backs up SQLite before pending migrations.
 
 ## Deploy application code
 
-Push a tested change to `master`. Railway's GitHub integration deploys the application. After deployment, check the commit on the active service, the volume mount in startup logs and the [health endpoint](https://refactored-fiesta-production-74e294ab.up.railway.app/health).
+Check the [release gates](../LAUNCH.md) and the owner’s spending limit first. Push a tested change to `master`. Railway's GitHub integration deploys the application. After deployment, check the commit on the active service, the volume mount in startup logs and the [health endpoint](https://refactored-fiesta-production-74e294ab.up.railway.app/health).
 
 ## Change infrastructure
 

@@ -1,6 +1,6 @@
 # Architecture
 
-VEDZORA runs as a single Node.js process with an HTTP layer, a transactional SQLite store and a browser application. The service binds to loopback by default. The browser sends JSON to same-origin endpoints and renders data per authenticated role.
+Aptilore runs as a single Node.js process with an HTTP layer, a transactional SQLite store and a browser application. The service binds to loopback by default. The browser sends JSON to same-origin endpoints and renders data per authenticated role.
 
 - `server.mjs` serves the allowlisted browser assets and API and handles session, permission and request checks.
 - `src/core.mjs` contains the reference data, admissions, timetable, attendance, fee and scoped-read logic.

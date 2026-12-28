@@ -1,3 +1,5 @@
+For the existing Aptilore instance start with [LAUNCH.md](LAUNCH.md). The following instructions also cover optional separate local installations.
+
 # Deployment and service configuration
 
 For a future public release use the [production deployment guide](deploy/PRODUCTION.md) and `compose.production.yaml`. The default Compose definition below is for local development. The live local service stays on loopback.

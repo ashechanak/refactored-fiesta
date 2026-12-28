@@ -1,10 +1,10 @@
-# refactored-fiesta
+# Aptilore
 
-## VEDZORA Academy
+Read [current release status](PROJECT_STATUS.md), [launch and recovery](LAUNCH.md) and [financial rules](AGENTS.md) first. The target domain is aptilore.com.
 
-VEDZORA Academy has a public course catalogue and online admission form connected to a private institute-management application. Staff manage admissions, batches, attendance, fees and learning activities. Students take timed examinations and submit assignments. Parents see linked students’ work and results.
+Aptilore has a public course catalogue and online admission form connected to a private institute-management application. Staff manage admissions, batches, attendance, fees and learning activities. Students take timed examinations and submit assignments. Parents see linked students’ work and results.
 
-## Transformation review branch
+## Earlier release history
 
 See [the transformation checklist](TRANSFORMATION.md) for the local preview, website editor, learning tools, release status and the Railway review procedure. [Verification and security findings](REVIEW-TESTS.md) cover the tested workflows and remaining checks.
 
@@ -18,7 +18,7 @@ Use **Upload syllabus document** to import a text-based PDF, Word DOC or DOCX up
 
 ## Owner sign-in
 
-Open [the academy homepage](http://127.0.0.1:3000/) and select **Educator login** at the top right. In the local fictional academy choose **Educator** under **Fictional demo academy**. Alternatively enter `owner@vedzora.example` and `VedzoraDemo!2026`, then choose **Sign in**. The **Command centre** is the owner dashboard. [Direct Educator login](http://127.0.0.1:3000/login/owner)
+Open [the academy homepage](http://127.0.0.1:3000/) and select **Educator login** at the top right. In the local fictional academy choose **Educator** under **Fictional demo academy**. Then choose **Sign in**. The **Command centre** is the owner dashboard. [Direct Educator login](http://127.0.0.1:3000/login/owner)
 
 For a private academy with your own email and password, open PowerShell in the extracted project directory and run the following launcher. It prompts for your credentials on first use, uses a separate database, and starts your private site on port 3001. Run it again to reopen your academy.
 
@@ -42,14 +42,14 @@ Extract the source archive and open PowerShell in the folder containing `server.
 
 ```powershell
 node --version
-npm ci --omit=dev --ignore-scripts
+npm ci --ignore-scripts
 node scripts/bootstrap.mjs demo
 node server.mjs
 ```
 
-Open [the local workspace](http://127.0.0.1:3000/portal) or use the role-specific login links on the homepage. Restricted staff can sign in via Administrator login as `accounts@vedzora.example` or `reception@vedzora.example` using the demo password. The demo administrator is `admin@vedzora.example`.
+Open [the local workspace](http://127.0.0.1:3000/portal) or use the role-specific login links on the homepage. Use the local fictional role buttons to test administrator, reception and accounts access.
 
-Run bootstrap once per new database. On subsequent starts, run only `node server.mjs`. In the working project created during development, the demo database is already initialised. Press Ctrl+C to stop the server. Records persist in `data/vedzora.sqlite`.
+Run bootstrap once per new database. On subsequent starts, run only `node server.mjs`. Press Ctrl+C to stop the server. Records persist in `data/vedzora.sqlite`.
 
 ## Try an end-to-end workflow
 
