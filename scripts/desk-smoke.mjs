@@ -24,12 +24,29 @@ export async function deskSmoke({store:s,fixtureOwner:a,fixtureStudent,fixtureBa
   await wait('!!document.querySelector(".student-welcome")');
   await click('[data-action="theme"]');
   await wait('!!document.querySelector(".jy-quick") && !document.querySelector(".student-welcome").getAnimations({subtree:true}).length');
-  for(const [width,height] of [[1600,1100],[820,1060],[390,844],[320,740]]){
+  assert.equal(await evaluate('document.querySelectorAll(".week-picker button").length'),7);
+  assert.ok(await evaluate('document.querySelector(".week").innerText.includes("Light and lenses")'));
+  await click('[data-weekday="1"] strong');
+  assert.ok(await evaluate('document.querySelector(".week").innerText.includes("Refraction") && !document.querySelector(".week").innerText.includes("Light and lenses")'));
+  await click('#lessons-1 [data-action=desk-day]');
+  await wait('document.querySelector("#dc-routine")?.innerText.includes("Refraction")');
+  assert.equal(await evaluate('document.querySelector("[data-desk=date]").value'),addDays(day,1));
+  await click('[data-action=desk-today]');
+  await wait('document.querySelector("[data-desk=mode]")?.value==="week"');
+  await evaluate('location.hash="portal"');
+  await wait('!!document.querySelector(".week-picker")');
+  await click('[data-weekday="0"]');
+  await evaluate('window.scrollTo(0,0)');
+  for(const [width,height] of [[1600,1100],[820,1060],[768,1024],[390,844],[320,740]]){
     await size(width,height);
-    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'Student home width '+width);
+    const overflow=await evaluate('[...document.querySelectorAll("main,main>*:not(.student-welcome),.hero-copy,.topbar")].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>[el.className,el.scrollWidth,el.clientWidth])');
+    assert.deepEqual(overflow,[],'Student home width '+width+' '+JSON.stringify(overflow));
+    assert.ok(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),'Student home width '+width);
     await screenshot('home-'+width);
   }
   await click('[data-action="theme"]');
+  await size(1600,1050);
+  await screenshot('home-light-1600');
   await size(390,844);
   await screenshot('home-light-390');
   await evaluate('document.querySelector(".jy-quick").scrollIntoView({block:"center"})');
@@ -40,6 +57,17 @@ export async function deskSmoke({store:s,fixtureOwner:a,fixtureStudent,fixtureBa
   await evaluate(`{const q=document.querySelector('#modal [name=findRecord]');q.value='Ray diagrams';q.dispatchEvent(new Event('input'))}`);
   await wait('document.querySelector("[data-hits]")?.innerText.includes("Ray diagrams")');
   await click('#modal [data-action=close]');
+  const courseId=await evaluate('document.querySelector(".home-courses button:last-child").dataset.id');
+  await click('.home-courses button:last-child');
+  await wait('document.querySelector(".jy-subject[open]")?.id==='+JSON.stringify('jy-'+courseId));
+  await evaluate('location.hash="portal"');
+  await wait('!!document.querySelector(".jy-quick")');
+  for(const page of ['materials','homework','practice','questions']){
+    await click('.jy-quick [href="#'+page+'"]');
+    await wait('document.querySelector("main")?.dataset.section==='+JSON.stringify(page));
+    await evaluate('location.hash="portal"');
+    await wait('!!document.querySelector(".jy-quick")');
+  }
   await click('.mobile-bottom [href="#subjects"]');
   await wait('!!document.querySelector(".jy-subject")');
   await screenshot('subjects-390');

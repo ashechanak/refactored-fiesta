@@ -1,4 +1,4 @@
-import {journey} from './journey.js';
+import {journey,welcome} from './journey.js';
 import {deskPages,overviewStrip,sideExtras} from './desk.js';
 import {registerPanel,portrait,photoPath} from './academics.js';
 import { brand, button, cap, currency, dt, empty, esc, field, heroArt, icon, initials, linkButton, monthLabel, number, options, person, shortTime, status, table } from './ui.js';
@@ -85,7 +85,7 @@ export function shell(state, content) {
     return `<details class="desk-nav" ${expanded?'open':''}><summary>${group}${icon('down',14)}</summary>${links}${sideExtras(group)}</details>`;
   };
   return `<div class="layout${student?' learner-layout':''}">
-    <aside class="sidebar" id="sidebar"><a href="#${home}" class="portal-home" aria-label="Aptilore home">${brand(institute)}</a>
+    <aside class="sidebar" id="sidebar"><a href="#${home}" class="portal-home" aria-label="Aptilore home">${brand(institute,student?'Student portal':undefined)}</a>
       <a href="#${home}" class="academy portal-home" aria-label="Institute home"><span class="academy-icon">${icon('school', 19)}</span><div><strong>${esc(institute.name)}</strong><small>${esc(roleLabel(user.role))}</small></div></a>
       <nav aria-label="Main navigation">${pages.filter(row => !row[4]).map(navigate).join('')}${groups.map(groupNav).join('')}</nav>
       <div class="sidebar-bottom">${session.demo ? '<div class="environment"><i></i> Demo workspace</div>' : ''}<div class="profile">
@@ -385,12 +385,13 @@ export function portalView(state, data) {
   const childControl = data.children.length > 1 ? `<label class="month-control"><span class="sr-only">Student</span><select data-change="child">${options(data.children, selected.id)}</select></label>` : '';
   if (!selected) return `${heading('Learning portal', 'Your institute manages account links.')}<section class="panel">${empty('No student profile is linked to this account.', 'users')}</section>`;
   const student = state.session.user.role === 'student';
-  const title = student ? `Welcome, <bdi>${esc(selected.name)}</bdi>!` : esc(selected.name);
+  const controls = student ? `<small class="home-clock">Institute time <time data-clock></time></small>
+    <button type="button" data-action="desk-search" class="jy-search">${icon('search',17)} Search</button>` : '';
   const due = selected.invoices.reduce((sum, row) => sum + row.amount_paise - row.paid_paise - row.credit_paise, 0);
-  return `${heading(state.session.user.role === 'parent' ? 'Family portal' : 'Learning portal', 'Your classes, attendance and fee history.', childControl)}
-  <section class="hero portal-hero${student ? ' student-welcome' : ''}"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name||'General account')} · ${esc(selected.batches||'Awaiting batch assignment')}</span><h2>${title}</h2>
-    ${student?'<p>Every day is a chance to discover something new.</p><strong class="jy-streak">'+icon('fire',18)+' '+(data.insights?.streak||0)+'-day learning streak</strong>':'<p>'+esc(state.session.institute.name)+'</p>'}${button('Student ID card','family-id',{id:selected.id})}</div>${heroArt()}</section>
-  ${student?journey(data,selected):overviewStrip(data,selected)}<!--account-controls-->${coursePanel(selected,data.insights,state.session.user.role)}
+  return `${heading(state.session.user.role === 'parent' ? 'Family portal' : 'Learning portal', student?'':'Your classes, attendance and fee history.', childControl+controls)}
+  ${student?welcome(data,selected):`<section class="hero portal-hero"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name||'General account')} · ${esc(selected.batches||'Awaiting batch assignment')}</span><h2>${esc(selected.name)}</h2>
+    <p>${esc(state.session.institute.name)}</p>${button('Student ID card','family-id',{id:selected.id})}</div>${heroArt()}</section>`}
+  ${student?journey(data,selected):overviewStrip(data,selected)}${coursePanel(selected,data.insights,state.session.user.role)}<!--account-controls-->
   ${registerPanel(state,selected)}${familyView(data.insights,selected,state.session.user.role)}
   <div class="summary-strip"><div><small>Upcoming classes</small><strong>${selected.schedule.filter(row => row.status === 'scheduled').length}</strong></div><div><small>Recent attendance</small><strong>${selected.rate === null ? '—' : selected.rate + '%'}</strong></div><div><small>Outstanding fees</small><strong>${currency(due)}</strong></div></div>
   <div class="dashboard-grid"><section id="class-routine" tabindex="-1" class="panel">${subhead('Class routine', 'Next 30 days')}

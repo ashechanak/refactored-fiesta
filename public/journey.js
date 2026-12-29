@@ -1,4 +1,4 @@
-import {button,esc as e,icon,field} from './ui.js';
+import {button,esc as e,icon,field,shortTime} from './ui.js';
 import {itemActions} from './learning.js';
 
 const line=(...xs)=>xs.filter(Boolean).map(e).join(' · ');
@@ -9,41 +9,157 @@ const average=rows=>pct(rows.reduce((s,x)=>s+x.score,0),rows.reduce((s,x)=>s+x.m
 const track=(v,label)=>`<progress aria-label="${e(label)}" value="${v??0}" max="100"></progress>`;
 const nav=(to,title,symbol)=>`<a href="#${to}">${icon(symbol,21)}<span>${e(title)}</span></a>`;
 const symbol=s=>/math/i.test(s)?'grid':/chem/i.test(s)?'beaker':/physics|science/i.test(s)?'atom':'book';
-const stats=rows=>`<div class="jy-stats">${rows.map(([page,label,value,symbol,color])=>
-  `<a class="jy-${color}" href="#${page}">${icon(symbol,21)}<span>${e(label)}</span><strong>${e(value)}</strong></a>`).join('')}</div>`;
+// Decorative flight scene. Keep all student information in the accessible text alongside it.
+const flight = `<svg class="flight" viewBox="0 0 720 260" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="hull" x2="1" y2=".3"><stop stop-color="#abcfff"/><stop offset=".27" stop-color="#fff"/><stop offset=".6" stop-color="#fffdf5"/><stop offset="1" stop-color="#89abfa"/></linearGradient>
+    <linearGradient id="fin"><stop stop-color="#ffbb61"/><stop offset=".38" stop-color="#ff8054"/><stop offset="1" stop-color="#e63e58"/></linearGradient>
+    <linearGradient id="moon" x2=".5" y2="1"><stop stop-color="#ffe5a4"/><stop offset=".45" stop-color="#ffb54a"/><stop offset="1" stop-color="#f26562"/></linearGradient>
+    <linearGradient id="port" x1="0" x2=".8" y2="1"><stop stop-color="#112057"/><stop offset=".6" stop-color="#1959a5"/><stop offset="1" stop-color="#56e1ff"/></linearGradient>
+    <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#a3cfff"/><stop offset="1" stop-color="#656cda"/></linearGradient>
+    <path id="glint" d="M0-10Q1-2 9 0Q1 1 0 10Q-1 1-9 0Q-1-2 0-10"/>
+  </defs>
+  <path d="M0 200Q60 62 195 104T490 97Q689-12 776 32" fill="none" stroke="#bdd5ff" stroke-dasharray="4 8" opacity=".58"/>
+  <g fill="#fff9d5">
+    <circle cx="160" cy="160" r="2"/><circle cx="315" cy="25" r="1.5"/><circle cx="370" cy="130" r="2"/><circle cx="608" cy="39" r="2"/><circle cx="571" cy="98" r="1.8"/><circle cx="262" cy="186" r="2"/><circle cx="220" cy="34" r="2"/><circle cx="681" cy="66" r="1.5"/><circle cx="410" cy="49" r="1.6"/><circle cx="529" cy="195" r="2"/>
+    <g class="flight-stars"><use href="#glint" x="190" y="71"/><use href="#glint" x="335" y="166"/><use href="#glint" x="575" y="164"/><use href="#glint" x="664" y="33"/>
+      <g fill="#ffd679"><use href="#glint" transform="translate(373 64) scale(1.45)"/><use href="#glint" transform="translate(610 110) scale(1.2)"/><use href="#glint" transform="translate(238 141) scale(.65)"/></g>
+    </g>
+  </g>
+  <g transform="translate(286 89) rotate(-24)">
+    <g class="flight-planet">
+      <ellipse rx="66" ry="11" fill="none" stroke="#ffcb90" stroke-width="5"/>
+      <circle r="36" fill="url(#moon)"/>
+      <path d="M-31-18Q0-7 31-18Q6-27-31-18M-32 16Q-7 24 32 16Q7 33-32 16" fill="#ffeb99" opacity=".48"/>
+      <path d="M-66 0A66 11 0 0 0 66 0" fill="none" stroke="#ffedc4" stroke-width="5"/>
+    </g>
+  </g>
+  <circle cx="658" cy="159" r="21" fill="url(#mist)"/><path d="M642 146q29 5 32 26a21 21 0 0 1-32-26" fill="#5861d8" opacity=".65"/>
+  <path fill="#4d69cc" d="M215 260q25-29 53-26q10-33 52-28q34-39 83-15q55-42 97 12q40-12 56 16q22-42 65-25q35-30 58-15q12-30 51-34v115Z"/>
+  <path fill="url(#mist)" d="M100 260Q152 231 206 248Q241 224 294 231Q338 184 378 201Q420 171 454 203Q503 186 532 231Q557 217 581 230Q605 190 650 210Q675 176 721 190V260Z"/>
+  <path fill="#d6efff" d="M239 260Q265 228 313 240Q315 208 358 211Q352 185 386 181L437 152L450 164L421 199Q458 200 461 224Q506 219 522 260Z"/>
+  <path fill="#fffdf6" d="M332 260q-6-24 35-24q-15-23 19-26q-3-21 19-28l30-24l9 9l-37 44q35 1 34 23q42-3 46 26Z"/>
+  <path d="M468 260Q496 233 544 250Q574 222 626 242Q648 209 691 223Q699 207 721 207V260Z" fill="#badcff"/>
+  <circle class="flight-halo" cx="487" cy="113" r="97" fill="#8acaff" opacity=".09"/>
+  <g transform="translate(487 113) rotate(42) scale(.94)">
+    <g class="flight-rocket">
+      <path d="M-16 64Q-25 89 0 129Q23 90 16 64" fill="#ff8040"/><path d="M-10 64Q-16 92 0 114Q15 90 10 64" fill="#ffd44e"/><path d="M-6 63L0 98L7 63" fill="#fff8c1"/>
+      <path d="M-19 50L-22 70Q0 78 22 70L19 50Z" fill="#152f6e"/><path d="M-21 65Q0 72 21 65" stroke="#5782c5" stroke-width="4" fill="none"/>
+      <path d="M-26 2Q-67 21-54 79L-19 48H19L54 79Q67 21 26 2" fill="url(#fin)"/>
+      <path d="M0-98C-41-67-43 11-25 54Q0 63 25 54C43 11 41-67 0-98" fill="url(#hull)"/>
+      <path d="M0-98Q-18-83-26-55Q0-45 26-55Q17-84 0-98M-28 45Q0 53 28 45L25 55Q0 63-25 55" fill="url(#fin)"/>
+      <path d="M-26-44Q-32-26-31-7" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="3"/>
+      <circle cy="-15" r="23" fill="#aec4ec"/><circle cy="-17" r="22" fill="#284489"/><circle cy="-17" r="17" fill="url(#port)"/>
+      <path d="M-12-16Q-12-27-2-29" stroke="#bafaff" fill="none" stroke-width="4" stroke-linecap="round"/>
+      <path d="M0 18Q-14 37 0 84Q14 37 0 18" fill="url(#fin)"/>
+    </g>
+  </g>
+</svg>`;
+
+export function welcome(data,student){
+  const streak=data.insights?.streak;
+  return `<section class="hero portal-hero student-welcome"><div class="hero-copy">
+    <span class="eyebrow"><i></i><span>${line(student.class_name,student.batches)||'Student portal'}</span></span>
+    <h2>Welcome, <bdi>${e(student.name)}</bdi>!</h2>
+    ${streak?`<p class="flight-streak">${icon('fire',18)} ${e(streak)}-day learning streak</p>`:'<p>What would you like to explore today?</p>'}
+    <div class="flight-links"><a class="button" href="#my-classroom">My Classroom ${icon('arrow',17)}</a>
+      ${button('Student ID card','family-id',{id:student.id})}</div></div>${flight}</section>`;
+}
+
+const sketches = {
+  materials: `<g transform="rotate(-12 38 38)">
+    <rect x="13" y="15" width="49" height="53" rx="6" fill="#5231ac"/>
+    <rect x="16" y="51" width="45" height="14" rx="5" fill="#fff"/><path d="M22 60H60" stroke="#cbb2ff" stroke-width="2"/>
+    <path d="M13 58V17Q13 10 20 10H62V54H20Q15 54 13 58" fill="#9665fa"/>
+    <path d="M20 10V54" stroke="#7143da" stroke-width="4"/>
+    <path d="M29 22H53M29 29H44" stroke="white" stroke-width="3.5" stroke-linecap="round"/><path d="M45 51H55V69L50 64L45 69" fill="#ffae43"/></g>`,
+  homework: `<g transform="rotate(9 38 38)"><rect x="12" y="10" width="50" height="59" rx="7" fill="#138677"/>
+    <rect x="12" y="8" width="50" height="57" rx="7" fill="#29bea8"/><rect x="17" y="13" width="40" height="47" rx="3" fill="white"/>
+    <path d="M26 18V9H32A5 5 0 0 1 42 9H48V18" fill="#155064"/><path d="M35 10H39" stroke="white" stroke-width="3"/>
+    <path d="M23 28L26 31L31 25M23 39L26 42L31 36M23 50L26 53L31 47" fill="none" stroke="#14af87" stroke-width="3"/>
+    <path d="M35 29H51M35 40H50M35 51H44" stroke="#aac9da" stroke-width="3"/></g>
+    <g transform="translate(66 27) rotate(35)"><rect x="-5" width="10" height="34" fill="#ffbe49"/><path d="M-5 34L0 44L5 34" fill="#8f4126"/><path d="M-5 5H5" stroke="#ef6b42" stroke-width="10"/></g>`,
+  practice: `<circle cx="35" cy="42" r="29" fill="#cf4232"/><circle cx="35" cy="39" r="29" fill="#ff754e"/>
+    <circle cx="35" cy="39" r="23" fill="white"/><circle cx="35" cy="39" r="17" fill="#ff754e"/><circle cx="35" cy="39" r="11" fill="white"/><circle cx="35" cy="39" r="5" fill="#ff754e"/>
+    <path d="M35 39L62 12" stroke="#343965" stroke-width="4" stroke-linecap="round"/><path d="M54 20V10L65 0V11H76L65 22Z" fill="#ffac20"/>`,
+  questions: `<path d="M49 26Q71 26 71 46Q71 56 64 61L66 71L52 65Q27 67 27 46Z" fill="#1e5ac2"/>
+    <path d="M30 7C-1 7-4 37 12 48L9 60L25 53C61 58 67 7 30 7" fill="#448cff"/>
+    <path d="M23 23C23 14 40 13 40 23C40 30 31 28 31 35" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/><circle cx="31" cy="43" r="3" fill="#fff"/>
+    <path d="M59 4Q60 12 68 13Q60 14 59 22Q58 14 50 13Q58 12 59 4" fill="#ffbc38"/>`
+};
+function shortcuts(i){
+  const due=i.pending.length+i.overdue.length;
+  return `<nav aria-label="Study shortcuts" class="jy-quick">${[
+    ['materials','Study notes','Read & review'],['homework','Assignments',due?due+' to do':'View work'],
+    ['practice','Practice','Build skills'],['questions','Ask a teacher','Get help']
+  ].map(([to,label,description])=>`<a href="#${to}"><span><strong>${label}</strong><small>${description} ${icon('arrow',14)}</small></span>
+    <svg viewBox="0 0 76 76" aria-hidden="true">${sketches[to]}</svg></a>`).join('')}</nav>`;
+}
+
+function week(day,schedule){
+  // Use calendar dates from the institute, independent of the browser's time zone.
+  const days=Array.from({length:7},(_,n)=>{
+    const date=new Date(day+'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate()+n);
+    const iso=date.toISOString().slice(0,10);
+    const classes=schedule.filter(row=>row.date===iso&&row.status==='scheduled');
+    const format=options=>date.toLocaleDateString('en-GB',{timeZone:'UTC',...options});
+    return {classes,weekday:format({weekday:'short'}),date:date.getUTCDate(),label:format({weekday:'long',day:'numeric',month:'long'})};
+  });
+  return `<section class="jy-card week"><div class="jy-between"><h2>My week</h2><a href="#routine">Timetable ${icon('right',14)}</a></div>
+    <div class="week-picker">${days.map(({classes,weekday,date,label},n)=>`<button type="button" data-weekday="${n}" aria-pressed="${n===0}" aria-controls="lessons-${n}"
+      aria-label="${n?'':'Today, '}${label}, ${classes.length} scheduled" class="${classes.length?'has-class':''}">${n?weekday:'Today'}<strong>${date}</strong></button>`).join('')}</div>
+    <div aria-live="polite">${days.map(({classes,label},n)=>`<div id="lessons-${n}" ${n?'hidden':''}><span class="sr-only">${label}</span>${classes.map(r=>
+      `<button class="jy-row" type="button" data-action="desk-day" data-id="${e(r.date)}"><i>${icon('school',23)}</i><span><strong>${line(r.subject||r.batch,r.label)||'Class'}</strong>
+      <small>${line(shortTime(r.starts)+' – '+shortTime(r.ends),r.room)}</small></span>${icon('right',17)}</button>`).join('')||
+      `<a class="jy-row week-free" href="#discovery"><i>${icon('beaker',24)}</i><div><strong>No classes scheduled</strong><small>Try an experiment in Discovery Lab</small></div>${icon('right',17)}</a>`}</div>`).join('')}</div>
+  </section>`;
+}
+
+export function bindWeek(){
+  const picker=document.querySelector('.week-picker');
+  if(!picker)return;
+  picker.addEventListener('click',event=>{
+    const day=event.target.closest('[data-weekday]');
+    if(!day)return;
+    for(const item of picker.children){
+      item.setAttribute('aria-pressed',String(item===day));
+      document.getElementById(item.getAttribute('aria-controls')).hidden=item!==day;
+    }
+  });
+}
+
+function subjectList(student,i){
+  return `<section class="jy-card home-courses"><div class="jy-between"><h2>My subjects</h2><a href="#subjects">View all ${icon('right',14)}</a></div>
+    ${student.courses.slice(0,4).map((x,j)=>{
+      const value=i.batchesCovered[x.id];
+      const detail=line(x.name!==name(x)&&x.name,x.teacher);
+      return `<button type="button" class="jy-row jy-color-${j%5}" data-action="desk-course" data-id="${e(x.id)}">
+        <i>${icon(symbol(name(x)),25)}</i><span><strong>${e(name(x))}</strong>
+        <small>${detail||'Open subject'}</small>
+        ${value==null?'':track(value,name(x)+' syllabus')}</span>
+        ${value==null?'':`<b>${display(value)}</b>`}${icon('right',18)}</button>`;
+    }).join('')||`<a class="jy-row" href="#books"><i>${icon('book',22)}</i><div><strong>Explore the library</strong><small>Your subjects will appear here once you’re enrolled.</small></div>${icon('right',17)}</a>`}
+  </section>`;
+}
 
 export function journey(data,student){
   const i=data.insights;if(!i)return '';
-  const coverage=Object.values(i.batchesCovered),progress=i.courseProgress||{};
-  const covered=coverage.length?Math.round(coverage.reduce((a,b)=>a+b,0)/coverage.length):null;
-  const coming=student.schedule.filter(r=>r.status==='scheduled'&&i.next&&(r.date+r.starts>=i.next.date+i.next.starts)).slice(0,3);
-  const current=i.material,p=progress[current?.batch_id];
-  const courses=student.courses.map((x,j)=>{
-    const value=i.batchesCovered[x.id];
-    return `<a class="jy-row jy-color-${j%5}" href="#subjects"><div><div class="jy-between"><strong>${e(name(x))}</strong>
-      <span>${value==null?'Coverage pending':display(value)}</span></div>${value!=null?track(value,name(x)):''}</div></a>`;
-  }).join('');
+  const current=i.material,p=i.courseProgress?.[current?.batch_id];
+  const score=average(i.results);
   return `<div class="jy-overview">
-    ${stats([['subjects','Enrolled subjects',new Set(student.courses.map(name)).size,'book','blue'],
-      ['presence','Attendance',display(student.rate),'check','green'],['subjects','Syllabus progress',display(covered),'layers','gold'],
-      ['insight','Average test score',display(average(i.results)),'report','violet']])}
-    <div class="jy-between jy-short"><button type="button" data-action="desk-search" class="jy-search">${icon('search',17)} Search</button><small>Local time <time data-clock></time></small><a href="#my-classroom">${icon('school',18)} My Classroom</a><a href="#homework">${i.pending.length+i.overdue.length} pending assignments ${icon('right',16)}</a></div>
-    <div class="jy-columns"><section class="jy-card"><div class="jy-between"><h2>Upcoming classes</h2><a href="#routine">Timetable</a></div>
-      ${coming.map(r=>`<a class="jy-row" href="#my-classroom"><i>${icon('video',20)}</i><div><strong>${line(name(r),r.label)}</strong>
-       <small>${r.date===i.day?'Today':e(r.date)} · ${line(r.starts)} – ${e(r.ends)} · ${e(r.batch)}</small></div>${icon('right',16)}</a>`).join('')||'<p>No upcoming classes scheduled.</p>'}
-    </section><section class="jy-card"><div class="jy-between"><h2>My learning progress</h2><a href="#subjects">Subjects</a></div>${courses||'<p>Your subjects will appear after enrolment.</p>'}</section></div>
-    <section class="jy-card"><h2>Continue learning</h2>
-      ${current?`<div class="jy-row"><i>${icon('book',24)}</i><div><strong>${line(current.batch,current.title)}</strong>
+    ${shortcuts(i)}
+    <div class="jy-columns">${week(i.day,student.schedule)}${subjectList(student,i)}</div>
+    ${current?`<section class="jy-card home-reading"><h2>Continue learning</h2>
+      <div class="jy-row"><i>${icon('book',24)}</i><div><strong>${line(current.batch,current.title)}</strong>
         ${p?track(pct(p.complete,p.total),current.title)+'<small>'+p.complete+' of '+p.total+' materials completed</small>':''}</div>
-        ${button('Resume','family-read',{id:current.id,symbol:'play'})}</div>`:`<a href="#materials" class="jy-row"><i>${icon('book',22)}</i><div>Open your study materials<small>Return here to resume your most recent reading.</small></div>${icon('right',18)}</a>`}
+        ${button('Resume','family-read',{id:current.id,symbol:'play'})}</div>
+    </section>`:''}
+    <section class="jy-card home-more"><div class="jy-between"><h2>Explore more</h2>
+      <a href="#insight">${line(student.rate!=null&&display(student.rate)+' attendance',score!=null&&display(score)+' average','My progress')} ${icon('right',14)}</a></div>
+      <div class="home-tools">${nav('live','Live classes','video')}${nav('recordings','Recordings','play')}${nav('discovery','Discovery Lab','beaker')}${nav('exams','Tests','attendance')}
+        ${nav('recall','Flashcards','layers')}${button('AI Guru','desk-mentor',{symbol:'spark'})}${nav('scholar','Study planner','clock')}${nav('presence','Attendance','check')}</div>
     </section>
-    <section class="jy-card"><h2>Quick access</h2><div class="jy-quick">
-    ${nav('live','Live classes','video')}${nav('recordings','Recordings','play')}${nav('materials','Study notes','book')}${nav('exams','Tests','attendance')}
-    ${nav('routine','Timetable','calendar')}${nav('questions','Ask teacher','chat')}${button('AI Guru','desk-mentor',{symbol:'spark'})}${nav('insight','Progress','report')}</div></section>
-    <details class="jy-card"><summary>Learning tools</summary><div class="jy-tools">
-    ${[['passport','AI Guru','Ask your configured tutor for guidance','spark'],['discovery','Discovery Lab','Experiment with interactive models','beaker'],
-      ['insight','Insight','Track scores and find topics to revisit','report'],['recall','Recall','Review your private flashcards','layers'],['scholar','Scholar','Plan and track your study time','clock']]
-      .map(([to,label,copy,s])=>`<a class="jy-row" href="#${to}"><i>${icon(s,26)}</i><div><strong>Aptilore ${label}</strong><small>${copy}</small></div>${icon('right',17)}</a>`).join('')}</div></details>
   </div>`;
 }
 function guides(x){

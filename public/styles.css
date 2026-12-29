@@ -558,44 +558,17 @@ dialog::backdrop { background: #14203c7d; }
 .student-welcome .hero-copy { max-width: 62%; }
 .student-welcome h2 { font-size: clamp(1.85rem, 3.6vw, 3rem); line-height: 1.12; text-wrap: balance; }
 .student-welcome h2 bdi { color: #ffde9e; }
-.student-welcome .hero-art { opacity: 1; }
-.student-welcome .star:is(.star-a,.star-b,.star-c) {
-  width: 14px; height: 14px;
-  clip-path: polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);
+.student-welcome :is(.flight-rocket,.flight-planet,.flight-halo,.flight-stars){transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion:no-preference){
+  .welcome-arrival h2{animation:welcome-rise .6s ease-out backwards}
+  .welcome-arrival .flight-rocket{animation:welcome-emblem 1.05s cubic-bezier(.2,.8,.25,1) backwards}
+  .welcome-arrival :is(.flight-planet,.flight-halo){animation:welcome-halo .85s .1s ease-out backwards}
+  .welcome-arrival .flight-stars{animation:welcome-star .65s .16s ease-out backwards}
 }
-.student-welcome .star-b { width: 10px; height: 10px; }
-@media (max-width: 760px) {
-  .student-welcome .hero-copy { max-width: 68%; }
-  .student-welcome .hero-art { width: 60%; }
-  .student-welcome .orbit-mark { width: 54px; height: 54px; border-radius: 14px; }
-  .student-welcome .orbit-mark span { inset: 6px; border-radius: 10px; }
-  .student-welcome .orbit-line { width: 86px; height: 86px; }
-  .student-welcome .orbit { opacity: .55; }
-}
-@media screen and (prefers-reduced-motion: no-preference) {
-  .welcome-arrival h2 { animation: welcome-rise .6s cubic-bezier(.2,.8,.2,1) backwards; }
-  .welcome-arrival .orbit-mark { animation: welcome-emblem .8s .06s cubic-bezier(.25,.8,.3,1) backwards; }
-  .welcome-arrival .orbit-line { animation: welcome-halo 1.1s .1s ease-out backwards; }
-  .welcome-arrival .star { animation: welcome-star .75s .28s ease-in-out backwards; }
-  .welcome-arrival .star-b { animation-delay: .42s; }
-  .welcome-arrival .star-c { animation-delay: .57s; }
-  .welcome-arrival .star-d { animation-delay: .16s; }
-}
-@keyframes welcome-rise {
-  from { opacity: 0; transform: translateY(12px); }
-}
-@keyframes welcome-emblem {
-  from { opacity: 0; transform: translate(-50%,-50%) scale(.72) rotate(-25deg); }
-  68% { transform: translate(-50%,-50%) scale(1.06) rotate(-7deg); }
-}
-@keyframes welcome-halo {
-  from { opacity: 0; transform: translate(-50%,-50%) scale(.65); }
-  55% { opacity: 1; transform: translate(-50%,-50%) scale(1.12); }
-}
-@keyframes welcome-star {
-  from { opacity: 0; transform: scale(.35) rotate(-36deg); }
-  50% { opacity: 1; transform: scale(1.55) rotate(12deg); }
-}
+@keyframes welcome-rise{from{opacity:0;transform:translateY(12px)}}
+@keyframes welcome-emblem{from{opacity:0;transform:translateY(125px) scale(.8)} 70%{transform:translateY(-6px)}}
+@keyframes welcome-halo{from{opacity:0;transform:scale(.6) rotate(-20deg)}}
+@keyframes welcome-star{from{opacity:0;transform:scale(.9)} 55%{opacity:1;transform:scale(1.03)}}
 
 .syllabus-file-box{border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:9px;overflow-wrap:anywhere;min-width:0}
 .syllabus-file-box p,.syllabus-file-box strong{font-size:.84rem;line-height:1.45;margin:0}

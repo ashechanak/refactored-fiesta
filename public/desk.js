@@ -1,5 +1,5 @@
 import {esc as e,icon,dt,button,field,options,heroArt,table} from './ui.js';
-import {subjectsView,labView,libraryView,practiceView,monthly,readGuide,practice} from './journey.js';
+import {bindWeek,subjectsView,labView,libraryView,practiceView,monthly,readGuide,practice} from './journey.js';
 import {itemActions,fileLinks} from './learning.js';
 import {portrait} from './academics.js';
 
@@ -335,6 +335,7 @@ export function bind(ctx){
   const token=generation;
   listeners=new AbortController();
   setRail();
+  if(state.page==='portal')bindWeek();
   if(state.page==='subjects'&&root&&expandedSubject){
     const subjectNode=document.getElementById(expandedSubject);
     if(subjectNode){
@@ -472,6 +473,18 @@ function lessonDialog(row,{showDialog,api,notice}){
 export async function action(name,id,ctx){
   const {state,api,render,notice,showDialog,printDocument}=ctx,d=state.data;
   const c=d?.children?.find(x=>x.id===d.selectedId);
+  if(name==='desk-day'){
+    anchor=id;mode='day';search=batch='';
+    location.hash='routine';
+    return;
+  }
+  if(name==='desk-course'){
+    expandedSubject='jy-'+id;
+    jump='#'+CSS.escape(expandedSubject);
+    expandedChapter=search=batch=filter=from=until='';
+    location.hash='subjects';
+    return;
+  }
   if(name==='desk-syllabus'||name==='desk-programme')return readGuide(ctx,id,name==='desk-programme');
   if(name==='desk-search'){
     const dataset=isDesk(state.page)?d:await api(path(state));

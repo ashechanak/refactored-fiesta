@@ -1,5 +1,9 @@
 # Aptilore verification | 28 December 2026
 
+## Student Overview · local · 29 December 2026
+
+All 126 Node tests, the local production build, the standard Chrome workflow and the classroom Chrome workflow passed using fictional accounts. The checks cover active and newly enrolled students, sign-in animation and reduced motion, switching dates, opening the matching timetable day, opening the selected subject, all four shortcuts, search, signed-in syllabus access, and the existing family and staff workflows. The home page was checked at 320, 390, 768, 820 and 1600 pixels with additional light-mode previews. The 768-pixel check now compares the document width with the available viewport excluding scrollbars. No live verification or migration was performed for this local redesign.
+
 ## Production release 036 · 29 December 2026
 
 The fresh Windows-encrypted backup was independently restored in memory twice, including from the extracted toolkit. Migration 036 preserved all earlier rows and field values in rehearsal. SQLite integrity and foreign-key checks passed. The approved build had 126 passing Node tests and two Chrome workflows. Production health, trusted HTTPS on seven paths per host, 21 matching public files on both hosts and 19 signed-out access denials passed. Private account workflows used fictional local accounts only.

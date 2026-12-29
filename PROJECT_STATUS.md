@@ -1,5 +1,9 @@
 # Aptilore | 29 December 2026
 
+## Student Overview redesign · local · 29 December 2026
+
+The aptilore/student-home branch adds a personalised space illustration, four study shortcuts, a seven-day class picker and direct subject links. Empty progress cards and the zero-day streak are omitted from the welcome area. No database, infrastructure or domain changes. The live site remains on release 036. Deployment requires owner approval for this redesign, a ₹0 check and fresh verified backup.
+
 ## Production release 036 · 29 December 2026
 
 Commit 7a90d01 deployed successfully through the existing production branch after explicit owner approval. Migration 036 ran during startup after the live database, daily recovery point and a separate pre-upgrade snapshot were verified. No domain or subscription changes. The updated student portal, classroom, syllabus reader and academic tools are live. The wider academic roadmap remains open. See RELEASE_036.md, ACADEMIC_036.md and ACADEMIC_MATRIX_036.csv.

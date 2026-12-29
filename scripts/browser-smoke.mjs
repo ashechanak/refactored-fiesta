@@ -751,6 +751,12 @@ try {
   await checkSectionArt();
   assert.equal(new Set(sectionArt.values()).size,12,'Each workspace page has a distinct illustration');
   assert.match(await evaluate('document.querySelector(".portal-hero .eyebrow")?.textContent'),/Class VI · VI Science/);
+  assert.ok(await evaluate('!document.querySelector(".student-welcome").innerText.includes("0-day") && !document.querySelector(".jy-overview").innerText.includes("Coverage pending")'));
+  assert.ok(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),'New student tablet width');
+  await screenshot('starter-home');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  await screenshot('starter-desktop');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:768,height:1024,deviceScaleFactor:1,mobile:false});
   await navigate('learning','Learning');
   assert.ok(await evaluate('!document.body.innerText.includes("Browser practice exam")'));
   await evaluate("location.hash='passport'");
