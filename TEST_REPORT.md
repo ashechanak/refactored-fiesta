@@ -1,5 +1,13 @@
 # Aptilore verification | 28 December 2026
 
+## Production release 035 · 29 December 2026
+
+The pre-release backup was sealed with Windows user protection and verified on an independent in-memory restore. All 34 migration entries matched. Migration 035 on a disposable restored database preserved every original row and field, created 12 empty tables and 8 indexes and passed SQLite integrity and foreign key checks. The verification toolkit also passed after extraction. The memory-only key was revoked, its absence confirmed and the CLI signed out.
+
+Railway reported SUCCESS for 0412a92. Startup logs for this deployment confirmed live database and daily snapshot integrity, a verified pre-upgrade-035 recovery copy and successful server startup. Health and 14 private endpoint denial checks passed. All 18 tested static files matched Git on both addresses. Fresh TLS checks on home, admissions, portal, owner, teacher, parent and student sign-in passed on both domains with www redirecting to the same path on the apex. No production student login or synthetic write was performed.
+
+Encrypted backup SHA-256 · 754EC0F89F84662D15D6AC36E949C672AAE527AE740F870B0054D4C8D15622D2
+
 ## Unified classroom · 29 December 2026 · local
 
 All 118 tests passed with Node 24.24. The production build and both browser runs passed. Use node scripts/browser-smoke.mjs for regression and node scripts/browser-smoke.mjs --classroom for the classroom workflow. The second run checks 1600, 820, 390 and 320 px, light and dark modes, teacher updates, grade visibility, a network interruption, photo transfer, private drafts, personal notes, teacher answers, certificate issue and topic charts. The schema 034 restore rehearsal compared the original application tables after two opens at 035 and checked SQLite and foreign keys. No production records were used. See CLASSROOM_REPORT.md for exclusions.

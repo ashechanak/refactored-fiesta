@@ -52,3 +52,5 @@ Student photo shortcuts were developed locally at ₹0. The 15 MB allowance appl
 29 December 2026 · The owner approved deploying the student photo shortcuts at ₹0. The release used the existing Railway trial. Railway showed no invoice and zero current and projected bills before and after deployment. No paid service, purchase, billing change or new resource was needed.
 
 29 December 2026 · Local unified classroom work and fictional-data tests cost ₹0. No paid feature, hosted build, external AI request, third-party delivery, plan change or production migration was activated. Review storage headroom, enforceable caps and backup requirements before a release.
+
+29 December 2026 · The owner approved the academic upgrade and migration 035 at ₹0. Railway confirmed a non-invoiced trial and zero current and projected bills before and after the release. Usage counted against existing trial credit. Storage headroom exceeded eight database copies plus 64 MiB at backup. No payment, new plan, add-on or external delivery service was activated.
