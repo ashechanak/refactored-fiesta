@@ -391,10 +391,11 @@ function scheduleScope(actor, alias = 's') {
 
 export function listSchedule(store, actor, start, end) {
   const scope = scheduleScope(actor);
-  return store.all(`SELECT s.*,coalesce(b.name,'Batch #'||b.id) AS batch, p.name AS subject,u.name AS teacher,r.name AS room,
+  return store.all(`SELECT s.*,j.details,j.revision,coalesce(b.name,'Batch #'||b.id) AS batch, p.name AS subject,u.name AS teacher,r.name AS room,
     EXISTS(SELECT 1 FROM class_delivery d WHERE d.tenant=s.tenant AND d.session_id=s.id)
     OR EXISTS(SELECT 1 FROM attendance m WHERE m.tenant=s.tenant AND m.session_id=s.id) AS conducted
     FROM class_sessions s JOIN batches b ON (b.tenant,b.id)=(s.tenant,s.batch_id)
+    LEFT JOIN lesson_journal j ON (j.tenant,j.session_id,j.batch_id)=(s.tenant,s.id,b.id)
     LEFT JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.subject_id)
     LEFT JOIN catalogue r ON (r.tenant,r.id)=(s.tenant,s.room_id)
     LEFT JOIN users u ON (u.tenant,u.id)=(s.tenant,s.teacher_id)
@@ -423,6 +424,8 @@ export function saveSession(store, actor, input, id = undefined) {
     const ids = [];
     for (let week = 0; week < repeats; week += 1) {
       const occurrence = addDays(day, 7 * week);
+      check(!store.one("SELECT 1 FROM calendar_events WHERE tenant=? AND day=? AND kind='Holiday'",t,occurrence),'There is an institute holiday on '+occurrence+'.',409);
+      if(id)check(!store.one("SELECT 1 FROM lesson_journal WHERE tenant=? AND session_id=? AND batch_id<>?",t,id,batch.id),'Schedule a new class to avoid transferring private lesson information.',409);
       check(batch.active && (!batch.starts_on||occurrence >= batch.starts_on) && (!batch.ends_on||occurrence <= batch.ends_on), 'Every session must fall within the active batch dates.');
       const overlap = store.one(`SELECT s.starts,s.ends,b.name FROM class_sessions s JOIN batches b ON (b.tenant,b.id)=(s.tenant,s.batch_id)
         WHERE s.tenant=? AND s.date=? AND s.status='scheduled' AND s.id<>? AND s.starts<? AND s.ends>?

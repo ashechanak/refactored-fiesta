@@ -1,3 +1,5 @@
+import * as desk from './desk.js';
+import {studyView,studyAction} from './study.js';
 import {profileAction} from './student-profile.js';
 import * as registration from './registration.js';
 import {familyAction} from './family.js';
@@ -136,6 +138,7 @@ async function refreshSession() {
 }
 
 function clearWorkspace() {
+  desk.reset();
   welcomePending = false;
   pausedForms.clear();state.quickView='';
   ++renderId;
@@ -162,6 +165,7 @@ async function render() {
   const permitted = pagesFor(state.session.user.role);
   const page = permitted.some(row => row[0] === location.hash.slice(1)) ? location.hash.slice(1) : permitted[0][0];
   const changed = state.page !== page;
+  if(changed)desk.stopSync();
   state.page = page;
   if (changed || !app.querySelector('.workspace')) app.innerHTML = shell(state, '<div class="loading" role="status">Loading workspace…</div>');
   let content;
@@ -184,6 +188,10 @@ async function render() {
     }
     let data;
     let auxiliary;
+    const inDesk=desk.isDesk(page);
+    if(inDesk)data=await api(desk.path(state));
+    if(page==='awards')data=await api('/api/awards');
+    if(page==='questions'||page==='recall')data=await api('/api/study');
     if (page === 'dashboard') data = await api(endpoint('/api/dashboard', { month: state.month, ...state.filters }));
     if (page === 'fees') data = await api(endpoint('/api/fees', { month: state.month }));
     if (page === 'notices') data = await api('/api/notices');
@@ -202,15 +210,15 @@ async function render() {
     let roster;
     if (page === 'attendance' && state.rosterId && data.some(row => row.id === state.rosterId)) roster = await api('/api/attendance/' + state.rosterId);
     if (sequence !== renderId) return;
-    if(page==='portal' && state.session.user.role==='student'){
+    if((inDesk||page==='portal') && state.session.user.role==='student'){
       const student=data.children.find(row=>row.id===data.selectedId)||data.children[0];
       state.session.portraitId=student?.has_photo?student.id:null;
     }
     state.data = data;
-    const views = { registrations: registration.accountsView, dashboard: dashboardView, admissions: admissionsView, students: studentsView, batches: batchesView,
+    const views = { awards:studyView,questions:studyView,recall:studyView, registrations: registration.accountsView, dashboard: dashboardView, admissions: admissionsView, students: studentsView, batches: batchesView,
       timetable: timetableView, attendance: attendanceView, fees: feesView, reports: reportsView,
       notices: notificationsView, settings: settingsView, portal: portalView, learning:learningView,arena:challengeView,projects:projectsView,classroom:classroomView,editorial:editorView,passport:passportView };
-    content = views[page](state, data, auxiliary, roster);
+    content = inDesk?desk.view(state,data):views[page](state, data, auxiliary, roster);
     if(page==='dashboard') content=registration.shortcuts(state)+content;
     if(page==='settings')content=registration.settingsPanel()+content;
     if(page==='portal'&&state.session.user.role==='student')content=content.replace('</section>',()=>'</section>'+registration.personal(state));
@@ -230,6 +238,7 @@ async function render() {
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) banner.classList.add('welcome-arrival');
     }
   }
+  desk.bind({state,api,render,notice,showDialog});
   renderPaused();
   bindRegister(api);
   if(page==='registrations'&&state.quickView){
@@ -511,7 +520,13 @@ function bindSyllabusUpload(form,path='/api/syllabuses/import',content=form.elem
   });
 }
 
+function openCard(child){
+  showDialog('Student identity card',child.name,idCard(child,state.session.institute),{footer:button('Close','close')+button('Print / Save as PDF','print',{type:'primary'})});
+  modal.dataset.printable='true';
+}
 async function handle(action, id) {
+  if(action.startsWith('desk-'))return desk.action(action,id,{state,api,showDialog,notice,render,printDocument,openCard});
+  if(action.startsWith('study-'))return studyAction(action,id,{state,api,showDialog,notice,render,printDocument});
   if(action==='my-profile'||action.startsWith('profile-'))return profileAction(action,id,{api,showDialog,notice,session:state.session});
   if(action==='pause-work')return pauseForm();
   if(action==='resume-work')return resumeForm(id);
@@ -587,8 +602,7 @@ async function handle(action, id) {
   if(action==='family-id'){
     const child=state.data.children.find(p=>p.id===id);
     if(!child)return;
-    showDialog('Student identity card',child.name,idCard(child,state.session.institute),{footer:button('Close','close')+button('Print / Save as PDF','print',{type:'primary'})});
-    modal.dataset.printable='true';return;
+    return openCard(child);
   }
   if(action==='student-photo'&&office())return photoEditor(selected(state.directory.students,id),showDialog,notice,()=>handle('student-profile',id));
   if (action === 'student-profile' || action === 'student-card') {

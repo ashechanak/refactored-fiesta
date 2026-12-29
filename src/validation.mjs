@@ -26,6 +26,14 @@ export function syllabusText(value, optional = false) {
   return text;
 }
 
+export function resourceLink(value) {
+  const text=str(value,'Resource link',{optional:true,max:1500});
+  if(!text)return '';
+  const url=URL.parse(text);
+  check(url?.protocol==='https:'&&!url.username&&!url.password,'Use an HTTPS link without login credentials.');
+  return url.href;
+}
+
 export function choice(value, choices, label) {
   check(choices.includes(value), `Choose a valid ${label.toLowerCase()}.`);
   return value;

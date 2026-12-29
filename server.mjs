@@ -37,6 +37,8 @@ import {library as websiteLibrary,savePage,history,enquire,kinds} from './src/ed
 import { syllabusLibrary } from './src/syllabuses.mjs';
 import {downloadSyllabus,readSyllabusUpload} from './src/syllabus-documents.mjs';
 import { importSyllabus, syllabusBudget } from './src/syllabus-import.mjs';
+import {coursework,readCoursework,uploadBudget} from './src/coursework.mjs';
+import * as unified from './src/unified.mjs';
 import * as learning from './src/learning.mjs';
 import { isDemo, startMaintenance, validateProduction,archivedReports,archivedReportPath } from './src/operations.mjs';
 import { addDays, check, date, HttpError } from './src/validation.mjs';
@@ -81,6 +83,9 @@ const assets = {
   '/admission-form.js':['admission-form.js','text/javascript; charset=utf-8'],
   '/studios.js':['studios.js','text/javascript; charset=utf-8'],
   '/learning.js':['learning.js','text/javascript; charset=utf-8'],
+  '/desk.js':['desk.js','text/javascript; charset=utf-8'],
+  '/desk.css':['desk.css','text/css; charset=utf-8'],
+  '/study.js':['study.js','text/javascript; charset=utf-8'],
   '/learning.css':['learning.css','text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/views.js': ['views.js', 'text/javascript; charset=utf-8'],
@@ -184,17 +189,35 @@ const routes = [
     download(res,'text/csv; charset=utf-8','finance-'+id+'.csv',readFileSync(archivedReportPath(archiveDir,id)))),
   route('POST', /^\/api\/accounts\/([\w-]+)\/access$/, ['owner'],({s,a,id,b})=>changeAccess(s,a,id,b.active)),
   route('POST', /^\/api\/briefing$/, ['owner'], ({ s, a, b }) => briefing(s, a, b)),
+  route('GET', /^\/api\/coursework\/([\w-]+)$/,[...academic,...family],({s,a,id,res})=>{
+    const file=readCoursework(s,a,id);
+    return download(res,'application/octet-stream','coursework-'+id+'.'+file.format,file.bytes);
+  }),
+  route('POST', /^\/api\/notice-read$/,family,({s,a,b})=>unified.readNotice(s,a,b)),
+  route('GET', /^\/api\/desk$/,family,({s,a,q})=>unified.desk(s,a,q)),
+  route('GET', /^\/api\/desk\.ics$/,family,({s,a,q,res})=>download(res,'text/calendar; charset=utf-8','aptilore.ics',unified.schoolCalendar(s,a,q))),
+  route('POST', /^\/api\/lesson\/([\w-]+)$/,academic,({s,a,id,b})=>unified.saveLesson(s,a,id,b)),
+  route('POST', /^\/api\/promote\/([\w-]+)$/,['owner'],({s,a,id,b})=>unified.promote(s,a,id,b)),
+  route('POST', /^\/api\/calendar-event$/,owner,({s,a,b})=>unified.event(s,a,b)),
+  route('POST', /^\/api\/draft\/([\w-]+)$/,['student'],({s,a,id,b})=>unified.saveDraft(s,a,id,b)),
+  route('GET', /^\/api\/awards$/,[...academic,...family],({s,a})=>unified.awardDesk(s,a)),
+  route('POST', /^\/api\/awards$/,academic,({s,a,b})=>unified.award(s,a,b)),
+  route('POST', /^\/api\/personal-study\/([\w-]+)$/,['student'],({s,a,id,b})=>unified.personalStudy(s,a,id,b)),
+  route('GET', /^\/api\/study$/, [...academic,'student'],({s,a})=>unified.study(s,a)),
+  route('POST', /^\/api\/study$/, [...academic,'student'],({s,a,b})=>unified.updateStudy(s,a,b)),
   route('GET', /^\/api\/learning$/, [...academic,...family], ({s,a})=>learning.learningBoard(s,a)),
   route('POST', /^\/api\/learning\/items$/, academic, ({s,a,b})=>learning.publishLearning(s,a,b)),
   route('POST', /^\/api\/learning\/items\/([\w-]+)\/shelf$/, ['student'], ({s,a,id,b})=>learning.recordResource(s,a,id,b)),
   route('POST', /^\/api\/learning\/items\/([\w-]+)\/submit$/, ['student'], ({s,a,id,b})=>learning.submitAssignment(s,a,id,b)),
+  route('GET', /^\/api\/learning\/items\/([\w-]+)\/roster$/,academic,({s,a,id})=>learning.homeworkRoster(s,a,id)),
+  route('POST', /^\/api\/learning\/items\/([\w-]+)\/decision$/,academic,({s,a,id,b})=>learning.decideHomework(s,a,id,b)),
   route('POST', /^\/api\/learning\/items\/([\w-]+)\/grade$/, academic, ({s,a,id,b})=>learning.gradeAssignment(s,a,id,b)),
   route('POST', /^\/api\/learning\/items\/([\w-]+)\/start$/, ['student'], ({s,a,id})=>learning.startExam(s,a,id)),
   route('POST', /^\/api\/learning\/items\/([\w-]+)\/answers$/, ['student'], ({s,a,id,b})=>learning.saveExam(s,a,id,b)),
   route('GET', /^\/api\/directory$/, staff, ({ s, a }) => directory(s, a)),
   route('GET', /^\/api\/dashboard$/, owner, ({ s, a, month, q }) => dashboard(s, a, month, Object.fromEntries(q))),
   route('GET', /^\/api\/portal$/, family, ({ s, a, q }) => familyDashboard(s,a,q.get('child'))),
-  route('GET', /^\/api\/notices$/, null, ({ s, a }) => core.notices(s, a)),
+  route('GET', /^\/api\/notices$/, null, ({ s, a }) => family.includes(a.role)?unified.notifications(s,a):core.notices(s, a)),
   route('POST', /^\/api\/notices$/, owner, ({ s, a, b }) => core.publishNotice(s, a, b)),
   route('POST', /^\/api\/settings$/, ['owner'], ({ s, a, b }) => core.saveBrand(s, a, b)),
   route('POST', /^\/api\/accounts$/, ['owner'], ({ s, a, b }) => core.saveAccount(s, a, b)),
@@ -258,7 +281,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
   const cookies = (token, seconds) => `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${seconds}${secure ? '; Secure' : ''}`;
   const securityHeaders = {
     'Cache-Control': 'no-store',
-    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
@@ -485,6 +508,10 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       const [, id, extra] = path.match(item.path);
       if(path==='/api/my-profile'&&req.method==='POST')throttle(applicationAttempts,'profile:'+a.tenant+':'+a.id,20,60000);
       const contentType=req.headers['content-type']||'';
+      if(req.method==='POST'&&/^multipart\/form-data;/i.test(contentType)&&(path==='/api/learning/items'||/^\/api\/learning\/items\/[\w-]+\/submit$/.test(path))){
+        throttle(applicationAttempts,'coursework:'+a.tenant+':'+a.id,20,3600000);
+        return json(res,await coursework(store,a,id,await requestBytes(req,uploadBudget),contentType));
+      }
       if((req.method==='POST'&&path==='/api/syllabuses'||req.method==='PATCH'&&path==='/api/syllabuses/'+id)
           && /^multipart\/form-data;/i.test(contentType)){
         const upload=await readSyllabusUpload(await requestBytes(req,syllabusBudget()),contentType);

@@ -20,11 +20,15 @@ function localTime(value) {
   }).format(stamp) : '';
 }
 
-function itemActions(item, data, role) {
-  if (item.kind === 'material') return action('Read material', 'read', item.id)+(role==='student'?action(data.resources.some(r=>r.item_id===item.id&&r.saved)?'Remove bookmark':'Bookmark','bookmark',item.id):'');
+export function itemActions(item, data, role) {
+  if (item.kind === 'material') return action('Read material', 'read', item.id)+(role==='student'?action(data.resources.some(r=>r.item_id===item.id&&r.saved)?'Remove bookmark':'Bookmark','bookmark',item.id)+action('My notes','notes',item.id):'');
   if (item.kind === 'assignment') {
+    if(isEducator(role))return action('View instructions','read',item.id)+action('Excuse student','excuse',item.id);
+    const latest=data.homeworkHistory?.find(x=>x.item_id===item.id);
+    if(latest?.state==='Excused')return action('View instructions','read',item.id);
+    if(role==='student'&&latest?.state==='Returned for correction')return action('Submit correction','correction',item.id);
     const submission = role === 'student' && data.submissions.find(row => row.item_id === item.id);
-    const closed = item.due_at && new Date(item.due_at).getTime() <= Date.now();
+    const closed = !item.late && item.due_at && new Date(item.due_at).getTime() <= Date.now();
     const canSubmit = role === 'student' && !closed && !submission;
     if (!closed && submission?.marks!=null && submission.feedback) return action('Revise after feedback','revise',item.id);
     return action(canSubmit ? 'Submit work' : 'View instructions', canSubmit ? 'submit' : 'read', item.id);
@@ -32,7 +36,7 @@ function itemActions(item, data, role) {
   if (role !== 'student') return action('View details', 'read', item.id);
   const attempt = data.attempts.find(row => row.item_id === item.id);
   if (attempt?.submitted_at) return action('View result', 'result', item.id);
-  if(item.challenge && (Date.now()<Date.parse(item.opens_at)||Date.now()>=Date.parse(item.closes_at)))return action('View schedule','read',item.id);
+  if(item.opens_at && (Date.now()<Date.parse(item.opens_at)||Date.now()>=Date.parse(item.closes_at)))return action('View schedule','read',item.id);
   return action(attempt ? 'Resume exam' : 'Start exam', attempt ? 'resume' : 'start', item.id, 'primary');
 }
 
@@ -42,6 +46,7 @@ function itemSection(kind, data, role) {
   const available = items.length ? '<div class="learning-list">' + items.map(item => {
     const meta = [item.batch];
     if (kind === 'exam') meta.push(item.minutes + ' minutes');
+    if(item.opens_at)meta.push(localTime(item.opens_at)+' – '+localTime(item.closes_at));
     if (kind !== 'material') meta.push(item.max_marks + ' marks');
     if (item.due_at) meta.push('Due ' + localTime(item.due_at));
     return '<article class="learning-item"><div><h3>' + esc(item.title) + '</h3><p>' + meta.map(esc).join(' · ')
@@ -100,8 +105,12 @@ export function learningView(state, data) {
 
 function questionEditor(number) {
   return '<fieldset class="learning-question" data-editor-question><legend>Question ' + number + '</legend>'
+    + field('Type','questionType',{rows:[['single','Single choice'],['multiple','Multiple select'],['boolean','True or false'],['blank','Fill in the blank'],['number','Numerical'],['case','Case-based choice'],['assertion','Assertion and reasoning']]})
     + field('Question text', 'prompt', { type: 'textarea', maxlength: 1500 })
-    + field('Answer choices (one per line, 2–6 choices)', 'options', { type: 'textarea', maxlength: 3000 })
+    + '<div data-choice-fields>'+field('Answer choices (one per line, 2–6 choices)', 'options', { type: 'textarea',required:false, maxlength: 3000 })+'</div>'
+    + '<div data-text-fields hidden>'+field('Expected answer or correct choice numbers separated by commas','expected',{required:false,maxlength:500})+'</div>'
+    + '<div data-number-fields hidden>'+field('Numerical tolerance','tolerance',{type:'number',value:0,min:0,step:'any',required:false})+'</div>'
+    + field('Deduction for an incorrect answer','penalty',{type:'number',min:0,max:100,value:0,step:1})
     + grid(field('Correct choice number', 'correct', { type: 'number', value: 1, min: 1, max: 6, step: 1 }),
       field('Marks', 'marks', { type: 'number', value: 1, min: 1, max: 100, step: 1 }))
     + action('Remove question', 'remove-question', number) + '</fieldset>';
@@ -110,12 +119,21 @@ function questionEditor(number) {
 function readQuestions(form) {
   return [...form.querySelectorAll('[data-editor-question]')].map((group, index) => {
     const prompt = group.querySelector('[name=prompt]').value.trim();
+    const type=group.querySelector('[name=questionType]').value;
+    const raw=group.querySelector('[name=expected]').value.trim();
+    const penalty=Number(group.querySelector('[name=penalty]').value);
     const choices = group.querySelector('[name=options]').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
     const correct = Number(group.querySelector('[name=correct]').value) - 1;
     const marks = Number(group.querySelector('[name=marks]').value);
+    if(type==='blank'||type==='number'){
+      if(!raw)throw Error('Provide the expected answer for question '+(index+1)+'.');
+      return {type,prompt,marks,penalty,correct:type==='blank'?raw:Number(raw),tolerance:Number(group.querySelector('[name=tolerance]').value)};
+    }
+    if(type==='multiple')return {type,prompt,marks,penalty,options:choices,correct:raw.split(',').map(n=>Number(n)-1)};
+    if(type==='boolean')return {type,prompt,marks,penalty,correct};
     if (!prompt || choices.length < 2 || choices.length > 6 || !Number.isInteger(correct) || correct < 0 || correct >= choices.length)
       throw new Error('Check the question, choices and correct choice number for Question ' + (index + 1) + '.');
-    return { prompt, options: choices, correct, marks };
+    return { type, prompt, options: choices, correct, marks, penalty };
   });
 }
 
@@ -124,20 +142,28 @@ function createDialog(kind, data, { showDialog, api, notice }, challenge=false) 
   const fields = [field('Batch', 'batchId', { rows: data.batches, placeholder: 'Choose batch', wide: true }),
     field('Title', 'title', { wide: true, maxlength: 120 }),
     field(kind === 'material' ? 'Study text' : 'Instructions', 'body', { type: 'textarea', maxlength: 12000, wide: true, required: kind !== 'exam' })];
+  fields.push(field('Chapter','chapter',{required:false}),field('Topic','topic',{required:false}),field('Reference or worksheet (HTTPS)','reference',{type:'url',required:false,wide:true}));
+  if(kind==='assignment')fields.push(field('Accept late submissions','late',{type:'checkbox',required:false}));
+  if(kind==='exam'&&!challenge)fields.push(field('Opens (optional, local time)','opens',{type:'datetime-local',required:false}),field('Closes (optional, local time)','closes',{type:'datetime-local',required:false}));
   if (kind === 'assignment') fields.push(
     field('Deadline (your local time)', 'dueAt', { type: 'datetime-local' }),
     field('Maximum marks', 'maxMarks', { type: 'number', min: 1, max: 1000, value: 10, step: 1 }));
   if (kind === 'exam') fields.push(field('Duration (minutes)', 'minutes', { type: 'number', min: 1, max: 240, value: 30, step: 1 }));
   if(challenge)fields.push(field('Challenge type','challenge',{rows:['Daily quiz','Weekly challenge','Monthly competition']}),field('Opens (your local time)','opens',{type:'datetime-local'}),field('Closes (your local time)','closes',{type:'datetime-local'}));
+  if(kind!=='exam')fields.push(attachmentInput());
   const questions = kind === 'exam' ? '<div class="learning-editor" data-editor-list>' + questionEditor(1) + '</div>'
     + action('Add question', 'add-question') : '';
   showDialog('Publish ' + type.singular.toLowerCase(), '', grid(...fields) + questions, {
     wide: kind === 'exam', label: 'Publish to batch', submit: async (values, form) => {
-      const payload = { kind, title: values.title, body: values.body, batchId: values.batchId };
+      const payload = { kind,chapter:values.chapter,topic:values.topic,reference:values.reference,late:!!values.late, title: values.title, body: values.body, batchId: values.batchId };
       if (kind === 'assignment') Object.assign(payload, { dueAt: new Date(values.dueAt).toISOString(), maxMarks: Number(values.maxMarks) });
       if (kind === 'exam') Object.assign(payload, { minutes: Number(values.minutes), questions: readQuestions(form) });
+      if(!challenge&&(values.opens||values.closes)){
+        if(!values.opens||!values.closes)throw Error('Choose both dates for a scheduled exam.');
+        Object.assign(payload,{opensAt:new Date(values.opens).toISOString(),closesAt:new Date(values.closes).toISOString()});
+      }
       if(challenge)Object.assign(payload,{challenge:values.challenge,opensAt:new Date(values.opens).toISOString(),closesAt:new Date(values.closes).toISOString()});
-      await api('/api/learning/items', 'POST', payload);
+      await sendWork(api,'/api/learning/items',payload,form);
       notice(type.singular + ' published.');
     },
   });
@@ -146,7 +172,8 @@ function createDialog(kind, data, { showDialog, api, notice }, challenge=false) 
 function submissionDialog(row, item, role, ctx) {
   const reviewed = row.marks != null;
   const editable = isEducator(role);
-  const body = '<h3>Submitted answer</h3>' + textBlock(row.body) + (editable ? grid(
+  const body = '<h3>Submitted answer</h3>' + textBlock(row.body) + fileLinks(row) + (editable ? grid(
+    row.marks==null?action('Return for correction','return',JSON.stringify([row.item_id,row.student_id])):'',
     field('Marks out of ' + item.max_marks, 'marks', { type: 'number', min: 0, max: item.max_marks, step: 1, value: row.marks ?? '' }),
     field('Feedback', 'feedback', { type: 'textarea', value: row.feedback ?? '', wide: true, required: false, maxlength: 2000 }))
     : '<h3>Assessment</h3><p>' + (reviewed ? score(row.marks, item.max_marks) : 'Awaiting assessment') + '</p>' + textBlock(row.feedback ?? ''));
@@ -164,21 +191,31 @@ function takeExam(item, attempt, ctx) {
   }
   const answers = attempt.answers || [];
   const questions = attempt.questions.map((question, index) => {
-    const choices = question.options.map((value, option) => '<label class="learning-option"><input type="radio" name="q' + index
-      + '" value="' + option + '"' + (answers[index] === option ? ' checked' : '') + '><span>' + esc(value) + '</span></label>').join('');
+    const multi=question.type==='multiple',numeric=question.type==='number';
+    const choices = !question.options?field(numeric?'Numerical answer':'Your answer','q'+index,{type:numeric?'number':'text',value:answers[index]??'',required:false,step:'any',maxlength:500}):
+      question.options.map((value, option) => '<label class="learning-option"><input type="'+(multi?'checkbox':'radio')+'" name="q' + index
+      + '" value="' + option + '"' + ((multi?answers[index]?.includes(option):answers[index]===option) ? ' checked' : '') + '><span>' + esc(value) + '</span></label>').join('');
     return '<fieldset class="learning-question"><legend>Question ' + (index + 1) + ' · ' + esc(question.marks) + ' marks</legend>'
-      + textBlock(question.prompt) + choices + '</fieldset>';
+      + textBlock(question.prompt)+(multi?'<p>Select all that apply.</p>':'')+(question.penalty?'<p>Wrong answer · −'+question.penalty+' marks</p>':'') + choices + '<label class="checkbox"><input type="checkbox" data-review> Mark for review</label></fieldset>';
   }).join('');
   let queue = Promise.resolve();
   let finishing = false;
   let deadlineFired = false;
-  const selected = form => attempt.questions.map((_, index) => {
+  const selected = form => attempt.questions.map((q, index) => {
+    if(!q.options){
+      const v=form.elements['q'+index].value.trim();
+      return !v?null:q.type==='number'?Number(v):v;
+    }
+    if(q.type==='multiple'){
+      const values=new FormData(form).getAll('q'+index).map(Number);
+      return values.length?values:null;
+    }
     const checked = form.querySelector('input[name="q' + index + '"]:checked');
     return checked ? Number(checked.value) : null;
   });
   ctx.showDialog(item.title, item.batch, '<div class="learning-clock">' + icon('clock', 17)
     + '<strong data-exam-clock></strong><span data-exam-saved aria-live="polite">Answers save as you work.</span></div>'
-    + questions + '<label class="checkbox"><input name="confirmFinish" type="checkbox">I am ready to submit my final answers.</label>', {
+    + '<nav class="dc-actions" aria-label="Exam questions">'+attempt.questions.map((_,i)=>'<button class="button secondary" type="button" data-go="'+i+'">'+(i+1)+'</button>').join('')+'</nav>' + questions + '<label class="checkbox"><input name="confirmFinish" type="checkbox">I am ready to submit my final answers.</label>', {
     label: 'Submit examination', wide: true, submit: async (_, form) => {
       if (!form.elements.confirmFinish.checked && !deadlineFired) throw new Error('Confirm that you are ready to submit.');
       finishing = true;
@@ -206,7 +243,18 @@ function takeExam(item, attempt, ctx) {
       if (revision === version) feedback.textContent = saved.submitted ? 'Examination ended.' : 'Answers saved.';
     }).catch(() => { if (revision === version) feedback.textContent = 'Save failed. Reconnect and retry before time expires.'; });
   }
-  form.addEventListener('change', event => { if (event.target.matches('input[type=radio]')) save(); });
+  const groups=[...form.querySelectorAll('fieldset.learning-question')];
+  form.querySelectorAll('[data-go]').forEach((b,i)=>{
+    b.onclick=()=>groups[i].querySelector('input').focus();
+    groups[i].querySelector('[data-review]').onchange=ev=>{b.textContent=(i+1)+(ev.target.checked?' ★':'');};
+  });
+  let debounce;
+  form.addEventListener('input',event=>{
+    if(!event.target.matches('input[name^=q]'))return;
+    clearTimeout(debounce);
+    if(['radio','checkbox'].includes(event.target.type))save();
+    else debounce=setTimeout(save,400);
+  });
   window.addEventListener('online', save);
   function tick() {
     const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
@@ -218,7 +266,7 @@ function takeExam(item, attempt, ctx) {
   }
   const interval = setInterval(tick, 500);
   dialog.addEventListener('close', () => {
-    clearInterval(interval);
+    clearInterval(interval);clearTimeout(debounce);
     window.removeEventListener('online', save);
   }, { once: true });
   tick();
@@ -248,6 +296,26 @@ export async function learningAction(actionName, id, ctx) {
       });
     } else notice('Keep at least one question in the examination.');
   }
+  if(actionName==='learn-return'&&isEducator(role)){
+    const [itemId,studentId]=JSON.parse(id);
+    const row=data.submissions.find(x=>x.student_id===studentId&&x.item_id===itemId);
+    showDialog('Return for correction',row.student,field('Correction requested','message',{type:'textarea',maxlength:2000}),{
+      label:'Return work',submit:async values=>{await api(endpoint(itemId)+'/decision','POST',{...values,state:'Returned for correction',studentId,submittedAt:row.submitted_at});notice('Work returned.');}
+    });return true;
+  }
+  if(actionName==='learn-excuse'&&isEducator(role)){
+    const rows=await api(endpoint(id)+'/roster');
+    if(!rows.length){notice('No enrolled students awaiting submission.');return true;}
+    showDialog('Homework exceptions',item.title,field('Student','studentId',{rows:rows.map(r=>[r.id,r.name+' · '+r.number+(r.excused?' · Excused':'')])})+field('Note','message',{required:false}),{
+      label:'Toggle excused status',submit:async values=>{await api(endpoint(id)+'/decision','POST',{...values,state:rows.find(r=>r.id===values.studentId).excused?'Pending':'Excused'});notice('Updated.');}
+    });return true;
+  }
+  if(actionName==='learn-correction'&&role==='student'){
+    const row=data.submissions.find(x=>x.item_id===id),latest=data.homeworkHistory.find(x=>x.item_id===id);
+    showDialog(item.title,latest.message,field('Updated answer','body',{type:'textarea',value:row.body,maxlength:12000}),{label:'Submit correction',submit:async values=>{
+      await api(endpoint(id)+'/submit','POST',values);notice('Correction submitted.');
+    }});return true;
+  }
   if (actionName === 'learn-submission') {
     const [itemId, studentId] = JSON.parse(id);
     const submission = data.submissions.find(row => row.item_id === itemId && row.student_id === studentId);
@@ -255,6 +323,13 @@ export async function learningAction(actionName, id, ctx) {
     if (submission && assignment) submissionDialog(submission, assignment, role, ctx);
   }
   if (!item) return true;
+  if(actionName==='learn-notes'&&role==='student'){
+    showDialog(item.title,'Only you can read these notes.',textBlock(item.body)+field('My notes','notes',{type:'textarea',maxlength:4000,required:false,value:item.personal?.notes})+field('I completed this material','completed',{type:'checkbox',required:false,value:item.personal?.completed}),{
+      label:'Save progress',submit:async values=>{
+        await api('/api/personal-study/'+item.id,'POST',{notes:values.notes,completed:!!values.completed,revision:item.personal?.revision||0});notice('Study progress saved.');
+      }});
+    return true;
+  }
   if(actionName==='learn-bookmark'){
     const saved=!data.resources.some(r=>r.item_id===id&&r.saved);
     await api(endpoint(id)+'/shelf','POST',{action:'bookmark',saved});await ctx.render();return true;
@@ -263,7 +338,7 @@ export async function learningAction(actionName, id, ctx) {
     await api(endpoint(id)+'/shelf','POST',{action:'read'});await ctx.render();
   }
   if (actionName === 'learn-read') showDialog(item.title, item.batch,
-    textBlock(item.body || 'Multiple-choice examination.') + (item.challenge?'<p>'+esc(item.challenge)+' · '+esc(localTime(item.opens_at))+' – '+esc(localTime(item.closes_at))+'</p>':'') + (item.due_at ? '<p>Deadline · ' + esc(localTime(item.due_at)) + '</p>' : '')
+    textBlock(item.body || 'Multiple-choice examination.') + reference(item) + (item.opens_at?'<p>'+esc(item.challenge||'Scheduled examination')+' · '+esc(localTime(item.opens_at))+' – '+esc(localTime(item.closes_at))+'</p>':'') + (item.due_at ? '<p>Deadline · ' + esc(localTime(item.due_at)) + '</p>' : '')
     + (item.kind === 'exam' ? '<p>' + esc(item.minutes) + ' minutes · ' + esc(item.max_marks) + ' marks</p>' : ''));
   if (actionName === 'learn-revise' && role==='student') {
     const row=data.submissions.find(r=>r.item_id===id),ref=crypto.randomUUID();
@@ -271,13 +346,7 @@ export async function learningAction(actionName, id, ctx) {
       label:'Submit revision',submit:async b=>{await api(endpoint(id)+'/revise','POST',{body:b.body,id:ref,gradedAt:row.graded_at});notice('Revision sent for assessment.');}
     });
   }
-  if (actionName === 'learn-submit' && role === 'student') showDialog(item.title, item.batch,
-    textBlock(item.body) + field('Your answer', 'body', { type: 'textarea', maxlength: 12000 }), {
-      label: 'Submit assignment', submit: async values => {
-        await api(endpoint(id) + '/submit', 'POST', { body: values.body });
-        notice('Assignment submitted.');
-      },
-    });
+  if(actionName==='learn-submit'&&role==='student')draftEditor(item,data,ctx);
   const openExam = async () => takeExam(item, await api(endpoint(id) + '/start', 'POST', {}), ctx);
   if (actionName === 'learn-resume' && role === 'student') await openExam();
   if (actionName === 'learn-start' && role === 'student') showDialog(item.title, item.batch,
@@ -294,3 +363,118 @@ export async function learningAction(actionName, id, ctx) {
   }
   return true;
 }
+
+function reference(item){
+  return fileLinks(item)+(item.reference?'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(item.reference)+'">Open reference or worksheet</a></p>':'');
+}
+export function draftEditor(item,data,{showDialog,api,notice}){
+  const draft=data.drafts?.find(r=>r.item_id===item.id);
+  let revision=draft?.revision||0,timer,saving=Promise.resolve(),submitting=false,conflict=false;
+  const path='/api/draft/'+encodeURIComponent(item.id);
+  showDialog(item.title,item.batch,textBlock(item.body)+reference(item)+field('Your answer','body',{type:'textarea',maxlength:12000,required:false,value:draft?.answer||''})+attachmentInput()
+    +'<small role="status" id="draft-status">'+(draft?'Draft restored':'Your answer saves as a private draft.')+'</small>',{
+    label:'Submit assignment',submit:async (values,form)=>{
+      clearTimeout(timer);submitting=true;
+      try{
+        await saving;
+        if(conflict)throw Error('Your draft changed elsewhere. Copy your answer and reopen the assignment.');
+        await sendWork(api,endpoint(item.id)+'/submit',{body:values.body,revision},form);
+        notice('Assignment submitted.');
+      }finally{submitting=false;}
+    }});
+  const status=document.querySelector('#draft-status'),area=status.closest('form').elements.body;
+  function save(){
+    if(submitting||conflict||!area.isConnected)return;
+    const answer=area.value;
+    saving=saving.then(async()=>{
+      if(conflict||submitting||!area.isConnected)return;
+      try{
+        const result=await api(path,'POST',{answer,revision});
+        revision=result.revision;
+        const index=data.drafts.findIndex(d=>d.item_id===item.id);
+        data.drafts.splice(index<0?data.drafts.length:index,index<0?0:1,{item_id:item.id,answer,revision});
+        if(area.value===answer)status.textContent='Draft saved · '+new Date(result.savedAt).toLocaleTimeString();
+      }catch(e){
+        conflict=e.status===409;
+        status.textContent=conflict?e.message:'Draft not saved. Keep this window open while reconnecting.';
+        if(!e.status||e.status>=500){clearTimeout(timer);timer=setTimeout(save,5000);}
+      }
+    });
+  }
+  area.addEventListener('input',()=>{
+    if(conflict)return;
+    status.textContent='Saving draft…';clearTimeout(timer);timer=setTimeout(save,550);
+  });
+  area.addEventListener('blur',()=>{if(timer){clearTimeout(timer);save();}});
+}
+
+function attachmentInput(){
+  return '<label class="field wide">Attach coursework (optional)<input type="file" data-course-files multiple accept="image/jpeg,image/png,image/webp,.pdf,.docx"><small>Up to four photographs, readable PDFs or DOCX files, 5 MB each. Files upload on submission and are not part of a saved draft.</small></label><div class="wide" data-file-preview></div>';
+}
+globalThis.document?.addEventListener('change',event=>{
+  if(!event.target.matches('[data-course-files]'))return;
+  const preview=event.target.form.querySelector('[data-file-preview]');
+  preview.replaceChildren();
+  for(const file of [...event.target.files].slice(0,4)){
+    const block=document.createElement('p');block.textContent=file.name+' · '+Math.ceil(file.size/1024)+' KB';
+    if(['image/png','image/jpeg','image/webp'].includes(file.type)&&file.size<=5*1024*1024){
+      const img=document.createElement('img');
+      img.width=92;img.alt='Attachment preview';
+      img.onload=img.onerror=()=>URL.revokeObjectURL(img.src);
+      img.src=URL.createObjectURL(file);block.prepend(img);
+    }
+    preview.append(block);
+  }
+});
+export function fileLinks(row){
+  return (row.files||[]).map((file,i)=>'<p><a class="action-link" download href="/api/coursework/'+encodeURIComponent(file.id)+'">Download '+esc(file.format.toUpperCase())+' · '+(i+1)+'</a></p>').join('');
+}
+async function prepareFile(file){
+  if(!['image/png','image/jpeg','image/webp'].includes(file.type))return file;
+  const image=await createImageBitmap(file);
+  try{
+    const scale=Math.min(1,1100/Math.max(image.width,image.height));
+    const canvas=document.createElement('canvas'),w=canvas.width=Math.max(1,Math.round(image.width*scale)),h=canvas.height=Math.max(1,Math.round(image.height*scale));
+    const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,w,h);
+    const header=new DataView(new ArrayBuffer(8));header.setUint32(0,w);header.setUint32(4,h);
+    return new Blob([header.buffer,ctx.getImageData(0,0,w,h).data],{type:'application/octet-stream'});
+  }finally{image.close();}
+}
+async function sendWork(api,url,fields,form){
+  const files=[...(form.querySelector('[data-course-files]')?.files||[])];
+  if(!files.length)return api(url,'POST',fields);
+  if(files.length>4||files.some(f=>f.size>5*1024*1024))throw Error('Choose up to four files of 5 MB each.');
+  const data=new FormData();
+  data.append('fields',JSON.stringify(fields));
+  let total=0;
+  for(const original of files){
+    const file=await prepareFile(original);
+    if((total+=file.size)>12*1024*1024)throw Error('Prepared files exceed 12 MB. Choose fewer pages.');
+    data.append('attachment',file);
+  }
+  const progress=document.createElement('progress');progress.setAttribute('aria-label','Uploading coursework');
+  form.querySelector('[data-file-preview]').append(progress);
+  try{
+    await new Promise((resolve,reject)=>{
+      const req=new XMLHttpRequest();req.open('POST',url);req.responseType='json';
+      req.upload.onprogress=ev=>{if(ev.lengthComputable)progress.value=ev.loaded/ev.total;};
+      req.onerror=()=>reject(Error('Upload interrupted. Check your connection and try again.'));
+      req.onload=()=>req.status>=200&&req.status<300?resolve():reject(Error(req.response?.error||'Upload failed.'));
+      req.send(data);
+    });
+  }finally{progress.remove();}
+}
+
+globalThis.document?.addEventListener('change',ev=>{
+  if(!ev.target.matches('[name=questionType]'))return;
+  const group=ev.target.closest('[data-editor-question]'),type=ev.target.value;
+  const expected=['multiple','blank','number'].includes(type);
+  group.querySelector('[data-text-fields]').hidden=!expected;
+  group.querySelector('[data-number-fields]').hidden=type!=='number';
+  group.querySelector('[data-choice-fields]').hidden=['boolean','blank','number'].includes(type);
+  const correct=group.querySelector('[name=correct]');
+  correct.disabled=expected;
+  correct.closest('label').hidden=expected;
+  correct.max=type==='boolean'?2:6;
+  correct.closest('label').querySelector('span').textContent=type==='boolean'?'1 for true, 2 for false':'Correct choice number';
+});

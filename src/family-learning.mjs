@@ -88,8 +88,10 @@ export function familyDashboard(s,a,requested,now=new Date()) {
     LEFT JOIN exam_attempts ea ON (ea.tenant,ea.item_id,ea.student_id)=(i.tenant,i.id,?)
     WHERE i.tenant=? AND i.batch_id IN (SELECT value FROM json_each(?)) ORDER BY i.due_at,i.created_at DESC`,
     child.id,child.id,child.id,a.tenant,ids);
-  const pending=items.filter(i=>i.kind==='assignment'&&!i.handed_in&&i.due_at>=now.toISOString());
-  const overdue=items.filter(i=>i.kind==='assignment'&&!i.handed_in&&i.due_at<now.toISOString()&&today(zone,new Date(i.due_at))>=week.start);
+  const excused=new Set(s.all(`SELECT h.item_id FROM homework_log h WHERE h.tenant=? AND h.student_id=? AND h.state='Excused'
+    AND NOT EXISTS(SELECT 1 FROM homework_log n WHERE n.tenant=h.tenant AND n.item_id=h.item_id AND n.student_id=h.student_id AND n.seq>h.seq)`,...args).map(x=>x.item_id));
+  const pending=items.filter(i=>i.kind==='assignment'&&!i.handed_in&&!excused.has(i.id)&&i.due_at>=now.toISOString());
+  const overdue=items.filter(i=>i.kind==='assignment'&&!i.handed_in&&!excused.has(i.id)&&i.due_at<now.toISOString()&&today(zone,new Date(i.due_at))>=week.start);
   const exams=items.filter(i=>i.kind==='exam'&&!i.finished&&(!i.expires_at||i.expires_at>now.toISOString())&&(!i.closes_at||i.closes_at>now.toISOString())&&(!i.opens_at||today(zone,new Date(i.opens_at))<=week.end));
   const material=items.filter(i=>i.kind==='material'&&(i.saved||i.last_seen)).sort((x,y)=>(y.last_seen||'').localeCompare(x.last_seen||'')||y.saved-x.saved)[0];
   const goals=s.all('SELECT id,title,target_day,created_on,completed_on FROM learning_goals WHERE tenant=? AND student_id=? ORDER BY target_day',...args);
@@ -117,7 +119,20 @@ export function familyDashboard(s,a,requested,now=new Date()) {
     JOIN batches b ON (b.tenant,b.id)=(c.tenant,c.batch_id) WHERE c.tenant=? AND c.date BETWEEN ? AND ? AND c.status='scheduled'
     AND c.batch_id IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM enrolments e WHERE e.tenant=c.tenant AND e.batch_id=c.batch_id AND e.student_id=? AND e.starts_on<=c.date AND (e.ends_on IS NULL OR e.ends_on>c.date))
     ORDER BY c.date DESC,c.starts DESC`,a.tenant,week.start,week.end,ids,child.id).map(r=>({...r,translations:JSON.parse(r.translations)}));
-  portal.insights={day,week,zone,batches,next:child.schedule.find(r=>r.status==='scheduled'&&(r.date>day||(r.date===day&&r.ends>time))),
+  const results=s.all(`SELECT i.title,r.score,r.max_marks,r.submitted_at FROM exam_attempts r JOIN learning_items i
+    ON (i.tenant,i.id)=(r.tenant,r.item_id) WHERE r.tenant=? AND r.student_id=? AND r.submitted_at IS NOT NULL
+    ORDER BY r.submitted_at DESC`,...args);
+  const coverage=s.all(`SELECT c.batch_id,json_extract(j.details,'$.coverage') AS value FROM lesson_journal j
+    JOIN class_sessions c ON (c.tenant,c.id,c.batch_id)=(j.tenant,j.session_id,j.batch_id)
+    WHERE j.tenant=? AND c.batch_id IN (SELECT value FROM json_each(?)) AND c.status='scheduled' AND c.date<=?
+    AND json_extract(j.details,'$.coverage') IS NOT NULL AND EXISTS(SELECT 1 FROM enrolments e WHERE e.tenant=c.tenant AND e.batch_id=c.batch_id
+      AND e.student_id=? AND e.starts_on<=c.date AND (e.ends_on IS NULL OR e.ends_on>c.date))
+    ORDER BY c.date,c.starts`,a.tenant,ids,day,child.id);
+  const batchesCovered=Object.fromEntries(coverage.map(x=>[x.batch_id,x.value]));
+  const studyDays=new Set(goals.map(g=>g.completed_on).filter(Boolean));
+  let cursor=studyDays.has(day)?day:addDays(day,-1),streak=0;
+  while(studyDays.has(cursor)){streak++;cursor=addDays(cursor,-1);}
+  portal.insights={day,week,zone,results,batchesCovered,streak,batches,next:child.schedule.find(r=>r.status==='scheduled'&&(r.date>day||(r.date===day&&r.ends>time))),
     pending,overdue,exams,material,goal:goals.find(g=>!g.completed_on),feedback,timeline,questions,
     attendance:child.attendance.filter(m=>m.date>=week.start&&m.date<=day)};
   return portal;

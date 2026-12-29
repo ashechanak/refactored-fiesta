@@ -39,6 +39,7 @@ export function familyView(data,child,role){
     '<section class="panel family-section"><h2>Personal progress timeline</h2>'+timelineList(data.timeline)+'</section></div>';
 }
 
+import {draftEditor} from './learning.js';
 export async function familyAction(action,id,{state,api,showDialog,notice}){
   if(action==='family-author'){
     const lessons=await api('/api/home-questions');
@@ -61,10 +62,9 @@ export async function familyAction(action,id,{state,api,showDialog,notice}){
   }
   if(action==='family-goal'&&d.goal?.id===id)return showDialog(d.goal.title,'Learning Passport',prose('Target '+d.goal.target_day),{footer:link('Open planner','/portal#passport')+button('Close','close')});
   if(action==='family-work'){
-    const item=d.pending.find(i=>i.id===id);
-    if(item)return showDialog(item.title,item.batch+' · '+itemDate(item,d.zone),prose(item.body)+field('Your answer','body',{type:'textarea',maxlength:12000}),{label:'Submit assignment',submit:async b=>{
-      await api('/api/learning/items/'+encodeURIComponent(id)+'/submit','POST',{body:b.body});notice('Assignment submitted.');
-    }});
+    const data=await api('/api/learning');
+    const item=data.items.find(i=>i.id===id&&i.kind==='assignment');
+    if(item)return draftEditor(item,data,{showDialog,api,notice});
   }
   if(action==='family-read'&&d.material?.id===id){
     await api('/api/learning/items/'+encodeURIComponent(id)+'/shelf','POST',{action:'read'});

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { audit, localDate } from './core.mjs';
-import { check, choice, str, whole } from './validation.mjs';
+import { check, choice, str, whole, resourceLink } from './validation.mjs';
 
 const educators = ['owner','administrator','faculty'];
 const iso = () => new Date().toISOString();
@@ -30,13 +30,24 @@ export function learnerId(s,a) {
   return student.id;
 }
 
-export function learningBoard(s,a) {
-  const batches=batchScope(s,a);
+export function learningBoard(s,a,child) {
+  let batches=batchScope(s,a);
+  if(child){
+    check(!isStaff(a)&&s.one('SELECT 1 FROM student_access WHERE tenant=? AND user_id=? AND student_id=?',a.tenant,a.id,child),'Student unavailable.',404);
+    const day=localDate(s,a);
+    const active=s.all(`SELECT batch_id FROM enrolments e JOIN students st ON (st.tenant,st.id)=(e.tenant,e.student_id)
+      WHERE e.tenant=? AND e.student_id=? AND st.status='active' AND e.starts_on<=? AND (e.ends_on IS NULL OR e.ends_on>?)`,a.tenant,child,day,day);
+    batches=batches.filter(b=>active.some(x=>x.batch_id===b.id));
+  }
   const ids=JSON.stringify(batches.map(b=>b.id));
-  const familyScope = isStaff(a) ? '' : 'AND EXISTS (SELECT 1 FROM student_access x WHERE x.tenant=r.tenant AND x.student_id=r.student_id AND x.user_id=?)';
-  const args=[a.tenant,ids,...(isStaff(a)?[]:[a.id])];
-  const items=s.all(`SELECT i.id,i.batch_id,b.name AS batch,i.kind,i.title,i.body,i.due_at,i.max_marks,i.minutes,ch.category AS challenge,ch.opens_at,ch.closes_at FROM learning_items i LEFT JOIN academic_challenges ch ON (ch.tenant,ch.item_id)=(i.tenant,i.id)
-    JOIN batches b ON (b.tenant,b.id)=(i.tenant,i.batch_id) WHERE i.tenant=? AND b.id IN (SELECT value FROM json_each(?)) ORDER BY i.created_at DESC,i.id`,a.tenant,ids);
+  const familyScope = isStaff(a) ? '' : child ? 'AND r.student_id=?' : 'AND EXISTS (SELECT 1 FROM student_access x WHERE x.tenant=r.tenant AND x.student_id=r.student_id AND x.user_id=?)';
+  const args=[a.tenant,ids,...(isStaff(a)?[]:[child||a.id])];
+  const items=s.all(`SELECT i.id,i.batch_id,b.name AS batch,i.kind,i.title,i.body,i.due_at,i.max_marks,i.minutes,i.created_at,u.name AS teacher,p.name AS subject,
+    d.chapter,d.topic,d.reference,d.late, NULLIF(ch.category,'Scheduled examination') AS challenge,ch.opens_at,ch.closes_at
+    FROM learning_items i JOIN users u ON (u.tenant,u.id)=(i.tenant,i.author_id)
+    LEFT JOIN learning_details d ON (d.tenant,d.item_id)=(i.tenant,i.id)
+    LEFT JOIN academic_challenges ch ON (ch.tenant,ch.item_id)=(i.tenant,i.id)
+    JOIN batches b ON (b.tenant,b.id)=(i.tenant,i.batch_id) LEFT JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.subject_id) WHERE i.tenant=? AND b.id IN (SELECT value FROM json_each(?)) ORDER BY i.created_at DESC,i.id`,a.tenant,ids);
   const related=`JOIN learning_items i ON (i.tenant,i.id)=(r.tenant,r.item_id)
     JOIN students st ON (st.tenant,st.id)=(r.tenant,r.student_id)
     WHERE r.tenant=? AND i.batch_id IN (SELECT value FROM json_each(?)) ${familyScope}`;
@@ -50,7 +61,27 @@ export function learningBoard(s,a) {
    JOIN learning_items i ON (i.tenant,i.id)=(r.tenant,r.item_id)
    WHERE r.tenant=? AND r.student_id=(SELECT id FROM students WHERE tenant=? AND user_id=? AND status='active')
      AND i.batch_id IN (SELECT value FROM json_each(?)) ORDER BY r.last_seen DESC`,a.tenant,a.tenant,a.id,ids):[];
-  return {batches,items,submissions,attempts,resources};
+  const drafts=a.role==='student'?s.all(`SELECT d.item_id,d.answer,d.saved_at,d.revision FROM answer_drafts d
+    JOIN learning_items i ON (i.tenant,i.id)=(d.tenant,d.item_id)
+    JOIN students st ON (st.tenant,st.id)=(d.tenant,d.student_id)
+    WHERE d.tenant=? AND st.user_id=? AND i.batch_id IN (SELECT value FROM json_each(?))`,a.tenant,a.id,ids):[];
+  const files=s.all(`SELECT f.id,f.item_id,f.student_id,f.format FROM coursework_files f JOIN learning_items i
+    ON (i.tenant,i.id)=(f.tenant,f.item_id) WHERE f.tenant=? AND i.batch_id IN (SELECT value FROM json_each(?))
+    AND (f.student_id IS NULL OR ? OR EXISTS(SELECT 1 FROM student_access x WHERE x.tenant=f.tenant AND x.student_id=f.student_id
+      AND x.user_id=? AND (? IS NULL OR x.student_id=?)))`,a.tenant,ids,Number(isStaff(a)),a.id,child??null,child??null);
+  if(files.length){
+    for(const item of items)item.files=files.filter(f=>f.item_id===item.id&&!f.student_id);
+    for(const sub of submissions)sub.files=files.filter(f=>f.item_id===sub.item_id&&f.student_id===sub.student_id);
+  }
+  if(a.role==='student'){
+    const records=s.all(`SELECT p.item_id,p.notes,p.completed,p.revision FROM personal_learning p
+      JOIN students st ON (st.tenant,st.id)=(p.tenant,p.student_id) JOIN learning_items i ON (i.tenant,i.id)=(p.tenant,p.item_id)
+      WHERE p.tenant=? AND st.user_id=? AND st.status='active' AND i.batch_id IN (SELECT value FROM json_each(?))`,a.tenant,a.id,ids);
+    for(const item of items.filter(x=>x.kind==='material'))item.personal=records.find(r=>r.item_id===item.id);
+  }
+  const homeworkHistory=s.all(`SELECT r.seq,r.item_id,r.student_id,r.state,r.message,r.marks,r.recorded_at
+    FROM homework_log r ${related} ORDER BY r.seq DESC`,...args);
+  return {batches,items,submissions,attempts,resources,drafts,homeworkHistory};
 }
 
 export function recordResource(s,a,id,input) {
@@ -68,10 +99,23 @@ export function recordResource(s,a,id,input) {
 function validateQuestions(raw) {
   check(Array.isArray(raw) && raw.length>=1 && raw.length<=100,'Create between 1 and 100 questions.');
   return raw.map(q=>{
+    check(q&&typeof q==='object','Enter a question.');
+    const type=choice(q.type||'single',['single','multiple','number','blank','boolean','assertion','case'],'Question type');
+    const base={type,prompt:str(q.prompt,'Question',{max:2000}),marks:whole(q.marks,'Question marks',1,1000),penalty:whole(q.penalty??0,'Wrong answer deduction',0,1000)};
+    if(type==='number'){
+      check(typeof q.correct==='number'&&Number.isFinite(q.correct)&&Number.isFinite(q.tolerance)&&q.tolerance>=0,'Enter a number and a nonnegative tolerance.');
+      return {...base,correct:q.correct,tolerance:q.tolerance};
+    }
+    if(type==='blank')return {...base,correct:str(q.correct,'Expected answer',{max:500})};
+    if(type==='boolean')return {...base,correct:whole(q.correct,'Correct option',0,1),options:['True','False']};
     check(q && Array.isArray(q.options) && q.options.length>=2 && q.options.length<=6,'Each question needs 2–6 choices.');
     const options=q.options.map(option=>str(option,'Option',{max:800}));
     check(new Set(options).size===options.length,'Use distinct choices for each question.');
-    return {prompt:str(q.prompt,'Question',{max:2000}),options,correct:whole(q.correct,'Correct option',0,options.length-1),marks:whole(q.marks,'Question marks',1,1000)};
+    if(type==='multiple'){
+      check(Array.isArray(q.correct)&&q.correct.length&&new Set(q.correct).size===q.correct.length,'Choose distinct correct options.');
+      return {...base,options,correct:q.correct.map(v=>whole(v,'Correct option',0,options.length-1))};
+    }
+    return {...base,options,correct:whole(q.correct,'Correct option',0,options.length-1)};
   });
 }
 
@@ -91,9 +135,10 @@ export function publishLearning(s,a,input) {
   const id=randomUUID();
   return s.transaction(()=>{
     s.run('INSERT INTO learning_items VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',a.tenant,id,input.batchId,a.id,kind,title,body,due,marks,minutes,JSON.stringify(questions),iso());
-    if(input.challenge){
+    s.run('INSERT INTO learning_details VALUES(?,?,?,?,?,?)',a.tenant,id,str(input.chapter,'Chapter',{optional:true}),str(input.topic,'Topic',{optional:true}),resourceLink(input.reference),Number(kind==='assignment'&&input.late===true));
+    if(input.challenge||input.opensAt||input.closesAt){
       check(kind==='exam','Challenges require assessment questions.');
-      const category=choice(input.challenge,['Daily quiz','Weekly challenge','Monthly competition'],'Challenge type');
+      const category=!input.challenge?'Scheduled examination':choice(input.challenge,['Daily quiz','Weekly challenge','Monthly competition'],'Challenge type');
       const opens=Date.parse(input.opensAt),closes=Date.parse(input.closesAt);
       check(Number.isFinite(opens)&&Number.isFinite(closes)&&closes>opens&&closes>Date.now(),'Choose a valid challenge window.');
       s.run('INSERT INTO academic_challenges VALUES(?,?,?,?,?)',a.tenant,id,category,new Date(opens).toISOString(),new Date(closes).toISOString());
@@ -106,13 +151,26 @@ export function publishLearning(s,a,input) {
 export function submitAssignment(s,a,id,input) {
   const student=learnerId(s,a), item=scopedItem(s,a,id,'assignment');
   const now=iso();
-  check(now<=item.due_at,'The submission deadline has passed.',409);
+  const decision=lastDecision(s,a.tenant,id,student);
+  check(decision!=='Excused','Homework already excused.',409);
+  check(decision==='Returned for correction'||now<=item.due_at||s.one('SELECT late FROM learning_details WHERE tenant=? AND item_id=?',a.tenant,id)?.late,'The submission deadline has passed.',409);
   const body=str(input.body,'Submission',{max:20000});
+  return s.transaction(()=>{
+  const previous=s.one('SELECT body,marks FROM learning_submissions WHERE tenant=? AND item_id=? AND student_id=?',a.tenant,id,student);
+  if(previous&&decision!=='Returned for correction'){
+    check(previous.marks===null,'This submission has already been graded.',409);
+    check(previous.body===body,'Request a correction before resubmitting.',409);
+    return {id};
+  }
+  if(input.revision!=null)check((s.one('SELECT revision FROM answer_drafts WHERE tenant=? AND item_id=? AND student_id=?',a.tenant,id,student)?.revision||0)===input.revision,'Your draft has changed. Reopen the assignment.',409);
   const result=s.run(`INSERT INTO learning_submissions(tenant,item_id,student_id,body,submitted_at) VALUES (?,?,?,?,?)
     ON CONFLICT(tenant,item_id,student_id) DO UPDATE SET body=excluded.body,submitted_at=excluded.submitted_at WHERE marks IS NULL`,
   a.tenant,id,student,body,now);
   check(result.changes,'This submission has already been graded.',409);
+  record(s,a,id,student,now>item.due_at?'Submitted late':'Submitted',body);
+  s.run('DELETE FROM answer_drafts WHERE tenant=? AND item_id=? AND student_id=?',a.tenant,id,student);
   return {id};
+  });
 }
 
 export function reviseAssignment(s,a,id,input) {
@@ -125,8 +183,9 @@ export function reviseAssignment(s,a,id,input) {
     const row=s.one('SELECT * FROM learning_submissions WHERE tenant=? AND item_id=? AND student_id=?',...key);
     check(row&&row.marks!==null&&row.feedback&&row.graded_at===(input.gradedAt??null),'Reopen the current assessment before revising.',409);
     const now=iso();
-    check(now<=item.due_at,'The submission deadline has passed.',409);
+    check(now<=item.due_at||s.one('SELECT late FROM learning_details WHERE tenant=? AND item_id=?',a.tenant,id)?.late,'The submission deadline has passed.',409);
     check(body!==row.body,'Update the answer using the feedback.');
+    record(s,a,id,student,'Submitted',body);
     s.run('INSERT INTO assignment_revisions VALUES(?,?,?,?,?,?,?,?,?,?)',...key,ref,row.body,row.marks,row.feedback,row.graded_at,body,now);
     s.run("UPDATE learning_submissions SET body=?,submitted_at=?,marks=NULL,feedback='',graded_at=NULL WHERE tenant=? AND item_id=? AND student_id=?",body,now,...key);
     return {id};
@@ -141,6 +200,7 @@ export function gradeAssignment(s,a,id,input) {
   return s.transaction(()=>{
     const result=s.run('UPDATE learning_submissions SET marks=?,feedback=?,graded_at=? WHERE tenant=? AND item_id=? AND student_id=?',marks,feedback,iso(),a.tenant,id,str(input.studentId,'Student'));
     check(result.changes,'Submission not found.',404);
+    record(s,a,id,input.studentId,'Evaluated',feedback,marks);
     audit(s,a,'graded','assignment',id,'Assignment graded',{studentId:input.studentId,marks});
     return {id,marks};
   });
@@ -159,7 +219,7 @@ export function startExam(s,a,id) {
     JSON.stringify(questions.map(()=>null)),item.max_marks);
     s.run('UPDATE exam_attempts SET submitted_at=expires_at WHERE tenant=? AND item_id=? AND student_id=? AND submitted_at IS NULL AND expires_at<=?',a.tenant,id,student,now);
     const row=s.one('SELECT expires_at,submitted_at,answers FROM exam_attempts WHERE tenant=? AND item_id=? AND student_id=?',a.tenant,id,student);
-    return {id,expires_at:row.expires_at,submitted_at:row.submitted_at,answers:JSON.parse(row.answers),questions:questions.map(({prompt,options,marks})=>({prompt,options,marks}))};
+    return {id,expires_at:row.expires_at,submitted_at:row.submitted_at,answers:JSON.parse(row.answers),questions:questions.map(({prompt,options,marks,type,penalty})=>({prompt,options,marks,type,penalty}))};
   });
 }
 
@@ -177,11 +237,56 @@ export function saveExam(s,a,id,input) {
     check(typeof input.finish==='boolean' && Array.isArray(input.answers) && input.answers.length===qs.length,'Provide one answer entry for each question.');
     let score=0;
     input.answers.forEach((v,i)=>{
-      check(v===null || (Number.isInteger(v) && v>=0 && v<qs[i].options.length),'Invalid choice.');
-      if (v===qs[i].correct) score+=qs[i].marks;
+      if(v===null)return;
+      const q=qs[i],valid=n=>Number.isInteger(n)&&n>=0&&n<q.options.length;
+      let right=false;
+      if(q.type==='number'){
+        check(Number.isFinite(v),'Invalid number.');
+        right=Math.abs(v-q.correct)<=q.tolerance;
+      }else if(q.type==='blank'){
+        const answer=str(v,'Answer',{max:500});
+        right=answer.toLowerCase()===q.correct.toLowerCase();
+      }else if(q.type==='multiple'){
+        check(Array.isArray(v)&&v.length>0&&v.length<=6&&new Set(v).size===v.length&&v.every(valid),'Invalid choices.');
+        right=v.length===q.correct.length&&v.every(n=>q.correct.includes(n));
+      }else{check(valid(v),'Invalid choice.');right=v===q.correct;}
+      score+=right?q.marks:-(q.penalty||0);
     });
+    score=Math.max(0,score);
     s.run('UPDATE exam_attempts SET answers=?,score=?,submitted_at=? WHERE tenant=? AND item_id=? AND student_id=?',
       JSON.stringify(input.answers),score,input.finish?now:null,a.tenant,id,student);
     return {submitted:input.finish,score:input.finish?score:null,max_marks:item.max_marks};
+  });
+}
+
+export function lastDecision(s,t,item,student){
+  return s.one('SELECT state FROM homework_log WHERE tenant=? AND item_id=? AND student_id=? ORDER BY seq DESC LIMIT 1',t,item,student)?.state;
+}
+function record(s,a,item,student,state,message,marks=null){
+  s.run('INSERT INTO homework_log VALUES(NULL,?,?,?,?,?,?,?,?)',a.tenant,item,student,a.id,state,message,marks,iso());
+}
+export function homeworkRoster(s,a,id){
+  check(isStaff(a),'Teaching access required.',403);
+  const item=scopedItem(s,a,id,'assignment'),day=localDate(s,a);
+  return s.all(`SELECT DISTINCT st.id,st.name,st.number FROM students st JOIN enrolments e ON (e.tenant,e.student_id)=(st.tenant,st.id)
+    WHERE e.tenant=? AND e.batch_id=? AND e.starts_on<=? AND (e.ends_on IS NULL OR e.ends_on>?) AND st.status='active'
+    AND NOT EXISTS(SELECT 1 FROM learning_submissions r WHERE r.tenant=st.tenant AND r.student_id=st.id AND r.item_id=?)
+    ORDER BY st.name`,a.tenant,item.batch_id,day,day,id).map(st=>({...st,excused:lastDecision(s,a.tenant,id,st.id)==='Excused'}));
+}
+export function decideHomework(s,a,id,b){
+  check(isStaff(a),'Teaching access required.',403);
+  const student=str(b.studentId,'Student');
+  const state=choice(b.state,['Excused','Pending','Returned for correction'],'Decision');
+  const message=str(b.message,'Feedback',{max:2000,optional:state!=='Returned for correction'});
+  return s.transaction(()=>{
+    scopedItem(s,a,id,'assignment');
+    if(lastDecision(s,a.tenant,id,student)===state)return {id};
+    if(state==='Returned for correction'){
+      const row=s.one('SELECT marks,submitted_at FROM learning_submissions WHERE tenant=? AND item_id=? AND student_id=?',a.tenant,id,student);
+      check(row&&row.marks===null&&row.submitted_at===b.submittedAt,'Only current, ungraded work can be returned.',409);
+    }else check(homeworkRoster(s,a,id).some(st=>st.id===student&&st.excused===(state==='Pending')),'Choose a current student without a submission.',409);
+    record(s,a,id,student,state,message);
+    audit(s,a,'updated','assignment',id,state,{student});
+    return {id};
   });
 }

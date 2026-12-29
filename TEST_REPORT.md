@@ -1,5 +1,9 @@
 # Aptilore verification | 28 December 2026
 
+## Unified classroom · 29 December 2026 · local
+
+All 118 tests passed with Node 24.24. The production build and both browser runs passed. Use node scripts/browser-smoke.mjs for regression and node scripts/browser-smoke.mjs --classroom for the classroom workflow. The second run checks 1600, 820, 390 and 320 px, light and dark modes, teacher updates, grade visibility, a network interruption, photo transfer, private drafts, personal notes, teacher answers, certificate issue and topic charts. The schema 034 restore rehearsal compared the original application tables after two opens at 035 and checked SQLite and foreign keys. No production records were used. See CLASSROOM_REPORT.md for exclusions.
+
 ## Photo upload production verification · 29 December 2026
 
 Before deployment, the encrypted backup passed an independent restore comparison, checksum, SQLite integrity and foreign key checks, all 34 migration entries and the daily recovery check. The temporary SSH key was revoked and removed and the CLI signed out. The packaged checker passed again after deployment.

@@ -1,5 +1,9 @@
 # Aptilore | 29 December 2026
 
+## Unified classroom · local branch · migration 035
+
+The academic upgrade is in aptilore/unified-classroom. My Classroom shares enrolments, schedules, homework, diary entries, attendance, materials and exams with linked family accounts. The production branch is unchanged. No live migration or paid service was authorised for this phase. Review CLASSROOM_REPORT.md and CLASSROOM_MATRIX.csv before release. The five phases still have open requirements. Verify a fresh encrypted backup and zero cost before any approved production action.
+
 ## Student photo shortcuts · live
 
 The student header, sidebar and My profile have direct camera controls. The owner and administrator can also update a student's picture directly from Student Accounts. Photo inputs accept up to 15 MB and use the existing cropped photo and approval workflow. No migration or new dependency. Production now runs 553519e. The fresh encrypted backup Aptilore-before-photo-20261229-012816.dpapi and verification toolkit Aptilore-verify-photo.zip are in the local outputs directory. The live database passed the startup check and both HTTPS addresses serve the tested photo controls.

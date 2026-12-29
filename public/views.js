@@ -1,9 +1,12 @@
+import {deskPages,overviewStrip,sideExtras} from './desk.js';
 import {registerPanel,portrait,photoPath} from './academics.js';
 import { brand, button, cap, currency, dt, empty, esc, field, heroArt, icon, initials, linkButton, monthLabel, number, options, person, shortTime, status, table } from './ui.js';
 
 const definitions = [
   ['dashboard', 'Overview', 'grid', 'owner', null],
   ['portal', 'Overview', 'grid', 'parent student', null],
+  ...deskPages,
+  ['recall','Aptilore Recall','layers','student','Innovation'],
   ['registrations','Student Accounts','users','owner administrator','Operations'],
   ['admissions', 'Admissions', 'admissions', 'owner receptionist', 'Operations'],
   ['students', 'Students', 'users', 'owner faculty receptionist', 'Academic'],
@@ -15,6 +18,8 @@ const definitions = [
   ['notices', 'Notifications', 'bell', 'owner student parent faculty receptionist accountant', 'Institute'],
   ['editorial','Website editor','report','owner administrator','Institute'],
   ['settings', 'Settings', 'settings', 'owner', 'Institute'],
+  ['awards','Certificates','school','owner administrator faculty parent student','Academic'],
+  ['questions','Doubt Resolution','users','owner administrator faculty student','Innovation'],
   ['classroom','Classroom notes','report','owner administrator faculty parent','Academic'],
   ['projects','Innovation Showcase','layers','owner administrator faculty student','Academic'],
   ['arena','Challenge Arena','school','owner administrator faculty student parent','Academic'],
@@ -69,18 +74,25 @@ export function shell(state, content) {
   const home=(pages.find(row=>row[1]==='Overview')||pages[0])[0];
   const active = pages.find(row => row[0] === page);
   const navigate = row => `<a href="#${row[0]}" class="nav-link${row[0] === page ? ' active' : ''}"${row[0] === page ? ' aria-current="page"' : ''}>${icon(row[2], 18)}<span>${row[1]}</span></a>`;
-  const groups = ['Academic','Operations','Institute'].filter(group => pages.some(row => row[4] === group));
-  const mobile = pages.filter(row => ['dashboard', 'portal', 'students', 'admissions', 'timetable', 'fees', 'attendance'].includes(row[0])).slice(0, 4);
-  return `<div class="layout">
+  const groupOf=row=>!student&&row[4]==='Innovation'?'Academic':student?({projects:'Innovation',arena:'Assessment',passport:'Assessment',awards:'Assessment'}[row[0]]||row[4]):row[4];
+  const groups = ['Academic','Assessment','Innovation','Operations','Institute'].filter(group => pages.some(row => groupOf(row) === group));
+  const mobile = pages.filter(row => ['dashboard', 'portal','my-classroom','homework', 'students', 'admissions', 'timetable', 'fees', 'attendance'].includes(row[0])).slice(0, 4);
+  const groupNav=group=>{
+    const links=pages.filter(row=>groupOf(row)===group).map(navigate).join('');
+    if(!student)return `<div class="nav-group"><span>${esc(group)}</span>${links}</div>`;
+    const expanded=groupOf(active)===group||group==='Academic';
+    return `<details class="desk-nav" ${expanded?'open':''}><summary>${group}${icon('down',14)}</summary>${links}${sideExtras(group)}</details>`;
+  };
+  return `<div class="layout${student?' learner-layout':''}">
     <aside class="sidebar" id="sidebar"><a href="#${home}" class="portal-home" aria-label="Aptilore home">${brand(institute)}</a>
       <a href="#${home}" class="academy portal-home" aria-label="Institute home"><span class="academy-icon">${icon('school', 19)}</span><div><strong>${esc(institute.name)}</strong><small>${esc(roleLabel(user.role))}</small></div></a>
-      <nav aria-label="Main navigation">${pages.filter(row => !row[4]).map(navigate).join('')}${groups.map(group => `<div class="nav-group"><span>${esc(group)}</span>${pages.filter(row => row[4] === group).map(navigate).join('')}</div>`).join('')}</nav>
+      <nav aria-label="Main navigation">${pages.filter(row => !row[4]).map(navigate).join('')}${groups.map(groupNav).join('')}</nav>
       <div class="sidebar-bottom">${session.demo ? '<div class="environment"><i></i> Demo workspace</div>' : ''}<div class="profile">
         ${student?'<button type="button" class="student-profile-link" data-action="my-profile" aria-haspopup="dialog">'+identity+'</button>'+camera:identity}
         <button class="icon-button" data-action="logout" title="Sign out" aria-label="Sign out">${icon('logout', 17)}</button></div>
       </div>
     </aside><div class="mobile-scrim" data-action="menu"></div>
-    <div class="workspace"><header class="topbar"><div class="crumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Open menu" aria-expanded="false">${icon('menu')}</button><span>Workspace</span>${icon('right', 14)}<strong>${esc(active?.[1])}</strong></div>
+    <div class="workspace"><header class="topbar"><div class="crumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Open menu" aria-expanded="false">${icon('menu')}</button>${student?'<button type="button" data-action="desk-collapse" aria-label="Toggle sidebar" aria-expanded="true" class="icon-button collapse-rail">'+icon('menu',17)+'</button>':''}<span>Workspace</span>${icon('right', 14)}<strong>${esc(active?.[1])}</strong></div>
     <div class="top-actions"><span class="top-date">${icon('calendar', 16)} ${dt(session.today, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
       <span class="top-divider"></span><button class="icon-button" data-action="theme" aria-label="Toggle light or dark theme" title="Toggle theme">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 18)}</button>
       <a href="#notices" class="icon-button bell" aria-label="Notifications" title="Notifications">${icon('bell', 18)}</a>${student?`<button class="top-avatar" type="button" data-action="my-profile" aria-haspopup="dialog" aria-label="My profile" title="My profile">${avatar}</button>${camera}`:`<span class="top-avatar" title="${esc(user.name)}">${esc(initials(user.name))}</span>`}
@@ -187,7 +199,7 @@ export function studentsView(state) {
     <div class="panel searchable">${subhead('Student directory', `${rows.length} students`, search('Search students'))}
     ${table(['Student', 'Class', 'Board', 'Batch', 'Status', 'Actions'], rows.map((row, i) => [
       row.has_photo&&state.session.user.role!=='receptionist'?'<div class="person">'+portrait(row)+'<span><strong>'+esc(row.name)+'</strong><small>'+esc(row.number)+'</small></span></div>':person(row.name, row.number, i), esc(row.class_name||'Unassigned'), esc(row.board||'Unassigned'), text(row.batches), status(row.status),
-      `<div class="row-actions">${action('Profile', 'student-profile', row.id)}${owner ? action('Edit profile','reg-profile',row.id) + action('Enrol', 'enrol', row.id) + action('Status', 'student-status', row.id) : ''}</div>`,
+      `<div class="row-actions">${action('Profile', 'student-profile', row.id)}${owner ? action('Edit profile','reg-profile',row.id) + action('Enrol', 'enrol', row.id) + action('Status', 'student-status', row.id) + (state.session.user.role==='owner'&&row.session_id&&row.status==='active'?action('Promote','desk-promote',row.id):'') : ''}</div>`,
     ]), 'No students in this directory yet.')}</div>`;
 }
 
@@ -207,7 +219,7 @@ export function timetableView(state, rows, range) {
   const isOwner = ['owner','administrator'].includes(state.session.user.role);
   return `${heading('Timetable', 'Plan classes, recurring sessions and substitutions.',
     linkButton('Export ICS', `/api/schedule.ics?start=${range.start}&end=${range.end}`) +
-    (isOwner ? button('Schedule class', 'schedule', { symbol: 'plus', type: 'primary' }) : ''))}
+    (isOwner ? button('Calendar event','desk-event')+button('Schedule class', 'schedule', { symbol: 'plus', type: 'primary' }) : ''))}
   <section class="panel">
     <div class="panel-head calendar-head"><div><h2>${esc(dt(range.start, { day: 'numeric', month: 'short' }))} – ${esc(dt(range.end))}</h2><p>${rows.length} scheduled or cancelled entries</p></div>
     <div class="inline-actions">
@@ -217,7 +229,7 @@ export function timetableView(state, rows, range) {
     ${table(['Date', 'Time', 'Batch', 'Faculty', 'Room', 'Status', 'Actions'], rows.map((row, i) => [
       esc(dt(row.date, { weekday: 'short', day: 'numeric', month: 'short' })), `${esc(shortTime(row.starts))}<small>to ${esc(shortTime(row.ends))}</small>`,
       person(row.batch, row.label || row.subject, i), text(row.teacher), text(row.room), status(row.conducted?'conducted':row.status),
-      row.status === 'scheduled' ? `<div class="row-actions">${action('Roster', 'attendance-open', row.id)}${!row.conducted&&row.date<=state.session.today?action('Mark conducted','held-class',row.id):''}${isOwner&&!row.conducted ? action('Edit', 'schedule', row.id) + action('Cancel', 'schedule-cancel', row.id) : ''}</div>` : '—',
+      row.status === 'scheduled' ? `<div class="row-actions">${action('Roster', 'attendance-open', row.id)}${action(row.conducted?'Class diary':'Lesson details','desk-lesson',row.id)}${!row.conducted&&row.date<=state.session.today?action('Mark conducted','held-class',row.id):''}${isOwner&&!row.conducted ? action('Edit', 'schedule', row.id) + action('Cancel', 'schedule-cancel', row.id) : ''}</div>` : '—',
     ]), 'No classes in this date range.')}
   </section>`;
 }
@@ -301,7 +313,7 @@ export function reportsView(state,archives=[]) {
 export function notificationsView(state, rows) {
   return `${heading('Notifications', 'Institute announcements and reminders.', ['owner','administrator'].includes(state.session.user.role) ? button('Publish notice', 'notice', { symbol: 'plus', type: 'primary' }) : '')}
     <div class="notice-list">${rows.map(row => `<article class="panel notice"><span class="tile-icon blue">${icon('bell', 20)}</span><div>
-    <h2>${esc(row.title)}</h2><small>${esc(dt(row.created_at))} · ${row.audience === 'all' ? 'Everyone' : esc(cap(row.audience))}</small><p>${esc(row.body)}</p></div></article>`).join('') || `<section class="panel">${empty('No notifications yet.', 'bell')}</section>`}</div>`;
+    <h2>${esc(row.title)}</h2><small>${esc(dt(row.created_at))} · ${row.audience === 'all' ? 'Everyone' : esc(cap(row.audience))}</small><p>${esc(row.body)}</p>${row.read===false?button('Mark read','desk-read',{id:row.id}):row.read?'<small>Read</small>':''}</div></article>`).join('') || `<section class="panel">${empty('No notifications yet.', 'bell')}</section>`}</div>`;
 }
 
 export function settingsView(state, syllabuses = []) {
@@ -330,7 +342,7 @@ export function settingsView(state, syllabuses = []) {
 }
 
 import {familyView} from './family.js';
-function coursePanel(child, insights, role) {
+export function coursePanel(child, insights, role) {
   const courses=child.courses||[];
   const programme=course=>{
     const query=new URLSearchParams({batch:course.id});
@@ -376,7 +388,7 @@ export function portalView(state, data) {
   return `${heading(state.session.user.role === 'parent' ? 'Family portal' : 'Learning portal', 'Your classes, attendance and fee history.', childControl)}
   <section class="hero portal-hero${student ? ' student-welcome' : ''}"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name||'General account')} · ${esc(selected.batches||'Awaiting batch assignment')}</span><h2>${title}</h2>
     <p>${esc(state.session.institute.name)}</p>${button('Student ID card','family-id',{id:selected.id})}</div>${heroArt()}</section>
-  ${coursePanel(selected,data.insights,state.session.user.role)}
+  ${overviewStrip(data,selected)}${coursePanel(selected,data.insights,state.session.user.role)}
   ${registerPanel(state,selected)}${familyView(data.insights,selected,state.session.user.role)}
   <div class="summary-strip"><div><small>Upcoming classes</small><strong>${selected.schedule.filter(row => row.status === 'scheduled').length}</strong></div><div><small>Recent attendance</small><strong>${selected.rate === null ? '—' : selected.rate + '%'}</strong></div><div><small>Outstanding fees</small><strong>${currency(due)}</strong></div></div>
   <div class="dashboard-grid"><section id="class-routine" tabindex="-1" class="panel">${subhead('Class routine', 'Next 30 days')}
@@ -385,7 +397,7 @@ export function portalView(state, data) {
     ${data.notices.length ? `<div class="activity-list">${data.notices.slice(0, 4).map(row => `<div>${icon('bell', 17)}<span><strong>${esc(row.title)}</strong><small>${esc(row.body)}</small></span></div>`).join('')}</div>` : empty('No announcements yet.')}</section></div>
   <section class="panel">${subhead('Attendance history', 'Current month and previous two months')}
     ${table(['Date', 'Batch', 'Attendance'], selected.attendance.map(row => [esc(dt(row.date)), esc(row.batch), status(row.status)]), 'No attendance marks yet.')}</section>
-  <section class="panel">${subhead('Fee invoices', 'Charges and balances by fee period')}
+  <section class="panel" id="desk-fees">${subhead('Fee invoices', 'Charges and balances by fee period')}
     ${table(['Month', 'Batch', 'Expected', 'Credit', 'Allocated', 'Outstanding'], selected.invoices.map(row => [esc(monthLabel(row.period)), esc(row.batch), currency(row.amount_paise), currency(row.credit_paise), currency(row.paid_paise), currency(row.amount_paise - row.credit_paise - row.paid_paise)]), 'No fee invoices yet.')}</section>
   <section class="panel">${subhead('Payment receipts', 'Recorded payments and receipt copies')}
     ${table(['Receipt', 'Date', 'Method', 'Amount', 'Status'], selected.payments.map(row => [action(row.receipt_number, 'receipt', row.id), esc(dt(row.received_on)), esc(row.method), currency(row.amount_paise), status(row.reversed_at ? 'reversed' : 'recorded')]), 'No receipts yet.')}</section>`;

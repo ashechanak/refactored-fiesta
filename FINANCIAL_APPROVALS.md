@@ -50,3 +50,5 @@ Student profile requests for 034 were developed locally at ₹0 with fictional a
 Student photo shortcuts were developed locally at ₹0. The 15 MB allowance applies to the source file on the device. The existing 240 × 240 private picture format and storage limits remain in effect. No production change or additional service.
 
 29 December 2026 · The owner approved deploying the student photo shortcuts at ₹0. The release used the existing Railway trial. Railway showed no invoice and zero current and projected bills before and after deployment. No paid service, purchase, billing change or new resource was needed.
+
+29 December 2026 · Local unified classroom work and fictional-data tests cost ₹0. No paid feature, hosted build, external AI request, third-party delivery, plan change or production migration was activated. Review storage headroom, enforceable caps and backup requirements before a release.

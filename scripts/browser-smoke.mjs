@@ -1,5 +1,6 @@
 import {longWord, fullText} from './syllabus-fixture.mjs';
 import assert from 'node:assert/strict';
+import {deskSmoke} from './desk-smoke.mjs';
 import {experienceSmoke} from './experience-smoke.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -88,6 +89,10 @@ try {
   };
   await cdp('Runtime.enable');
   await cdp('Page.enable');
+  if(process.argv.includes('--classroom')){
+    await deskSmoke({store,fixtureOwner,fixtureStudent,fixtureBatch,origin,cdp,wait,click,evaluate,screenshot});
+    assert.deepEqual(exceptions,[]);
+  }else{
   await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`window.reviewPerf={lcp:0,cls:0};
     for(const type of ['largest-contentful-paint','layout-shift']){
       if(PerformanceObserver.supportedEntryTypes.includes(type))new PerformanceObserver(list=>{for(const e of list.getEntries()){
@@ -924,6 +929,7 @@ try {
   await experienceSmoke({origin,cdp,wait,evaluate,click,screenshot,select});
   assert.deepEqual(exceptions, []);
   console.log('Browser smoke passed. Board and class syllabus navigation, studios, mobile navigation, public admissions, role portals, exams, family results, fee receipts, publishing, private goals, experiments, astronomy and enquiries verified.');
+  }
 } finally {
   socket?.close();
   browser.kill();
