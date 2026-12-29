@@ -1,5 +1,9 @@
 # Aptilore verification | 28 December 2026
 
+## Production release 036 · 29 December 2026
+
+The fresh Windows-encrypted backup was independently restored in memory twice, including from the extracted toolkit. Migration 036 preserved all earlier rows and field values in rehearsal. SQLite integrity and foreign-key checks passed. The approved build had 126 passing Node tests and two Chrome workflows. Production health, trusted HTTPS on seven paths per host, 21 matching public files on both hosts and 19 signed-out access denials passed. Private account workflows used fictional local accounts only.
+
 ## Academic update 036 · local · 29 December 2026
 
 Build, 126 Node tests, full Chrome suite and expanded classroom workflow passed. The latter checks the reader from three signed-in pages, study sessions, individual publication, written exams, grading, practice and Recall. Migration rehearsals from 034 and 035 compared stored rows, integrity and foreign keys. Fixtures are fictional. Live HTTPS checks on seven paths per host passed. No 036 production change.

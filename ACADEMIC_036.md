@@ -1,6 +1,8 @@
 # Aptilore academic update 036
 
-**Local release candidate · 29 December 2026 · ₹0 spent · Live version remains 035**
+**Production release 036 · 29 December 2026 · ₹0 spent**
+
+See RELEASE_036.md for the deployment record. The following local verification notes describe the pre-release assessment.
 
 ## Student experience
 
@@ -34,11 +36,11 @@ Existing publication and submission endpoints validate recipients, multiple batc
 - Local build and 126 Node tests passed. Migration rehearsals copied, restored and reopened populated fictional databases starting at 034 and 035, compared every prior application table, checked integrity and checked foreign keys. No production data was used.
 - Chrome exercised the signed-in reader from Overview, My Subjects and My Classroom, account-bound navigation, offline reconnect, timetable, draft recovery, study preferences, publishing to selected recipients, written marking, student results, practice and Recall. The broader smoke run covers admissions, roles, parent links, fees, labs, profile, original PDF and unrelated public areas.
 - Visual checks used 320, 390, 820 and 1600 pixel viewports and both themes. References 1–3 and 8 guided the home and menus. References 4–6 and 10 guided subject rows and chapter breakdowns. References 7 and 9 guided performance and tools. The mobile menu remains at the top to preserve the five bottom destinations. Screenshots use fictional records. They are local previews.
-- HTTPS verified on both hosts for the root, admissions, portal and four role login paths. The root domain returned 200. The www address redirected with 301 to the same HTTPS path on the root domain. The public check validates release 035 only.
+- HTTPS verified on both hosts for the root, admissions, portal and four role login paths. The root domain returned 200. The www address redirected with 301 to the same HTTPS path on the root domain. The original public check validated release 035. The checks were repeated after release 036.
 
 ## Release and operating limits
 
-No production access to the database, new backup, migration, DNS operation or deployment was performed. Prior authorisation covered 035. Before a release of 036, obtain specific production approval under AGENTS.md, confirm enforceable zero billing again and take a fresh encrypted independent backup. Verify its restore, compare record counts, run migration against a copy, check foreign keys, then deploy and verify both hosts. Keep the earlier build and the original database snapshot. For a regression, pause new writes, capture the post-release state, and validate the earlier build against a copy. Preserve post-release writes and reconcile them before any database restoration. Do not overwrite the live volume with an older copy.
+Owner approval for 036 was received. Backup, rehearsal, deployment and checks on both hosts succeeded. Keep the earlier build and the original database snapshot. For a regression, pause new writes, capture the post-release state, and validate the earlier build against a copy. Preserve post-release writes and reconcile them before any database restoration. Do not overwrite the live volume with an older copy.
 
 Railway reported a non-invoiced trial with zero current and projected bill. Permanent free hosting is unresolved. This release adds zero subscriptions and no paid API calls. Files, database growth, bandwidth and builds use host allowances. No ongoing hosting price is assumed. The tutor needs a separately approved loopback model and settings. Meeting and recording links require host access. Email, push, external malware scanning, payment processing and managed video are inactive or unconfigured. No price is quoted or spending authorised for them.
 
@@ -48,7 +50,7 @@ See ACADEMIC_MATRIX_036.csv for the 43 numbered sections and 1,042 detail rows, 
 
 | Section | Feature | Status | Evidence and remaining limits |
 | --- | --- | --- | --- |
-| 1 | Preservation | In progress | Restore rehearsals start at 034 and 035. Local migration only. A fresh production backup is required. |
+| 1 | Preservation | In progress | Restore rehearsals start at 034 and 035. Live 036 followed a fresh encrypted backup and restore rehearsal. |
 | 2 | Student overview | In progress | Live account data drives cards, coverage, upcoming classes, shortcuts and continue learning. Published history determines score availability. |
 | 3 | Sidebar | In progress | Student navigation uses the signed-in shell, including library, practice and lab. Top menu expands on mobile. External meeting and resource hosts may require separate access. |
 | 4 | Unified My Classroom | Tested | Teaching, subject and student records are scoped on the server. Classroom links now open syllabuses directly. The main window spans 180 previous and 185 future days. |
@@ -86,7 +88,7 @@ See ACADEMIC_MATRIX_036.csv for the 43 numbered sections and 1,042 detail rows, 
 | 36 | Export and recovery | In progress | New owner homework history and audit summary CSV. Review records are retained. Recovery rehearsed only on synthetic copies. |
 | 37 | Reliability and scalability | In progress | Lookup indexes and lazy loading for recording content and chapter images. Production volume, load and latency tests pending. |
 | 38 | Integrations and spending | Requires owner configuration | No paid services activated. Hosting is still on trial. No permanent free-hosting guarantee. |
-| 39 | Phased execution | In progress | Local milestone 036 includes work across phases. No phase certified fully complete. |
+| 39 | Phased execution | In progress | Deployed milestone 036 includes work across phases. No phase certified fully complete. |
 | 40 | End-to-end verification | In progress | Automated tests and two real-browser workflows. No live user records, external provider or physical device tests. |
 | 41 | Requirements audit | Implemented | Original 43-section inventory retained with updated evidence. Broad items remain open where partial. |
 | 42 | Implementation report | Implemented | See ACADEMIC_036.md for current checkpoint, scope and verification. |

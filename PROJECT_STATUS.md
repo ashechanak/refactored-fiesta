@@ -1,5 +1,9 @@
 # Aptilore | 29 December 2026
 
+## Production release 036 · 29 December 2026
+
+Commit 7a90d01 deployed successfully through the existing production branch after explicit owner approval. Migration 036 ran during startup after the live database, daily recovery point and a separate pre-upgrade snapshot were verified. No domain or subscription changes. The updated student portal, classroom, syllabus reader and academic tools are live. The wider academic roadmap remains open. See RELEASE_036.md, ACADEMIC_036.md and ACADEMIC_MATRIX_036.csv.
+
 ## Academic update 036 · local · 29 December 2026
 
 Student portal and academic update 036 is prepared locally on aptilore/academic-completion. Overview, classroom and subject syllabus links remain signed in. See ACADEMIC_036.md and ACADEMIC_MATRIX_036.csv for the release scope. Production is still on 035. A separate approval, zero billing check and verified fresh encrypted restore are required before release.

@@ -1,5 +1,9 @@
 # Financial register
 
+## Production release 036 · 29 December 2026
+
+The owner approved release 036 at zero additional cost. Railway reported an existing non-invoiced trial before and after deployment, current bill 0 and projected bill 0. No new services, changes to billing or subscription upgrades. Ongoing free hosting remains unconfirmed.
+
 ## Academic update 036 · local · 29 December 2026
 
 Local development, database rehearsal and Chrome testing cost ₹0. Railway still reports trial status, zero current and projected invoice and no paid plan. No service activated, release triggered, subscription changed or additional charge approved.
