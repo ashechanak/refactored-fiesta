@@ -32,7 +32,7 @@ export function familyView(data,child,role){
     const lesson=data.next,work=data.pending[0],resource=data.material,goal=data.goal;
     cards.push(card('Next class',lesson?'<strong>'+esc(lesson.label||lesson.batch)+'</strong>'+prose(dayLabel(lesson.date)+' · '+lesson.starts)+button('Class details','family-class',{id:lesson.id}):'<p>No upcoming class on your timetable.</p>'));
     cards.push(card('Work due',work?'<strong>'+esc(work.title)+'</strong>'+prose(itemDate(work,data.zone))+button('Open assignment','family-work',{id:work.id}):'<p>Your assignments are up to date.</p>'));
-    cards.push(card('Continue learning',resource?'<strong>'+esc(resource.title)+'</strong>'+prose(resource.batch)+button('Read material','family-read',{id:resource.id}):goal?'<strong>'+esc(goal.title)+'</strong>'+prose('Target '+goal.target_day)+button('Open study goal','family-goal',{id:goal.id}):'<p>Try an experiment and save what you discover.</p>'+link('Open Discovery Lab','/explore#experiment')));
+    cards.push(card('Continue learning',resource?'<strong>'+esc(resource.title)+'</strong>'+prose(resource.batch)+button('Read material','family-read',{id:resource.id}):goal?'<strong>'+esc(goal.title)+'</strong>'+prose('Target '+goal.target_day)+button('Open study goal','family-goal',{id:goal.id}):'<p>Try an experiment and save what you discover.</p>'+link('Open Discovery Lab','#discovery')));
   }
   return '<section class="panel family-overview"><h2>'+(parent?'My Child This Week':'My Day')+'</h2><p>'+(parent?esc(child.name+' · '+dayLabel(data.week.start)+' – '+dayLabel(data.week.end)):esc(dayLabel(data.day)))+'</p><div class="family-cards">'+cards.join('')+'</div></section>'+
     '<div class="dashboard-grid"><section class="panel family-section"><h2>One question to try at home</h2>'+(data.questions.length?data.questions.map(questionCard).join(''):'<p>Your teacher’s questions for this week will appear here.</p>')+'</section>'+
@@ -60,7 +60,7 @@ export async function familyAction(action,id,{state,api,showDialog,notice}){
     const l=d.next;
     return showDialog(l.label||l.batch,l.date+' · '+l.starts+'–'+l.ends,prose([l.batch,l.room].filter(Boolean).join(' · ')));
   }
-  if(action==='family-goal'&&d.goal?.id===id)return showDialog(d.goal.title,'Learning Passport',prose('Target '+d.goal.target_day),{footer:link('Open planner','/portal#passport')+button('Close','close')});
+  if(action==='family-goal'&&d.goal?.id===id)return showDialog(d.goal.title,'Learning Passport',prose('Target '+d.goal.target_day),{footer:link('Open planner','#passport')+button('Close','close')});
   if(action==='family-work'){
     const data=await api('/api/learning');
     const item=data.items.find(i=>i.id===id&&i.kind==='assignment');

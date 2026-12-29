@@ -1,6 +1,6 @@
 import {models} from './lab-models.js';
 import {bindNotebook} from './lab-notebook.js';
-const box=document.querySelector('#experiment');
+export function bindExperiment(box){
 if(box){
  const select=box.querySelector('#experiment-name'),params=box.querySelector('#parameters'),canvas=box.querySelector('canvas'),ctx=canvas.getContext('2d');
  const groups=new Map();
@@ -26,3 +26,5 @@ if(box){
 }
 
 if(box)bindNotebook(box);
+}
+if(!document.querySelector('main[data-section]'))bindExperiment(document.querySelector('#experiment'));

@@ -19,7 +19,7 @@ export function batchScope(s, a) {
 
 function scopedItem(s,a,id,kind) {
   const row=s.one('SELECT * FROM learning_items WHERE tenant=? AND id=? AND kind=?',a.tenant,id,kind);
-  check(row && batchScope(s,a).some(b=>b.id===row.batch_id),'Learning item not found.',404);
+  check(row && audienceFilter(s,a)(row) && batchScope(s,a).some(b=>b.id===row.batch_id),'Learning item not found.',404);
   return row;
 }
 
@@ -43,8 +43,9 @@ export function learningBoard(s,a,child) {
   const familyScope = isStaff(a) ? '' : child ? 'AND r.student_id=?' : 'AND EXISTS (SELECT 1 FROM student_access x WHERE x.tenant=r.tenant AND x.student_id=r.student_id AND x.user_id=?)';
   const args=[a.tenant,ids,...(isStaff(a)?[]:[child||a.id])];
   const items=s.all(`SELECT i.id,i.batch_id,b.name AS batch,i.kind,i.title,i.body,i.due_at,i.max_marks,i.minutes,i.created_at,u.name AS teacher,p.name AS subject,
-    d.chapter,d.topic,d.reference,d.late, NULLIF(ch.category,'Scheduled examination') AS challenge,ch.opens_at,ch.closes_at
+    o.category,o.difficulty,o.mode,o.location,o.report_at,o.syllabus,o.release,o.ranking,d.chapter,d.topic,d.reference,d.late, NULLIF(ch.category,'Scheduled examination') AS challenge,ch.opens_at,ch.closes_at
     FROM learning_items i JOIN users u ON (u.tenant,u.id)=(i.tenant,i.author_id)
+    LEFT JOIN exam_options o ON (o.tenant,o.item_id)=(i.tenant,i.id)
     LEFT JOIN learning_details d ON (d.tenant,d.item_id)=(i.tenant,i.id)
     LEFT JOIN academic_challenges ch ON (ch.tenant,ch.item_id)=(i.tenant,i.id)
     JOIN batches b ON (b.tenant,b.id)=(i.tenant,i.batch_id) LEFT JOIN catalogue p ON (p.tenant,p.id)=(b.tenant,b.subject_id) WHERE i.tenant=? AND b.id IN (SELECT value FROM json_each(?)) ORDER BY i.created_at DESC,i.id`,a.tenant,ids);
@@ -55,8 +56,22 @@ export function learningBoard(s,a,child) {
   s.run('UPDATE exam_attempts SET submitted_at=expires_at WHERE tenant=? AND submitted_at IS NULL AND expires_at<=?',a.tenant,now);
   const submissions=s.all(`SELECT r.item_id,r.student_id,st.name AS student,r.body,r.marks,r.feedback,r.submitted_at,r.graded_at
     FROM learning_submissions r ${related} ORDER BY r.submitted_at DESC`,...args);
-  const attempts=s.all(`SELECT r.item_id,r.student_id,st.name AS student,CASE WHEN r.submitted_at IS NOT NULL THEN r.score END AS score,
+  const attempts=s.all(`SELECT r.item_id,r.student_id,st.name AS student,(SELECT score FROM released_exams x WHERE (x.tenant,x.item_id,x.student_id)=(r.tenant,r.item_id,r.student_id)) AS score,
     r.max_marks,r.expires_at,r.submitted_at FROM exam_attempts r ${related} ORDER BY r.started_at DESC`,...args);
+  if(!isStaff(a)&&attempts.length&&(child||a.role==='student')){
+    const released=s.all(`SELECT r.item_id,i.questions,r.answers FROM released_exams r
+      JOIN learning_items i ON (r.tenant,r.item_id)=(i.tenant,i.id)
+      LEFT JOIN academic_challenges c ON (c.tenant,c.item_id)=(i.tenant,i.id)
+      WHERE r.tenant=? AND r.student_id=? AND i.batch_id IN (SELECT value FROM json_each(?))
+      AND (c.closes_at IS NULL OR c.closes_at<=?)`,a.tenant,child||learnerId(s,a),ids,now);
+    const byId=new Map(attempts.map(row=>[row.item_id,row]));
+    for(const r of released){
+      const answers=JSON.parse(r.answers);
+      const objective=JSON.parse(r.questions).map((q,i)=>q.type==='written'?null:points(q,answers[i])===q.marks).filter(x=>x!==null);
+      const attempt=byId.get(r.item_id);
+      if(attempt&&objective.length)attempt.accuracy={correct:objective.filter(Boolean).length,total:objective.length};
+    }
+  }
   const resources=a.role==='student'?s.all(`SELECT r.item_id,r.last_seen,r.saved FROM learner_resources r
    JOIN learning_items i ON (i.tenant,i.id)=(r.tenant,r.item_id)
    WHERE r.tenant=? AND r.student_id=(SELECT id FROM students WHERE tenant=? AND user_id=? AND status='active')
@@ -81,7 +96,9 @@ export function learningBoard(s,a,child) {
   }
   const homeworkHistory=s.all(`SELECT r.seq,r.item_id,r.student_id,r.state,r.message,r.marks,r.recorded_at
     FROM homework_log r ${related} ORDER BY r.seq DESC`,...args);
-  return {batches,items,submissions,attempts,resources,drafts,homeworkHistory};
+  const allow=audienceFilter(s,a,child);
+  return {batches,items:items.filter(allow),submissions:submissions.filter(allow),attempts:attempts.filter(allow),
+    resources:resources.filter(allow),drafts:drafts.filter(allow),homeworkHistory:homeworkHistory.filter(allow)};
 }
 
 export function recordResource(s,a,id,input) {
@@ -100,8 +117,11 @@ function validateQuestions(raw) {
   check(Array.isArray(raw) && raw.length>=1 && raw.length<=100,'Create between 1 and 100 questions.');
   return raw.map(q=>{
     check(q&&typeof q==='object','Enter a question.');
-    const type=choice(q.type||'single',['single','multiple','number','blank','boolean','assertion','case'],'Question type');
+    const type=choice(q.type||'single',['single','multiple','number','blank','boolean','assertion','case','written','match','diagram'],'Question type');
     const base={type,prompt:str(q.prompt,'Question',{max:2000}),marks:whole(q.marks,'Question marks',1,1000),penalty:whole(q.penalty??0,'Wrong answer deduction',0,1000)};
+    base.explanation=str(q.explanation,'Explanation',{optional:true,max:3000});
+    if(type==='written')return {...base,penalty:0};
+    if(type==='diagram')base.diagram=str(q.diagram,'Diagram',{max:3000});
     if(type==='number'){
       check(typeof q.correct==='number'&&Number.isFinite(q.correct)&&Number.isFinite(q.tolerance)&&q.tolerance>=0,'Enter a number and a nonnegative tolerance.');
       return {...base,correct:q.correct,tolerance:q.tolerance};
@@ -111,6 +131,12 @@ function validateQuestions(raw) {
     check(q && Array.isArray(q.options) && q.options.length>=2 && q.options.length<=6,'Each question needs 2–6 choices.');
     const options=q.options.map(option=>str(option,'Option',{max:800}));
     check(new Set(options).size===options.length,'Use distinct choices for each question.');
+    if(type==='match'){
+      check(Array.isArray(q.left)&&q.left.length===options.length&&Array.isArray(q.correct)&&q.correct.length===options.length,'Provide one pair per choice.');
+      const correct=q.correct.map(n=>whole(n,'Pair',0,options.length-1));
+      check(new Set(correct).size===options.length,'Use each choice once.');
+      return {...base,options,left:q.left.map(v=>str(v,'Pair',{max:500})),correct};
+    }
     if(type==='multiple'){
       check(Array.isArray(q.correct)&&q.correct.length&&new Set(q.correct).size===q.correct.length,'Choose distinct correct options.');
       return {...base,options,correct:q.correct.map(v=>whole(v,'Correct option',0,options.length-1))};
@@ -121,6 +147,15 @@ function validateQuestions(raw) {
 
 export function publishLearning(s,a,input) {
   check(isStaff(a),'Teaching access is required.',403);
+  if(input.extraBatches!==undefined){
+    check(['assignment','material'].includes(input.kind)&&Array.isArray(input.extraBatches)&&input.students===undefined,'Choose either batches or individual recipients.');
+    const batches=[...new Set([input.batchId,...input.extraBatches])];
+    check(batches.length<=30,'Select up to 30 batches per operation.');
+    return s.transaction(()=>{
+      const ids=batches.map(batchId=>publishLearning(s,a,{...input,batchId,extraBatches:undefined}).id);
+      return {id:ids[0],ids};
+    });
+  }
   const kind=choice(input.kind,['material','assignment','exam'],'Item type');
   check(batchScope(s,a).some(row=>row.id===input.batchId),'Choose an authorised batch.',403);
   const title=str(input.title,'Title',{max:160}), body=str(input.body,'Content',{max:20000,optional:kind==='exam'});
@@ -136,6 +171,7 @@ export function publishLearning(s,a,input) {
   return s.transaction(()=>{
     s.run('INSERT INTO learning_items VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',a.tenant,id,input.batchId,a.id,kind,title,body,due,marks,minutes,JSON.stringify(questions),iso());
     s.run('INSERT INTO learning_details VALUES(?,?,?,?,?,?)',a.tenant,id,str(input.chapter,'Chapter',{optional:true}),str(input.topic,'Topic',{optional:true}),resourceLink(input.reference),Number(kind==='assignment'&&input.late===true));
+    publicationSettings(s,a,id,input,questions);
     if(input.challenge||input.opensAt||input.closesAt){
       check(kind==='exam','Challenges require assessment questions.');
       const category=!input.challenge?'Scheduled examination':choice(input.challenge,['Daily quiz','Weekly challenge','Monthly competition'],'Challenge type');
@@ -219,7 +255,8 @@ export function startExam(s,a,id) {
     JSON.stringify(questions.map(()=>null)),item.max_marks);
     s.run('UPDATE exam_attempts SET submitted_at=expires_at WHERE tenant=? AND item_id=? AND student_id=? AND submitted_at IS NULL AND expires_at<=?',a.tenant,id,student,now);
     const row=s.one('SELECT expires_at,submitted_at,answers FROM exam_attempts WHERE tenant=? AND item_id=? AND student_id=?',a.tenant,id,student);
-    return {id,expires_at:row.expires_at,submitted_at:row.submitted_at,answers:JSON.parse(row.answers),questions:questions.map(({prompt,options,marks,type,penalty})=>({prompt,options,marks,type,penalty}))};
+    const progress=s.one('SELECT flags,revision FROM exam_progress WHERE tenant=? AND item_id=? AND student_id=?',a.tenant,id,student);
+    return {id,serverTime:iso(),flags:JSON.parse(progress?.flags||'[]'),revision:progress?.revision||0,expires_at:row.expires_at,submitted_at:row.submitted_at,answers:JSON.parse(row.answers),questions:questions.map(({prompt,options,marks,type,penalty,left,diagram})=>({prompt,options,marks,type,penalty,left,diagram}))};
   });
 }
 
@@ -231,31 +268,20 @@ export function saveExam(s,a,id,input) {
     const now=iso();
     if (row.submitted_at || now>=row.expires_at) {
       if (!row.submitted_at) s.run('UPDATE exam_attempts SET submitted_at=expires_at WHERE tenant=? AND item_id=? AND student_id=?',a.tenant,id,student);
-      return {submitted:true,score:row.score,max_marks:row.max_marks};
+      return {submitted:true,score:releasedScore(s,a.tenant,id,student),max_marks:row.max_marks};
     }
     const qs=JSON.parse(item.questions);
     check(typeof input.finish==='boolean' && Array.isArray(input.answers) && input.answers.length===qs.length,'Provide one answer entry for each question.');
-    let score=0;
-    input.answers.forEach((v,i)=>{
-      if(v===null)return;
-      const q=qs[i],valid=n=>Number.isInteger(n)&&n>=0&&n<q.options.length;
-      let right=false;
-      if(q.type==='number'){
-        check(Number.isFinite(v),'Invalid number.');
-        right=Math.abs(v-q.correct)<=q.tolerance;
-      }else if(q.type==='blank'){
-        const answer=str(v,'Answer',{max:500});
-        right=answer.toLowerCase()===q.correct.toLowerCase();
-      }else if(q.type==='multiple'){
-        check(Array.isArray(v)&&v.length>0&&v.length<=6&&new Set(v).size===v.length&&v.every(valid),'Invalid choices.');
-        right=v.length===q.correct.length&&v.every(n=>q.correct.includes(n));
-      }else{check(valid(v),'Invalid choice.');right=v===q.correct;}
-      score+=right?q.marks:-(q.penalty||0);
-    });
-    score=Math.max(0,score);
+    const score=Math.max(0,input.answers.reduce((sum,v,i)=>sum+points(qs[i],v),0));
+    const revision=s.one('SELECT revision FROM exam_progress WHERE tenant=? AND item_id=? AND student_id=?',a.tenant,id,student)?.revision||0;
+    check(input.revision===undefined||input.revision===revision,'Answers changed on another device. Reopen the exam.',409);
+    if(input.flags!==undefined){
+      check(Array.isArray(input.flags)&&input.flags.length===qs.length&&input.flags.every(f=>typeof f==='boolean'),'Check review flags.');
+      s.run('INSERT INTO exam_progress VALUES(?,?,?,?,?) ON CONFLICT(tenant,item_id,student_id) DO UPDATE SET flags=excluded.flags,revision=excluded.revision',a.tenant,id,student,JSON.stringify(input.flags),revision+1);
+    }else s.run('UPDATE exam_progress SET revision=revision+1 WHERE tenant=? AND item_id=? AND student_id=?',a.tenant,id,student);
     s.run('UPDATE exam_attempts SET answers=?,score=?,submitted_at=? WHERE tenant=? AND item_id=? AND student_id=?',
       JSON.stringify(input.answers),score,input.finish?now:null,a.tenant,id,student);
-    return {submitted:input.finish,score:input.finish?score:null,max_marks:item.max_marks};
+    return {revision:revision+1,submitted:input.finish,score:input.finish?releasedScore(s,a.tenant,id,student):null,max_marks:item.max_marks};
   });
 }
 
@@ -271,7 +297,9 @@ export function homeworkRoster(s,a,id){
   return s.all(`SELECT DISTINCT st.id,st.name,st.number FROM students st JOIN enrolments e ON (e.tenant,e.student_id)=(st.tenant,st.id)
     WHERE e.tenant=? AND e.batch_id=? AND e.starts_on<=? AND (e.ends_on IS NULL OR e.ends_on>?) AND st.status='active'
     AND NOT EXISTS(SELECT 1 FROM learning_submissions r WHERE r.tenant=st.tenant AND r.student_id=st.id AND r.item_id=?)
-    ORDER BY st.name`,a.tenant,item.batch_id,day,day,id).map(st=>({...st,excused:lastDecision(s,a.tenant,id,st.id)==='Excused'}));
+    AND (NOT EXISTS (SELECT 1 FROM item_audience v WHERE v.tenant=e.tenant AND v.item_id=?)
+      OR EXISTS(SELECT 1 FROM item_audience v WHERE v.tenant=e.tenant AND v.item_id=? AND v.student_id=st.id))
+    ORDER BY st.name`,a.tenant,item.batch_id,day,day,id,id,id).map(st=>({...st,excused:lastDecision(s,a.tenant,id,st.id)==='Excused'}));
 }
 export function decideHomework(s,a,id,b){
   check(isStaff(a),'Teaching access required.',403);
@@ -288,5 +316,117 @@ export function decideHomework(s,a,id,b){
     record(s,a,id,student,state,message);
     audit(s,a,'updated','assignment',id,state,{student});
     return {id};
+  });
+}
+
+export function audienceFilter(s,a,child=null){
+  if(isStaff(a))return ()=>true;
+  const today=localDate(s,a);
+  const denied=new Set(s.all(`SELECT DISTINCT t.item_id FROM item_audience t WHERE t.tenant=? AND NOT EXISTS (
+    SELECT 1 FROM item_audience v
+    JOIN student_access x ON (x.tenant,x.student_id)=(v.tenant,v.student_id)
+    JOIN students st ON (st.tenant,st.id)=(x.tenant,x.student_id)
+    JOIN learning_items i ON (i.tenant,i.id)=(v.tenant,v.item_id)
+    JOIN enrolments e ON (e.tenant,e.student_id,e.batch_id)=(x.tenant,x.student_id,i.batch_id)
+    WHERE v.tenant=t.tenant AND v.item_id=t.item_id AND x.user_id=? AND st.status='active'
+    AND (? IS NULL OR x.student_id=?) AND e.starts_on<=? AND (e.ends_on IS NULL OR e.ends_on>?))`,
+    a.tenant,a.id,child,child,today,today).map(r=>r.item_id));
+  return r=>!denied.has(r.item_id??r.id);
+}
+
+export function teachingRoster(s,a){
+  check(isStaff(a),'Teaching access required.',403);
+  const day=localDate(s,a);
+  return s.all(`SELECT DISTINCT e.batch_id,st.id,st.name,st.number FROM students st
+    JOIN enrolments e ON (e.tenant,e.student_id)=(st.tenant,st.id)
+    WHERE e.tenant=? AND e.batch_id IN (SELECT value FROM json_each(?))
+    AND e.starts_on<=? AND (e.ends_on IS NULL OR e.ends_on>?) AND st.status='active' ORDER BY st.name`,
+    a.tenant,JSON.stringify(batchScope(s,a).map(b=>b.id)),day,day);
+}
+function publicationSettings(s,a,id,b,questions){
+  if(b.students!==undefined){
+    check(Array.isArray(b.students)&&b.students.length>0,'Select at least one student.');
+    const allowed=new Set(teachingRoster(s,a).filter(r=>r.batch_id===b.batchId).map(r=>r.id));
+    for(const student of new Set(b.students)){
+      check(allowed.has(student),'Student outside the selected batch.',403);
+      s.run('INSERT INTO item_audience VALUES(?,?,?)',a.tenant,id,student);
+    }
+  }
+  if(!questions.length)return;
+  const review=questions.some(q=>q.type==='written')||b.review===true;
+  const report=b.reportAt?Date.parse(b.reportAt):null;
+  if(report!==null)check(Number.isFinite(report)&&report<=Date.parse(b.opensAt),'Reporting time must be on or before the exam opens.');
+  if(b.ranking)check(b.closesAt,'Set an exam window before enabling rankings.');
+  s.run('INSERT INTO exam_options VALUES(?,?,?,?,?,?,?,?,?,?)',a.tenant,id,
+    str(b.category||'Test','Exam type',{max:80}),choice(b.difficulty||'Standard',['Foundation','Standard','Advanced'],'Difficulty'),
+    review?'review':'automatic',choice(b.mode||'Online',['Online','Supervised'],'Mode'),
+    str(b.location,'Venue',{optional:true}),report===null?null:new Date(report).toISOString(),
+    str(b.syllabus,'Syllabus',{optional:true,max:5000}),Number(b.ranking===true));
+}
+function releasedScore(s,t,id,student){
+  return s.one('SELECT score FROM released_exams WHERE tenant=? AND item_id=? AND student_id=?',t,id,student)?.score??null;
+}
+function points(q,v){
+  if(v===null)return 0;
+  const valid=n=>Number.isInteger(n)&&n>=0&&n<q.options.length;
+  let right=false;
+  if(q.type==='written'){str(v,'Written answer',{max:6000});return 0;}
+  if(q.type==='number'){
+    check(Number.isFinite(v),'Invalid number.');
+    right=Math.abs(v-q.correct)<=q.tolerance;
+  }else if(q.type==='blank'){
+    right=str(v,'Answer',{max:500}).toLowerCase()===q.correct.toLowerCase();
+  }else if(q.type==='match'){
+    check(Array.isArray(v)&&v.length===q.options.length&&v.every(x=>x===null||valid(x)),'Invalid pairing.');
+    right=v.every((x,i)=>x===q.correct[i]);
+  }else if(q.type==='multiple'){
+    check(Array.isArray(v)&&v.length>0&&v.length<=6&&new Set(v).size===v.length&&v.every(valid),'Invalid choices.');
+    right=v.length===q.correct.length&&v.every(n=>q.correct.includes(n));
+  }else{check(valid(v),'Invalid choice.');right=v===q.correct;}
+  return right?q.marks:-(q.penalty||0);
+}
+export function examPaper(s,a,id,student){
+  const item=scopedItem(s,a,id,'exam'),staff=isStaff(a);
+  if(!staff)student=learnerId(s,a);
+  const key=[a.tenant,id,student||''];
+  const row=s.one('SELECT * FROM exam_attempts WHERE tenant=? AND item_id=? AND student_id=?',...key);
+  check(row?.submitted_at,'Submitted paper unavailable.',404);
+  const score=releasedScore(s,...key);
+  const window=s.one('SELECT closes_at FROM academic_challenges WHERE tenant=? AND item_id=?',a.tenant,id);
+  const config=s.one('SELECT * FROM exam_options WHERE tenant=? AND item_id=?',a.tenant,id);
+  if(!staff){
+    check(score!==null,'Awaiting assessment.',409);
+    check(!window||window.closes_at<=iso(),'Solutions unlock after the examination closes.',409);
+  }
+  const review=s.one('SELECT * FROM exam_reviews WHERE tenant=? AND item_id=? AND student_id=?',...key);
+  const marks=JSON.parse(review?.grading||'[]'),answers=JSON.parse(row.answers);
+  const questions=JSON.parse(item.questions).map((q,i)=>({...q,answer:answers[i],
+    earned:q.type==='written'?marks[i]??null:points(q,answers[i])}));
+  const result={questions,score,feedback:review?.feedback||'',revision:review?.revision||0,
+    editable:staff&&config?.release==='review'&&!review?.published_at,
+    seconds:Math.max(0,Math.round((Date.parse(row.submitted_at)-Date.parse(row.started_at))/1000))};
+  if(config?.ranking&&window?.closes_at<=iso()&&score!==null){
+    const stats=s.one('SELECT count(*) n,1+sum(score>?) position,round(avg(score),1) average FROM released_exams WHERE tenant=? AND item_id=?',score,a.tenant,id);
+    if(stats.n>=5)result.rank=stats;
+  }
+  return result;
+}
+export function markPaper(s,a,id,b){
+  check(isStaff(a),'Teaching access required.',403);
+  return s.transaction(()=>{
+    const paper=examPaper(s,a,id,b.student);
+    check(paper.editable&&paper.revision===b.revision,'Assessment changed or already published. Reopen the paper.',409);
+    check(typeof b.publish==='boolean'&&Array.isArray(b.marks),'Invalid review.');
+    const grading=paper.questions.map((q,i)=>q.type!=='written'?q.earned:
+      b.marks[i]==null&&!b.publish?null:whole(b.marks[i],'Written marks',0,q.marks));
+    const feedback=str(b.feedback,'Feedback',{optional:true,max:5000}),now=iso();
+    s.run(`INSERT INTO exam_reviews VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(tenant,item_id,student_id) DO UPDATE SET
+      author_id=excluded.author_id,grading=excluded.grading,feedback=excluded.feedback,revision=excluded.revision,
+      updated_at=excluded.updated_at,published_at=excluded.published_at`,
+      a.tenant,id,b.student,a.id,JSON.stringify(grading),feedback,paper.revision+1,now,b.publish?now:null);
+    if(b.publish)s.run('UPDATE exam_attempts SET score=? WHERE tenant=? AND item_id=? AND student_id=?',
+      Math.max(0,grading.reduce((sum,v)=>sum+v,0)),a.tenant,id,b.student);
+    audit(s,a,b.publish?'released':'reviewed','exam',id,'Exam assessment',{student:b.student});
+    return {ok:true};
   });
 }

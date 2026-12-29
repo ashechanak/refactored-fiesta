@@ -2,11 +2,11 @@ import {randomUUID} from 'node:crypto';
 import {pixelsToPng} from './editorial-media.mjs';
 import {importSyllabus} from './syllabus-import.mjs';
 import {check,HttpError} from './validation.mjs';
-import {batchScope,learnerId,publishLearning,submitAssignment} from './learning.mjs';
+import {audienceFilter,batchScope,learnerId,publishLearning,submitAssignment} from './learning.mjs';
 const mb=1024*1024;
 export const uploadBudget=13*mb;
 
-async function readFile(file){
+export async function readFile(file){
   check(file instanceof File&&file.size>0&&file.size<=5*mb,'Choose a file up to 5 MB.',413);
   if(file.type==='application/octet-stream'){
     const raw=Buffer.from(await file.arrayBuffer());
@@ -39,20 +39,21 @@ export async function coursework(s,a,itemId,bytes,contentType){
   for(const file of files)parsed.push(await readFile(file));
   return s.transaction(()=>{
     const used=s.one('SELECT coalesce(sum(length(bytes)),0) AS n FROM coursework_files WHERE tenant=?',a.tenant).n;
-    check(used+parsed.reduce((n,x)=>n+x.bytes.length,0)<=64*mb,'The institute coursework file allowance is full. Please contact your educator.',413);
+    const copies=itemId||!Array.isArray(fields.extraBatches)?1:new Set([fields.batchId,...fields.extraBatches]).size;
+    check(used+copies*parsed.reduce((n,x)=>n+x.bytes.length,0)<=64*mb,'The institute coursework file allowance is full. Please contact your educator.',413);
     if(itemId){
       check(!s.one('SELECT 1 FROM learning_submissions WHERE tenant=? AND item_id=? AND student_id=?',a.tenant,itemId,student),'Work already received.',409);
       if(!fields.body?.trim())fields.body='Submitted attached work.';
     }
     const result=itemId?submitAssignment(s,a,itemId,fields):publishLearning(s,a,fields);
-    for(const file of parsed)s.run('INSERT INTO coursework_files VALUES(?,?,?,?,?,?)',a.tenant,randomUUID(),result.id,student,file.format,file.bytes);
+    for(const target of result.ids||[result.id])for(const file of parsed)s.run('INSERT INTO coursework_files VALUES(?,?,?,?,?,?)',a.tenant,randomUUID(),target,student,file.format,file.bytes);
     return result;
   });
 }
 export function readCoursework(s,a,id){
   const row=s.one(`SELECT f.item_id,f.student_id,f.format,i.batch_id FROM coursework_files f
     JOIN learning_items i ON (i.tenant,i.id)=(f.tenant,f.item_id) WHERE f.tenant=? AND f.id=?`,a.tenant,id);
-  check(row&&batchScope(s,a).some(b=>b.id===row.batch_id),'File unavailable.',404);
+  check(row&&audienceFilter(s,a)(row)&&batchScope(s,a).some(b=>b.id===row.batch_id),'File unavailable.',404);
   if(row.student_id&&['parent','student'].includes(a.role)){
     check(s.one('SELECT 1 FROM student_access WHERE tenant=? AND user_id=? AND student_id=?',a.tenant,a.id,row.student_id),'File unavailable.',404);
   }

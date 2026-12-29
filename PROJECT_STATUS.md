@@ -1,5 +1,9 @@
 # Aptilore | 29 December 2026
 
+## Academic update 036 · local · 29 December 2026
+
+Student portal and academic update 036 is prepared locally on aptilore/academic-completion. Overview, classroom and subject syllabus links remain signed in. See ACADEMIC_036.md and ACADEMIC_MATRIX_036.csv for the release scope. Production is still on 035. A separate approval, zero billing check and verified fresh encrypted restore are required before release.
+
 ## Unified classroom · live · migration 035
 
 Release 0412a92 is live on Railway. My Classroom shares enrolments, schedules, homework, diary entries, attendance, materials and exams with linked family accounts. The owner approved release 0412a92 and migration 035 at ₹0. The fresh encrypted backup Aptilore-before-035-20261229-144045.dpapi and Aptilore-verify-035.zip are in the local outputs folder. Railway verified a separate pre-upgrade snapshot before migration. Both HTTPS addresses passed the release checks. CLASSROOM_REPORT.md and CLASSROOM_MATRIX.csv document the pre-release scope and remaining requirements. The five-phase plan remains incomplete.

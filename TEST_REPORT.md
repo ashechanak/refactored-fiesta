@@ -1,5 +1,9 @@
 # Aptilore verification | 28 December 2026
 
+## Academic update 036 · local · 29 December 2026
+
+Build, 126 Node tests, full Chrome suite and expanded classroom workflow passed. The latter checks the reader from three signed-in pages, study sessions, individual publication, written exams, grading, practice and Recall. Migration rehearsals from 034 and 035 compared stored rows, integrity and foreign keys. Fixtures are fictional. Live HTTPS checks on seven paths per host passed. No 036 production change.
+
 ## Production release 035 · 29 December 2026
 
 The pre-release backup was sealed with Windows user protection and verified on an independent in-memory restore. All 34 migration entries matched. Migration 035 on a disposable restored database preserved every original row and field, created 12 empty tables and 8 indexes and passed SQLite integrity and foreign key checks. The verification toolkit also passed after extraction. The memory-only key was revoked, its absence confirmed and the CLI signed out.

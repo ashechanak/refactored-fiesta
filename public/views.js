@@ -1,3 +1,4 @@
+import {journey} from './journey.js';
 import {deskPages,overviewStrip,sideExtras} from './desk.js';
 import {registerPanel,portrait,photoPath} from './academics.js';
 import { brand, button, cap, currency, dt, empty, esc, field, heroArt, icon, initials, linkButton, monthLabel, number, options, person, shortTime, status, table } from './ui.js';
@@ -80,7 +81,7 @@ export function shell(state, content) {
   const groupNav=group=>{
     const links=pages.filter(row=>groupOf(row)===group).map(navigate).join('');
     if(!student)return `<div class="nav-group"><span>${esc(group)}</span>${links}</div>`;
-    const expanded=groupOf(active)===group||group==='Academic';
+    const expanded=true;
     return `<details class="desk-nav" ${expanded?'open':''}><summary>${group}${icon('down',14)}</summary>${links}${sideExtras(group)}</details>`;
   };
   return `<div class="layout${student?' learner-layout':''}">
@@ -99,7 +100,7 @@ export function shell(state, content) {
       <button type="button" class="header-signout" data-action="logout">${icon('logout',16)}Sign out</button>
     </div></header>
     <main class="main-content" id="main-content" data-section="${esc(page)}">${content}</main></div>
-    <nav class="mobile-bottom" aria-label="Quick navigation">${mobile.map(navigate).join('')}<button type="button" class="nav-link" data-action="menu">${icon('menu', 19)}<span>Menu</span></button></nav>
+    <nav class="mobile-bottom" aria-label="Quick navigation">${student?[['portal','Home','grid'],['subjects','Courses','book'],['exams','Exams','attendance'],['insight','Progress','report']].map(navigate).join('')+'<button type="button" class="nav-link" data-action="my-profile">'+icon('users',19)+'<span>Profile</span></button>':mobile.map(navigate).join('')+'<button type="button" class="nav-link" data-action="menu">'+icon('menu', 19)+'<span>Menu</span></button>'}</nav>
   </div>`;
 }
 
@@ -219,7 +220,7 @@ export function timetableView(state, rows, range) {
   const isOwner = ['owner','administrator'].includes(state.session.user.role);
   return `${heading('Timetable', 'Plan classes, recurring sessions and substitutions.',
     linkButton('Export ICS', `/api/schedule.ics?start=${range.start}&end=${range.end}`) +
-    (isOwner ? button('Calendar event','desk-event')+button('Schedule class', 'schedule', { symbol: 'plus', type: 'primary' }) : ''))}
+    (isOwner ? button('Calendar history','desk-events')+button('Calendar event','desk-event')+button('Schedule class', 'schedule', { symbol: 'plus', type: 'primary' }) : ''))}
   <section class="panel">
     <div class="panel-head calendar-head"><div><h2>${esc(dt(range.start, { day: 'numeric', month: 'short' }))} – ${esc(dt(range.end))}</h2><p>${rows.length} scheduled or cancelled entries</p></div>
     <div class="inline-actions">
@@ -302,7 +303,7 @@ export function reportsView(state,archives=[]) {
   const role = state.session.user.role;
   const available = ['owner','administrator'].includes(role) ? reports : role === 'accountant' ? reports.slice(3) : reports.slice(0, role === 'receptionist' ? 2 : 3);
   return `${heading('Reports', 'Export registers for institute records and review.', monthInput(state.month))}
-    ${role==='owner'?registerPanel(state):''}
+    ${role==='owner'?registerPanel(state)+'<div class="dc-actions">'+linkButton('Homework history · CSV','/api/history/homework.csv')+linkButton('Audit trail · CSV','/api/history/audit.csv')+'</div>':''}
       <div class="batch-grid report-grid">${available.map(([id, name, copy, symbol]) => `<article class="panel batch-card">
       <div class="tile-icon blue">${icon(symbol, 20)}</div><h2>${esc(name)}</h2><p>${esc(copy)}</p>
       <div class="inline-actions report-actions">${linkButton('Excel', `/api/reports/${id}.xlsx?month=${state.month}`)}
@@ -311,7 +312,7 @@ export function reportsView(state,archives=[]) {
 }
 
 export function notificationsView(state, rows) {
-  return `${heading('Notifications', 'Institute announcements and reminders.', ['owner','administrator'].includes(state.session.user.role) ? button('Publish notice', 'notice', { symbol: 'plus', type: 'primary' }) : '')}
+  return `${heading('Notifications', 'Institute announcements and reminders.', ['owner','administrator'].includes(state.session.user.role) ? button('Publish notice', 'notice', { symbol: 'plus', type: 'primary' }) : ['student','parent'].includes(state.session.user.role)?button('Learning preferences','desk-preferences'):'')}
     <div class="notice-list">${rows.map(row => `<article class="panel notice"><span class="tile-icon blue">${icon('bell', 20)}</span><div>
     <h2>${esc(row.title)}</h2><small>${esc(dt(row.created_at))} · ${row.audience === 'all' ? 'Everyone' : esc(cap(row.audience))}</small><p>${esc(row.body)}</p>${row.read===false?button('Mark read','desk-read',{id:row.id}):row.read?'<small>Read</small>':''}</div></article>`).join('') || `<section class="panel">${empty('No notifications yet.', 'bell')}</section>`}</div>`;
 }
@@ -320,6 +321,7 @@ export function settingsView(state, syllabuses = []) {
   const i = state.session.institute;
   const accounts = state.directory.accounts;
   return `${heading('Settings', 'Configure the institute profile, reference data and account access.')}
+  ${state.session.user.role==='owner'?button('AI Guru controls','desk-tutor-controls'):''}
   <div class="settings-grid">
     <section class="panel">${subhead('Institute profile', 'Branding and operational defaults')}
       <form class="inline-form" data-save-settings><div class="form-grid">
@@ -347,14 +349,14 @@ export function coursePanel(child, insights, role) {
   const programme=course=>{
     const query=new URLSearchParams({batch:course.id});
     if(course.board_id)query.set('board',course.board_id);
-    return '<a class="action-link" href="/syllabus?'+esc(query.toString())+'" target="_blank" rel="noopener">Read course syllabus'+icon('arrow',16)+'</a>';
+    return button('Read course syllabus','desk-programme',{id:course.id});
   };
   const syllabus=g=>{
     const query=new URLSearchParams({batch:g.batch_id,board:g.board_id,edition:g.publication_id});
     const base='/syllabus-file/'+encodeURIComponent(g.publication_id);
     return `<div class="course-syllabus">
       <strong>${esc(g.subject)} · ${esc(g.state_name||g.board)}</strong>
-      <div><a class="action-link" href="/syllabus?${esc(query.toString())}#online-syllabus" target="_blank" rel="noopener">Read online${icon('arrow',16)}</a>
+      <div>${button('Read online','desk-syllabus',{id:g.publication_id})}
       <a class="action-link" href="${base}/pdf" download>Download PDF${icon('download',16)}</a>
       ${g.format&&g.format!=='pdf'?'<a class="action-link" href="'+base+'/original" download>Original '+esc(g.format.toUpperCase())+'</a>':''}</div>
     </div>`;
@@ -387,8 +389,8 @@ export function portalView(state, data) {
   const due = selected.invoices.reduce((sum, row) => sum + row.amount_paise - row.paid_paise - row.credit_paise, 0);
   return `${heading(state.session.user.role === 'parent' ? 'Family portal' : 'Learning portal', 'Your classes, attendance and fee history.', childControl)}
   <section class="hero portal-hero${student ? ' student-welcome' : ''}"><div class="hero-copy"><span class="eyebrow"><i></i> ${esc(selected.class_name||'General account')} · ${esc(selected.batches||'Awaiting batch assignment')}</span><h2>${title}</h2>
-    <p>${esc(state.session.institute.name)}</p>${button('Student ID card','family-id',{id:selected.id})}</div>${heroArt()}</section>
-  ${overviewStrip(data,selected)}${coursePanel(selected,data.insights,state.session.user.role)}
+    ${student?'<p>Every day is a chance to discover something new.</p><strong class="jy-streak">'+icon('fire',18)+' '+(data.insights?.streak||0)+'-day learning streak</strong>':'<p>'+esc(state.session.institute.name)+'</p>'}${button('Student ID card','family-id',{id:selected.id})}</div>${heroArt()}</section>
+  ${student?journey(data,selected):overviewStrip(data,selected)}<!--account-controls-->${coursePanel(selected,data.insights,state.session.user.role)}
   ${registerPanel(state,selected)}${familyView(data.insights,selected,state.session.user.role)}
   <div class="summary-strip"><div><small>Upcoming classes</small><strong>${selected.schedule.filter(row => row.status === 'scheduled').length}</strong></div><div><small>Recent attendance</small><strong>${selected.rate === null ? '—' : selected.rate + '%'}</strong></div><div><small>Outstanding fees</small><strong>${currency(due)}</strong></div></div>
   <div class="dashboard-grid"><section id="class-routine" tabindex="-1" class="panel">${subhead('Class routine', 'Next 30 days')}

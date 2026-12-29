@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {enrol,localDate,saveBatch,saveSession} from '../src/core.mjs';
-import {publishLearning,gradeAssignment} from '../src/learning.mjs';
+import {publishLearning,gradeAssignment,submitAssignment} from '../src/learning.mjs';
 import {saveLesson} from '../src/unified.mjs';
 import {addDays} from '../src/validation.mjs';
 
@@ -15,16 +15,72 @@ export async function deskSmoke({store:s,fixtureOwner:a,fixtureStudent,fixtureBa
   saveLesson(s,a,previous.id,{revision:0,kind:'Regular',mode:'Offline',chapter:'Algebra',notes:'We compared both sides of linear equations.',next:'Graphing lines',coverage:25});
   const task=publishLearning(s,a,{kind:'assignment',batchId:other.id,title:'Ray diagrams',chapter:'Optics',body:'Draw and label the path of a light ray.',dueAt:new Date(Date.now()+172800000).toISOString(),maxMarks:10});
   publishLearning(s,a,{kind:'exam',batchId:other.id,title:'Optics quiz',minutes:20,opensAt:new Date(Date.now()+90000000).toISOString(),closesAt:new Date(Date.now()+96000000).toISOString(),questions:[{prompt:'Which lens converges light?',options:['Convex','Concave'],correct:0,marks:1}]});
+  if(!s.one("SELECT 1 FROM student_syllabuses WHERE tenant=? AND student_id=?",a.tenant,student))
+    s.run("INSERT INTO public_syllabuses(tenant,id,batch_id,board_id,content,subject_id) VALUES(?,?,?,?,?,?)",a.tenant,crypto.randomUUID(),fixtureBatch,batch.board_id||s.one("SELECT board_id FROM students WHERE tenant=? AND id=?",a.tenant,student).board_id,'Study of equations',batch.subject_id);
   const size=(width,height)=>cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600});
   await size(1600,1010);
   await cdp('Page.navigate',{url:origin+'/login/student'});
   await click('[data-action="demo"][data-id="student"]');
   await wait('!!document.querySelector(".student-welcome")');
   await click('[data-action="theme"]');
+  await wait('!!document.querySelector(".jy-quick") && !document.querySelector(".student-welcome").getAnimations({subtree:true}).length');
+  for(const [width,height] of [[1600,1100],[820,1060],[390,844],[320,740]]){
+    await size(width,height);
+    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'Student home width '+width);
+    await screenshot('home-'+width);
+  }
+  await click('[data-action="theme"]');
+  await size(390,844);
+  await screenshot('home-light-390');
+  await evaluate('document.querySelector(".jy-quick").scrollIntoView({block:"center"})');
+  await screenshot('quick-light-390');
+  await evaluate('window.scrollTo(0,0)');
+  await click('[data-action=desk-search]');
+  await wait('!!document.querySelector("#modal [name=findRecord]")');
+  await evaluate(`{const q=document.querySelector('#modal [name=findRecord]');q.value='Ray diagrams';q.dispatchEvent(new Event('input'))}`);
+  await wait('document.querySelector("[data-hits]")?.innerText.includes("Ray diagrams")');
+  await click('#modal [data-action=close]');
+  await click('.mobile-bottom [href="#subjects"]');
+  await wait('!!document.querySelector(".jy-subject")');
+  await screenshot('subjects-390');
+  await evaluate('document.querySelector(".jy-subject [data-action=desk-syllabus]").closest("details").open=true');
+  await click('.jy-subject[open] [data-action="desk-syllabus"]');
+  await wait('!!document.querySelector("#modal[open] .jy-reader")');
+  assert.ok(await evaluate('location.hash==="#subjects" && !document.querySelector("input[type=password]")'));
+  await screenshot('reader-390');
+  await click('#modal [data-action="close"]');
+  await size(1600,1010);
+  await click('.jy-subject[open] .jy-chapter summary');
+  await screenshot('chapter-1600');
+  for(const page of ['books','practice','discovery','portal']){
+    await click('.sidebar [href="#'+page+'"]');
+    await wait('document.querySelector("main")?.dataset.section==="'+page+'"');
+    if(page==='discovery'){
+      await wait('!!document.querySelector("#experiment output")?.textContent');
+      await screenshot('discovery-1600');
+    }
+    if(page==='practice'){
+      await click('[data-action=desk-studio]');
+      await wait('!!document.querySelector("dialog[open] .jy-plot svg")');
+      await click('#modal [data-action=close]');
+    }
+    if(page==='books')await wait('!!document.querySelector(".course-syllabus")');
+    assert.ok(await evaluate('!document.querySelector("input[type=password]") && !document.querySelector("a[href^=\\"/login\\"]")'));
+  }
+  await click('.course-syllabus [data-action="desk-syllabus"]');
+  await wait('!!document.querySelector("#modal[open] .jy-reader")');
+  await click('#modal [data-action="close"]');
+  await click('[data-action="theme"]');
   await click('.sidebar [href="#my-classroom"]');
   await wait('document.querySelectorAll(".dc-session").length===2');
   await wait('document.querySelector("[data-clock]")?.textContent.length===8');
   assert.equal(await evaluate('document.querySelectorAll(".dc-day").length'),7);
+  await click('#dc-subjects summary');
+  await click('#dc-subjects [data-action=desk-syllabus]');
+  await wait('!!document.querySelector("#modal[open] .jy-reader")');
+  assert.ok(await evaluate('location.hash==="#my-classroom"'));
+  await click('#modal [data-action=close]');
+  await click('#dc-subjects summary');
   assert.ok(await evaluate('document.querySelector("#dc-diary").textContent.includes("linear equations")'));
   for(const [width,height] of [[1600,1010],[820,1060],[390,844],[320,740]]){
     await size(width,height);
@@ -77,12 +133,21 @@ export async function deskSmoke({store:s,fixtureOwner:a,fixtureStudent,fixtureBa
   await wait('document.querySelector("#dc-homework")?.textContent.includes("Submitted")');
   gradeAssignment(s,a,task.id,{studentId:student,marks:8,feedback:'Check the direction of refraction.'});
   gradeAssignment(s,a,extra.id,{studentId:student,marks:3,feedback:'Review calculations.'});
+  for(const [i,marks] of [6,7,8,7,9].entries()){
+    const item=publishLearning(s,a,{batchId:fixtureBatch,kind:'assignment',chapter:'Algebra',title:'Fictional practice '+(i+1),body:'Review algebra.',maxMarks:10,dueAt:new Date(Date.now()+3600000).toISOString()});
+    submitAssignment(s,fixtureStudent,item.id,{body:'Practice solution'});
+    gradeAssignment(s,a,item.id,{studentId:student,marks,feedback:'Check the steps.'});
+    const when=new Date(day+'T10:00:00Z');when.setUTCDate(10);when.setUTCMonth(when.getUTCMonth()-5+i);
+    s.run('UPDATE learning_submissions SET submitted_at=?,graded_at=? WHERE tenant=? AND item_id=?',when.toISOString(),when.toISOString(),a.tenant,item.id);
+    s.run('UPDATE learning_items SET created_at=?,due_at=? WHERE tenant=? AND id=?',when.toISOString(),when.toISOString(),a.tenant,item.id);
+  }
   for(const page of ['subjects','materials','homework','exams','insight','presence','live','recordings','routine','scholar','recall','questions']){
     await click('.sidebar [href="#'+page+'"]');
     await wait('!!document.querySelector("main[data-section=\\"'+page+'\\"] :is(.dc-content,.page-heading)")');
     if(page==='homework')assert.ok(await evaluate('document.querySelector("#dc-homework").textContent.includes("direction of refraction")'));
     if(page==='insight'){
-      assert.equal(await evaluate('document.querySelectorAll(".dc-trend circle").length'),2);
+      assert.equal(await evaluate('document.querySelectorAll(".dc-trend circle").length'),7);
+      assert.equal(await evaluate('document.querySelectorAll(".jy-insight circle").length'),6);
       await click('.dc-topic summary');
       await screenshot('insight-desktop');
     }
@@ -105,6 +170,10 @@ export async function deskSmoke({store:s,fixtureOwner:a,fixtureStudent,fixtureBa
   await click('[data-action="study-remember"]');
   await wait('document.querySelector(".dc-study")?.textContent.includes("1 review")');
   await click('.sidebar [href="#notices"]');
+  await click('[data-action=desk-preferences]');
+  await wait('!!document.querySelector("dialog[open] [name=hours]")');
+  await evaluate(`{const f=document.querySelector('#modal form');f.elements.hours.value='12';f.requestSubmit()}`);
+  await wait('!document.querySelector("dialog[open]")');
   await click('[data-action="desk-read"]');
   await wait('document.querySelector(".notice-list")?.textContent.includes("Read")');
   await click('[data-action="logout"]');
@@ -125,5 +194,53 @@ export async function deskSmoke({store:s,fixtureOwner:a,fixtureStudent,fixtureBa
   await click('[data-action="study-award"]');
   await evaluate(`{const f=document.querySelector('[data-modal-form]');f.elements.recipient.selectedIndex=1;f.elements.title.value="Participation";f.requestSubmit()}`);
   await wait('!!document.querySelector("[data-action=study-certificate]")');
-  console.log('Classroom browser workflow passed.');
+  const signIn=async (page,account)=>{
+    await click('[data-action="logout"]');await wait('!!document.querySelector("#login-form")');
+    await cdp('Page.navigate',{url:origin+'/login/'+page});
+    await click('[data-action="demo"][data-id="'+account+'"]');
+    await wait('!!document.querySelector(".sidebar")');
+  };
+  await click('.sidebar [href="#learning"]');
+  await click('[data-action=learn-create][data-id=exam]');
+  await evaluate(`{const f=document.querySelector('#modal form'); f.elements.batchId.value='${fixtureBatch}';
+    f.elements.audience.value='selected';f.elements.audience.dispatchEvent(new Event('change'));
+    f.elements.title.value='Reflection test';f.elements.questionType.value='written';f.elements.questionType.dispatchEvent(new Event('change',{bubbles:true}));
+    f.elements.prompt.value='Explain your method';f.elements.marks.value='5';}`);
+  await click('#modal [name=recipient][value="'+student+'"]');
+  await click('#modal [type=submit]');
+  await wait('!document.querySelector("dialog[open]") && document.body.innerText.includes("Reflection test")');
+  const exam=s.one("SELECT id FROM learning_items WHERE tenant=? AND title='Reflection test'",a.tenant).id;
+  await signIn('student','student');
+  await click('.sidebar [href="#exams"]');
+  await click('[data-action=learn-start][data-id="'+exam+'"]');
+  await click('#modal [type=submit]');
+  await wait('!!document.querySelector("#modal textarea[name=q0]")');
+  await evaluate(`{const f=document.querySelector('#modal form');f.elements.q0.value='I drew the graph.';f.elements.confirmFinish.checked=true;f.requestSubmit()}`);
+  await wait('!document.querySelector("dialog[open]") && document.body.innerText.includes("Awaiting assessment")');
+  await click('.sidebar [href="#scholar"]');
+  await click('[data-action=desk-log]');
+  await evaluate(`{const f=document.querySelector('#modal form');f.elements.subject.value='Geometry';f.elements.minutes.value='27';f.requestSubmit()}`);
+  await wait('document.querySelector("#dc-time")?.innerText.includes("27 min")');
+  await signIn('teacher','faculty');
+  await click('.sidebar [href="#learning"]');
+  await click('[data-action=learn-paper]');
+  await wait('document.querySelector("#modal")?.innerText.includes("I drew the graph.")');
+  await evaluate(`{const f=document.querySelector('#modal form');f.elements.points0.value='4';f.elements.feedback.value='Show the axis labels';f.elements.publish.checked=true;f.requestSubmit()}`);
+  await wait('!document.querySelector("dialog[open]") && document.body.innerText.includes("4 / 5")');
+  await signIn('student','student');
+  await click('.sidebar [href="#exams"]');
+  await click('[data-action=learn-result][data-id="'+exam+'"]');
+  await wait('document.querySelector("#modal")?.innerText.includes("Show the axis labels")');
+  await click('#modal [data-action=close]');
+  await click('.sidebar [href="#practice"]');
+  await click('[data-action=desk-practice]');
+  await wait('!!document.querySelector("#modal[open] [name=answer]")');
+  await evaluate(`{const f=document.querySelector('#modal form');f.elements.answer.value='My graph';f.requestSubmit()}`);
+  await wait('!!document.querySelector("#modal [name=recall]")');
+  await click('#modal [name=recall]');
+  await click('#modal [type=submit]');
+  await wait('!document.querySelector("dialog[open]")');
+  await click('.sidebar [href="#recall"]');
+  await wait('document.body.innerText.includes("Explain your method")');
+  console.log('Classroom, signed-in navigation, selective exams, manual grading, practice and study workflow passed.');
 }

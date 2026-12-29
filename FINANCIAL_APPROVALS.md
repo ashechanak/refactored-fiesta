@@ -1,5 +1,9 @@
 # Financial register
 
+## Academic update 036 · local · 29 December 2026
+
+Local development, database rehearsal and Chrome testing cost ₹0. Railway still reports trial status, zero current and projected invoice and no paid plan. No service activated, release triggered, subscription changed or additional charge approved.
+
 As of 28 December 2026 the additional approved limit is ₹0. No additional spending or subscriptions initiated.
 
 | Service | Provider | Request | Status | Estimated / incurred here | Limit | Cycle, renewal and cancellation | Exposure |

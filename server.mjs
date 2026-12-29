@@ -30,14 +30,14 @@ import {acceptFeedback,feedbackDesk,moderate} from './src/feedback.mjs';
 import {scholarships,applyScholarship,awardDesk,decide} from './src/scholarships.mjs';
 import {layout,changeLayout} from './src/home-layout.mjs';
 import {projects,sendProject,reviewProject} from './src/contributions.mjs';
-import {mentorDesk,tutor} from './src/mentor.mjs';
+import {mentorDesk,tutor,mentorControls} from './src/mentor.mjs';
 import {passport,plan,finish} from './src/passport.mjs';
 import {uploadImage} from './src/editorial-media.mjs';
 import {library as websiteLibrary,savePage,history,enquire,kinds} from './src/editorial.mjs';
 import { syllabusLibrary } from './src/syllabuses.mjs';
 import {downloadSyllabus,readSyllabusUpload} from './src/syllabus-documents.mjs';
 import { importSyllabus, syllabusBudget } from './src/syllabus-import.mjs';
-import {coursework,readCoursework,uploadBudget} from './src/coursework.mjs';
+import {coursework,readCoursework,uploadBudget,readFile as parseCourseFile} from './src/coursework.mjs';
 import * as unified from './src/unified.mjs';
 import * as learning from './src/learning.mjs';
 import { isDemo, startMaintenance, validateProduction,archivedReports,archivedReportPath } from './src/operations.mjs';
@@ -83,6 +83,7 @@ const assets = {
   '/admission-form.js':['admission-form.js','text/javascript; charset=utf-8'],
   '/studios.js':['studios.js','text/javascript; charset=utf-8'],
   '/learning.js':['learning.js','text/javascript; charset=utf-8'],
+  '/journey.js':['journey.js','text/javascript; charset=utf-8'],
   '/desk.js':['desk.js','text/javascript; charset=utf-8'],
   '/desk.css':['desk.css','text/css; charset=utf-8'],
   '/study.js':['study.js','text/javascript; charset=utf-8'],
@@ -160,6 +161,8 @@ const routes = [
   route('GET', /^\/api\/projects$/, [...academic,'student'],({s,a})=>projects(s,a)),
   route('POST', /^\/api\/projects$/, ['student'],({s,a,b})=>sendProject(s,a,b)),
   route('POST', /^\/api\/projects\/([\w-]+)$/, academic,({s,a,id,b})=>reviewProject(s,a,id,b)),
+  route('GET', /^\/api\/mentor-controls$/,['owner'],({s,a})=>mentorControls(s,a)),
+  route('POST', /^\/api\/mentor-controls$/,['owner'],({s,a,b})=>mentorControls(s,a,b)),
   route('POST', /^\/api\/mentor$/,['student'],({s,a,b})=>tutor(s,a,b)),
   route('GET', /^\/api\/passport$/,['student'],({s,a})=>({...passport(s,a),reflections:passportReflections(s,a),mentor:mentorDesk(s,a),scholarships:scholarships(s,a)})),
   route('POST', /^\/api\/passport$/,['student'],({s,a,b})=>plan(s,a,b)),
@@ -189,6 +192,11 @@ const routes = [
     download(res,'text/csv; charset=utf-8','finance-'+id+'.csv',readFileSync(archivedReportPath(archiveDir,id)))),
   route('POST', /^\/api\/accounts\/([\w-]+)\/access$/, ['owner'],({s,a,id,b})=>changeAccess(s,a,id,b.active)),
   route('POST', /^\/api\/briefing$/, ['owner'], ({ s, a, b }) => briefing(s, a, b)),
+  route('GET', /^\/api\/chapter-image\/([\w-]+)$/,family,({s,a,id,res})=>{
+    const file=readCoursework(s,a,id);
+    check(file.format==='png','Image unavailable.',404);
+    res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'private, no-store'});res.end(file.bytes);
+  }),
   route('GET', /^\/api\/coursework\/([\w-]+)$/,[...academic,...family],({s,a,id,res})=>{
     const file=readCoursework(s,a,id);
     return download(res,'application/octet-stream','coursework-'+id+'.'+file.format,file.bytes);
@@ -198,13 +206,34 @@ const routes = [
   route('GET', /^\/api\/desk\.ics$/,family,({s,a,q,res})=>download(res,'text/calendar; charset=utf-8','aptilore.ics',unified.schoolCalendar(s,a,q))),
   route('POST', /^\/api\/lesson\/([\w-]+)$/,academic,({s,a,id,b})=>unified.saveLesson(s,a,id,b)),
   route('POST', /^\/api\/promote\/([\w-]+)$/,['owner'],({s,a,id,b})=>unified.promote(s,a,id,b)),
+  route('GET', /^\/api\/my-syllabus\/([\w-]+)$/,family,({s,a,id,q})=>unified.mySyllabus(s,a,id,q)),
+  route('GET', /^\/api\/calendar-admin$/,owner,({s,a})=>unified.calendarAdmin(s,a)),
+  route('POST', /^\/api\/calendar-admin$/,owner,({s,a,b})=>unified.calendarAdmin(s,a,b)),
+  route('GET', /^\/api\/academic-settings$/,family,({s,a})=>unified.settings(s,a)),
+  route('POST', /^\/api\/academic-settings$/,family,({s,a,b})=>unified.settings(s,a,b)),
+  route('POST', /^\/api\/study-log$/,['student'],({s,a,b})=>unified.logStudy(s,a,b)),
+  route('POST', /^\/api\/playback\/([\w-]+)$/,['student'],({s,a,b,id})=>unified.trackPlayback(s,a,id,b)),
+  route('GET', /^\/api\/material\/([\w-]+)$/,academic,({s,a,id})=>unified.editMaterial(s,a,id)),
+  route('POST', /^\/api\/material\/([\w-]+)$/,academic,({s,a,id,b})=>unified.editMaterial(s,a,id,b)),
   route('POST', /^\/api\/calendar-event$/,owner,({s,a,b})=>unified.event(s,a,b)),
   route('POST', /^\/api\/draft\/([\w-]+)$/,['student'],({s,a,id,b})=>unified.saveDraft(s,a,id,b)),
   route('GET', /^\/api\/awards$/,[...academic,...family],({s,a})=>unified.awardDesk(s,a)),
   route('POST', /^\/api\/awards$/,academic,({s,a,b})=>unified.award(s,a,b)),
   route('POST', /^\/api\/personal-study\/([\w-]+)$/,['student'],({s,a,id,b})=>unified.personalStudy(s,a,id,b)),
+  route('GET', /^\/api\/history\/(homework|audit)\.csv$/,['owner'],({s,a,id,res})=>{
+    const data=unified.exportHistory(s,a,id);
+    return download(res,'text/csv; charset=utf-8',id+'.csv',csv(data.headers,data.rows));
+  }),
+  route('GET', /^\/api\/question-file\/([\w-]+)$/,[...academic,'student'],({s,a,id,res})=>{
+    const file=unified.messageFile(s,a,id);
+    return download(res,'application/octet-stream','question-'+id+'.'+file.format,file.bytes);
+  }),
+  route('POST', /^\/api\/question-thread\/([\w-]+)$/,[...academic,'student'],({s,a,id,b})=>unified.thread(s,a,id,b)),
   route('GET', /^\/api\/study$/, [...academic,'student'],({s,a})=>unified.study(s,a)),
   route('POST', /^\/api\/study$/, [...academic,'student'],({s,a,b})=>unified.updateStudy(s,a,b)),
+  route('GET', /^\/api\/teaching-roster$/,academic,({s,a})=>learning.teachingRoster(s,a)),
+  route('GET', /^\/api\/exam-paper\/([\w-]+)$/,[...academic,'student'],({s,a,id,q})=>learning.examPaper(s,a,id,q.get('student'))),
+  route('POST', /^\/api\/exam-paper\/([\w-]+)$/,academic,({s,a,id,b})=>learning.markPaper(s,a,id,b)),
   route('GET', /^\/api\/learning$/, [...academic,...family], ({s,a})=>learning.learningBoard(s,a)),
   route('POST', /^\/api\/learning\/items$/, academic, ({s,a,b})=>learning.publishLearning(s,a,b)),
   route('POST', /^\/api\/learning\/items\/([\w-]+)\/shelf$/, ['student'], ({s,a,id,b})=>learning.recordResource(s,a,id,b)),
@@ -281,7 +310,7 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
   const cookies = (token, seconds) => `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${seconds}${secure ? '; Secure' : ''}`;
   const securityHeaders = {
     'Cache-Control': 'no-store',
-    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
@@ -508,6 +537,20 @@ export function createApp(store, { origin, secure = false, trustedProxy = false,
       const [, id, extra] = path.match(item.path);
       if(path==='/api/my-profile'&&req.method==='POST')throttle(applicationAttempts,'profile:'+a.tenant+':'+a.id,20,60000);
       const contentType=req.headers['content-type']||'';
+      if(req.method==='POST'&&path.startsWith('/api/question-thread/')){
+        throttle(applicationAttempts,'doubt:'+a.tenant+':'+a.id,40,3600000);
+        if(/^multipart\/form-data;/i.test(contentType)){
+          const raw=await requestBytes(req,6*1024*1024);
+          let form,b;
+          try{
+            form=await new Response(raw,{headers:{'Content-Type':contentType}}).formData();
+            b=JSON.parse(form.get('fields'));
+          }catch{throw new HttpError(400,'Check your message and attachment.');}
+          check(b&&typeof b==='object'&&form.getAll('attachment').length===1,'Choose one attachment.');
+          const file=await parseCourseFile(form.get('attachment'));
+          return json(res,unified.thread(store,a,id,b,file));
+        }
+      }
       if(req.method==='POST'&&/^multipart\/form-data;/i.test(contentType)&&(path==='/api/learning/items'||/^\/api\/learning\/items\/[\w-]+\/submit$/.test(path))){
         throttle(applicationAttempts,'coursework:'+a.tenant+':'+a.id,20,3600000);
         return json(res,await coursework(store,a,id,await requestBytes(req,uploadBudget),contentType));

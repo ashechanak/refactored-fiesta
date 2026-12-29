@@ -96,7 +96,7 @@ export function personal(s){
   const d=s.personal;
   return `<section class="panel reg-section"><h2>My registration</h2><p>${esc(d.profile.stage||'Account approved')} · ${esc(d.profile.name)} · ${esc(s.session.user.email)}</p>
   <p>${esc([d.profile.school_name,...d.catalogue.filter(c=>[d.profile.class_id,d.profile.board_id,d.profile.session_id].includes(c.id)).map(x=>x.name)].filter(Boolean).join(' · ')||'Academic details can be added later.')}</p><div class="reg-pills">${d.requests.map(x=>`<span>${esc(x.name)} · ${esc(x.status)}</span>`).join('')||'Choose subjects when you’re ready.'}</div>
-  <div class="reg-tools">${button('Request subjects','reg-request',{type:'primary'})}<a href="/courses">Courses</a><a href="/library">Syllabus library</a><a href="/free-study-material">Free materials</a>${nav('Announcements','notices')}${button('My profile','my-profile')}${button('Account settings','reg-personal')}</div>
+  <div class="reg-tools">${button('Request subjects','reg-request',{type:'primary'})}<a href="#subjects">Courses</a><a href="#books">Syllabus library</a><a href="#books">Free materials</a>${nav('Announcements','notices')}${button('My profile','my-profile')}${button('Account settings','reg-personal')}</div>
   <details><summary>Recent updates</summary>${d.updates.map(x=>`<p>${esc(x.event)} · ${dt(x.created_at)}</p>`).join('')}</details></section>`;
 }
 
@@ -110,7 +110,7 @@ export function action(action,id,{state:s,api,showDialog,notice}){
     label:'Set password',submit:async data=>{await api('/api/reset-student','POST',data);notice('Password updated. Sign in again.')}});
   if(action==='reg-personal')return showDialog('Account settings',s.session.user.email+' · Changing your password signs out all sessions.',
     grid(field('Current password','current',{type:'password'}),field('New student password · 6–20 characters, upper and lower case, number and symbol, no spaces','password',{type:'password',maxlength:20}))+
-    '<p>Forgot your password? Ask the owner for a private reset code.</p><a class="action-link" href="/admissions/data-deletion">Privacy and account removal</a>',{
+    '<p>Forgot your password? Ask the owner for a private reset code.</p><details><summary>Privacy and account removal</summary><p>To request removal of a sign-up link, contact the institute or ask a parent to contact the owner. Specify Google or Facebook and whether you want the admission application reviewed for deletion. Never send passwords, verification codes or identity documents.</p></details>',{
       label:'Change password',submit:async data=>{await api('/api/student-password','POST',data);location.replace('/login/student')}
     });
   if(action==='reg-reset')return showDialog('Reset student access','Verify the student or guardian privately before sharing a code.',flag('I verified the recipient’s identity','verified'),{

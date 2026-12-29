@@ -625,7 +625,12 @@ try {
   await wait('document.querySelector(".course-list h3")?.textContent==="Mathematics"');
   assert.ok(await evaluate('document.querySelector(".course-list").textContent.includes("Class IX")'));
   assert.ok(await evaluate('document.querySelector(".course-syllabus").innerText.includes("English")'));
-  assert.ok(await evaluate('fetch(document.querySelector(".course-list a").href).then(r=>r.text()).then(t=>t.includes("Fictional student guide"))'));
+  const signedInUrl=await evaluate('location.href');
+  await click('.course-list [data-action=desk-syllabus]');
+  await wait('document.querySelector("dialog[open] .jy-reader")?.textContent.includes("Fictional student guide")');
+  assert.equal(await evaluate('location.href'),signedInUrl);
+  assert.ok(await evaluate('!document.querySelector("#login-form") && !!document.querySelector("dialog[open] a[download]")'));
+  await click('dialog [data-action=close]');
   await click('[data-action=show-routine]');
   await wait('document.activeElement.id==="class-routine"');
   assert.ok(await evaluate('document.querySelector("#class-routine").textContent.includes("Mathematics")'));

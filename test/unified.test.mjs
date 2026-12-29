@@ -159,7 +159,7 @@ test('Objective assessment formats, tolerances, deductions and hidden marking de
   assert.equal(saveExam(s,student,id,{answers,finish:true}).score,5);
 });
 
-test('Migration 035 preserves every schema 034 table on a populated private restore and is repeatable',async ()=>{
+for(const version of [35,36])test('Migration '+version+' preserves every schema '+(version-1)+' table on a populated private restore and is repeatable',async ()=>{
   const {mkdtempSync,copyFileSync,mkdirSync,readdirSync}=await import('node:fs');
   const {join}=await import('node:path');
   const {pathToFileURL}=await import('node:url');
@@ -168,7 +168,7 @@ test('Migration 035 preserves every schema 034 table on a populated private rest
   const dir=mkdtempSync(join('work','classroom-rehearsal-'));
   for(const sub of ['src','migrations'])mkdirSync(join(dir,sub));
   copyFileSync('src/db.mjs',join(dir,'src','db.mjs'));
-  for(const file of readdirSync('migrations').filter(name=>name.endsWith('.sql')&&name<'035'))copyFileSync(join('migrations',file),join(dir,'migrations',file));
+  for(const file of readdirSync('migrations').filter(name=>name.endsWith('.sql')&&name<'0'+version))copyFileSync(join('migrations',file),join(dir,'migrations',file));
   const legacy=await import(pathToFileURL(join(dir,'src','db.mjs')));
   const file=join(dir,'before.sqlite'),snapshot=join(dir,'backup.sqlite'),copy=join(dir,'restore.sqlite');
   const old=legacy.openStore(file);
@@ -180,13 +180,13 @@ test('Migration 035 preserves every schema 034 table on a populated private rest
   const names=old.all("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name<>'schema_migrations'").map(t=>t.name);
   const inspect=db=>names.map(n=>db.all('SELECT * FROM "'+n+'"').map(x=>JSON.stringify(x)).sort());
   const original=inspect(old);
-  assert.equal(old.all('SELECT version FROM schema_migrations').length,34);
+  assert.equal(old.all('SELECT version FROM schema_migrations').length,version-1);
   old.db.close();
   await copyDatabase(file,snapshot);await copyDatabase(snapshot,copy,{restore:true});
   for(let pass=0;pass<2;pass++){
     const current=openStore(copy);
     try{
-      assert.equal(current.all('SELECT version FROM schema_migrations WHERE version LIKE ?','035%').length,1);
+      assert.equal(current.all('SELECT version FROM schema_migrations WHERE version LIKE ?','0'+version+'%').length,1);
       assert.deepEqual(inspect(current),original);
       assert.equal(current.one('PRAGMA integrity_check').integrity_check,'ok');
       assert.deepEqual(current.all('PRAGMA foreign_key_check'),[]);
@@ -224,4 +224,147 @@ test('Certificates are scoped to teaching assignments and family links, private 
   assert.equal(view().items[0].personal.completed,1);
   assert.equal(view(parent,{child:id}).items[0].personal,undefined);
   assert.throws(()=>personalStudy(s,student,item,{revision:0,notes:'Changed'}),/changed/);
+});
+
+import {learningBoard,examPaper,markPaper,teachingRoster,homeworkRoster,recordResource} from '../src/learning.mjs';
+test('Selective distribution applies to feeds, family dashboard, excusals, drafts, file downloads and exam attempts',t=>{
+  const {s,student,parent,teacher,id,batchId,view}=setup(t);
+  const peer=teachingRoster(s,teacher).find(r=>r.batch_id===batchId&&r.id!==id);
+  assert.ok(peer);
+  const base={title:'Personal tuition',body:'Review chapter',batchId,students:[peer.id]};
+  assert.throws(()=>publishLearning(s,teacher,{...base,students:[],kind:'material'}),/Select/);
+  assert.throws(()=>publishLearning(s,teacher,{...base,students:[randomUUID()],kind:'material'}),/outside/);
+  const m=publishLearning(s,teacher,{...base,kind:'material'}).id;
+  const f=randomUUID();
+  s.run('INSERT INTO coursework_files VALUES(?,?,?,?,?,?)',teacher.tenant,f,m,null,'png',Buffer.from('fixture'));
+  const hw=publishLearning(s,teacher,{...base,kind:'assignment',maxMarks:10,dueAt:new Date(Date.now()+600000).toISOString()}).id;
+  const exam=publishLearning(s,teacher,{...base,kind:'exam',minutes:20,questions:[{type:'boolean',prompt:'Yes?',correct:0,marks:1}]}).id;
+  assert.deepEqual(homeworkRoster(s,teacher,hw).map(r=>r.id),[peer.id]);
+  assert.throws(()=>saveDraft(s,student,hw,{revision:0,answer:'No'}),/unavailable/);
+  assert.throws(()=>recordResource(s,student,m,{action:'read'}),/not found/);
+  assert.throws(()=>startExam(s,student,exam),/not found/);
+  for(const actor of [student,parent]){
+    assert.throws(()=>readCoursework(s,actor,f),/unavailable/);
+    assert.doesNotMatch(JSON.stringify(view(actor,{child:id})),/Personal tuition/);
+    assert.doesNotMatch(JSON.stringify(notifications(s,actor)),/Personal tuition/);
+  }
+});
+test('Manual marking hides results until publication, validates new types and detects stale responses',t=>{
+  const {s,teacher,other,student,parent,batchId,id}=setup(t);
+  const item=publishLearning(s,teacher,{batchId,kind:'exam',title:'Instrument review',students:[id],minutes:20,questions:[
+    {type:'written',prompt:'Explain',marks:6,explanation:'Teacher notes'},
+    {type:'diagram',diagram:'A → B',prompt:'End?',options:['A','B'],correct:1,marks:2},
+    {type:'match',left:['x','y'],options:['y','x'],correct:[1,0],marks:2,prompt:'Pair them'}
+  ]}).id;
+  const first=startExam(s,student,item);
+  assert.doesNotMatch(JSON.stringify(first),/Teacher notes|correct/);
+  const b={answers:['My reasoning',1,[1,0]],flags:[true,false,true],finish:false,revision:0};
+  saveExam(s,student,item,b);
+  assert.deepEqual(startExam(s,student,item).flags,b.flags);
+  assert.throws(()=>saveExam(s,student,item,b),/another device/);
+  assert.equal(saveExam(s,student,item,{...b,revision:1,finish:true}).score,null);
+  const grade={student:id,marks:[4],feedback:'Work on precision',revision:0,publish:false};
+  assert.throws(()=>markPaper(s,other,item,grade),/not found/);
+  markPaper(s,teacher,item,grade);
+  assert.equal(learningBoard(s,parent).attempts.find(x=>x.item_id===item).score,null);
+  assert.throws(()=>examPaper(s,student,item),/Awaiting/);
+  assert.throws(()=>markPaper(s,teacher,item,{...grade,revision:1,marks:[],publish:true}),/marks/);
+  assert.throws(()=>markPaper(s,teacher,item,grade),/changed/);
+  markPaper(s,teacher,item,{...grade,revision:1,publish:true});
+  assert.equal(examPaper(s,student,item).score,8);
+  assert.equal(learningBoard(s,parent).attempts.find(x=>x.item_id===item).score,8);
+  assert.throws(()=>markPaper(s,teacher,item,{...grade,revision:2}),/published/);
+});
+
+import {calendarAdmin,editMaterial,exportHistory,logStudy,messageFile,mySyllabus,settings,thread,trackPlayback} from '../src/unified.mjs';
+import {mentorControls,mentorDesk,tutor} from '../src/mentor.mjs';
+test('Portal reader requires the selected student and matching enrolled board. Text revisions retain the prior version.',t=>{
+  const {s,owner,student,id,batchId,teacher,other,parent,view}=setup(t);
+  const guide=randomUUID(),query=new URLSearchParams({child:id});
+  s.run('INSERT INTO public_syllabuses(tenant,id,batch_id,board_id,content,subject_id) VALUES(?,?,?,?,?,?)',owner.tenant,guide,batchId,'icse','Private rehearsal','math');
+  assert.equal(mySyllabus(s,student,guide,query).content,'Private rehearsal');
+  assert.equal(mySyllabus(s,parent,guide,query).content,'Private rehearsal');
+  assert.throws(()=>mySyllabus(s,student,guide,new URLSearchParams({child:randomUUID()})),/unavailable/);
+  assert.throws(()=>mySyllabus(s,teacher,guide,query),/unavailable/);
+  s.run("UPDATE public_syllabuses SET board_id='cbse' WHERE tenant=? AND id=?",owner.tenant,guide);
+  assert.throws(()=>mySyllabus(s,student,guide,query),/unavailable/);
+  const m=publishLearning(s,teacher,{batchId,kind:'material',title:'Vectors',body:'First edition'}).id;
+  const edit={title:'Vectors',chapter:'Motion',body:'Second edition',revision:0};
+  assert.throws(()=>editMaterial(s,other,m,edit),/unavailable/);
+  editMaterial(s,teacher,m,edit);
+  assert.throws(()=>editMaterial(s,teacher,m,edit),/changed/);
+  assert.equal(editMaterial(s,owner,m).history[0].previous.body,'First edition');
+  assert.equal(view().items.find(x=>x.id===m).body,edit.body);
+});
+test('Study time, reminder settings and playback positions remain private to a single student',t=>{
+  const {s,owner,student,parent,teacher,day,view,id}=setup(t);
+  const log={id:randomUUID(),day,subject:'Geometry',minutes:21,notes:'private plan'};
+  logStudy(s,student,log);logStudy(s,student,log);
+  logStudy(s,student,{period:'weekly',minutes:100});
+  assert.ok(view().plan.periods.every(r=>r.total===21));
+  assert.equal(view().plan.periods[1].minutes,100);
+  assert.equal(view(parent,{child:id}).plan,null);
+  assert.throws(()=>logStudy(s,parent,log),/student login/);
+  settings(s,student,{hours:6,days:0,attendance:true,fees:true,large:true});
+  assert.equal(settings(s,parent).hours,24);
+  assert.equal(view().preferences.hours,6);
+  assert.doesNotThrow(()=>notifications(s,student));
+  const row=view().schedule.find(x=>x.conducted);
+  const recording='https://example.org/lecture.mp4';
+  saveLesson(s,owner,row.id,{mode:'Online',kind:'Regular',recording,revision:0});
+  const info={day:row.date,seconds:72,bookmark:true,recording};
+  trackPlayback(s,student,row.id,info);
+  assert.equal(view().schedule.find(x=>x.id===row.id).playback.seconds,72);
+  assert.throws(()=>trackPlayback(s,student,row.id,{...info,recording:'https://invalid.test'}),/unavailable/);
+  assert.equal(view(parent,{child:id}).schedule.find(x=>x.id===row.id).playback,undefined);
+  assert.throws(()=>trackPlayback(s,teacher,row.id,info),/student login/);
+});
+test('Calendar edits, holiday rechecks, private question threads, moderation and owner reports',t=>{
+  const {s,owner,student,teacher,parent,other,batchId,view,day,task}=setup(t);
+  const e={kind:'Event',title:'Term day',day};
+  const id=event(s,owner,e).id;
+  assert.throws(()=>calendarAdmin(s,teacher),/Administration/);
+  assert.throws(()=>calendarAdmin(s,owner,{...e,id,revision:0,kind:'Holiday'}),/Reschedule/);
+  calendarAdmin(s,owner,{...e,id,revision:0,hidden:true});
+  assert.equal(view().events.some(x=>x.title===e.title),false);
+  calendarAdmin(s,owner,{...e,id,revision:1,hidden:false});
+  assert.equal(view().events.some(x=>x.title===e.title),true);
+  assert.equal(calendarAdmin(s,owner).history.length,2);
+  const question=randomUUID();
+  updateStudy(s,student,{id:question,batch:batchId,question:'A question',action:'ask'});
+  thread(s,student,question,{body:'A detail',revision:1},{format:'png',bytes:Buffer.from('image')});
+  const m=study(s,teacher).questions.find(q=>q.id===question).messages[0];
+  assert.equal(messageFile(s,teacher,m.id).bytes.toString(),'image');
+  for(const x of [other,parent])assert.throws(()=>messageFile(s,x,m.id),/unavailable/);
+  thread(s,teacher,question,{report:true,message:m.id});
+  assert.throws(()=>thread(s,teacher,question,{resolveReport:true,message:m.id}),/Administration/);
+  thread(s,owner,question,{resolveReport:true,message:m.id});
+  assert.ok(study(s,student).questions[0].messages[0].reviewed_at);
+  task();
+  for(const kind of ['audit','homework']){
+    assert.throws(()=>exportHistory(s,teacher,kind),/Owner/);
+    assert.ok(exportHistory(s,owner,kind).rows.length);
+  }
+});
+test('Owner can restrict a configured local mentor. Active papers pause tutoring without contacting a provider.',async t=>{
+  const {s,teacher,owner,student,batchId}=setup(t);
+  const env={VEDZORA_MENTOR_ENABLED:'1',VEDZORA_AI_MODEL:'Test',VEDZORA_AI_BASE:'http://localhost:8080'};
+  assert.throws(()=>mentorControls(s,teacher,{paused:true,daily:2}),/Owner/);
+  mentorControls(s,owner,{paused:true,daily:2});
+  assert.equal(mentorDesk(s,student,env).enabled,false);
+  mentorControls(s,owner,{paused:false,daily:2});
+  assert.equal(mentorDesk(s,student,env).enabled,true);
+  const exam=publishLearning(s,teacher,{batchId,kind:'exam',title:'Exam',minutes:20,questions:[{type:'boolean',prompt:'Question?',marks:1,correct:0}]}).id;
+  startExam(s,student,exam);
+  assert.equal(mentorDesk(s,student,env).locked,true);
+  await assert.rejects(tutor(s,student,{},env,()=>assert.fail()),/active examination/);
+});
+
+test('Bulk publishing is atomic and cannot leave behind an item if any batch is out of scope',t=>{
+  const {s,owner,teacher,batchId}=setup(t);
+  const second=saveBatch(s,owner,{name:'Extension',teacherId:teacher.id}).id;
+  const payload={kind:'material',batchId,title:'Course sheet',body:'Exercise'};
+  assert.throws(()=>publishLearning(s,teacher,{...payload,extraBatches:[second,randomUUID()]}),/authorised/);
+  assert.equal(learningBoard(s,teacher).items.some(x=>x.title===payload.title),false);
+  assert.equal(publishLearning(s,teacher,{...payload,extraBatches:[second,second,batchId]}).ids.length,2);
 });

@@ -1,4 +1,5 @@
 import {esc as e,icon,dt,button,field,options,heroArt,table} from './ui.js';
+import {subjectsView,labView,libraryView,practiceView,monthly,readGuide,practice} from './journey.js';
 import {itemActions,fileLinks} from './learning.js';
 import {portrait} from './academics.js';
 
@@ -6,15 +7,16 @@ export const deskPages=[
   ['my-classroom','My Classroom','school',null],
   ['subjects','My Subjects','layers','Academic'],['live','Live Classes','clock','Academic'],
   ['recordings','Recorded Classes','report','Academic'],['routine','Class Timetable','calendar','Academic'],
+  ['books','Digital Library','book','Academic'],['discovery','Discovery Lab','beaker','Academic'],
   ['materials','Study Materials','layers','Academic'],['homework','Assignments','attendance','Academic'],
-  ['exams','Examination Centre','school','Assessment'],['insight','Academic Performance','report','Assessment'],
+  ['practice','Practice Zone','play','Assessment'],['exams','Examination Centre','school','Assessment'],['insight','Academic Performance','report','Assessment'],
   ['presence','Attendance','attendance','Assessment'],['scholar','Aptilore Scholar','calendar','Innovation'],
 ].map(([id,title,symbol,group])=>[id,title,symbol,id==='scholar'?'student':'parent student',group]);
 export const isDesk=page=>deskPages.some(r=>r[0]===page);
 export function sideExtras(group){
   const entries={
-    Academic:[['/library','Digital Library','layers'],['/explore#experiment','Discovery Lab','spark']],
-    Assessment:[['/studio','Practice Zone','spark']],
+    Academic:[],
+    Assessment:[],
     Innovation:[['desk-mentor','AI Guru','spark']],
     Institute:[['#notices','Announcements','bell'],['desk-registration','My Registration','admissions'],
       ['desk-fees','Fees & Payments','wallet'],['desk-id','Student ID Card','school'],['my-profile','My Profile','users'],['reg-personal','Account Settings','settings']]
@@ -25,14 +27,15 @@ export function sideExtras(group){
   }).join('');
 }
 
-let anchor='',mode='week',batch='',search='',filter='',from='',until='',collapsed=false,jump='',generation=0;
+let expandedSubject='',expandedChapter='';
+let assignedFrom='',assignedUntil='',anchor='',mode='week',batch='',search='',filter='',from='',until='',collapsed=false,jump='',generation=0;
 let pulse,refresh,syncing=false,listeners;
 export function stopSync(){
   generation++;clearInterval(pulse);clearInterval(refresh);listeners?.abort();
 }
 export function reset(){
   stopSync();
-  anchor=batch=search=filter=from=until=jump='';mode='week';collapsed=false;
+  expandedSubject=expandedChapter=assignedFrom=assignedUntil=anchor=batch=search=filter=from=until=jump='';mode='week';collapsed=false;
 }
 const plus=(day,n)=>new Date(Date.parse(day+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
 const monday=day=>plus(day,-((new Date(day+'T00:00Z').getUTCDay()+6)%7));
@@ -49,7 +52,7 @@ function query(state){
   const [start,end]=span(anchor||state.session.today,mode,state.session.institute.session_start);
   return new URLSearchParams({start,end,child:state.childId||'',batch});
 }
-export const path=state=>'/api/desk?'+query(state);
+export const path=state=>'/api/desk?'+query(state)+(state.page==='books'?'&library=1':'');
 const select=(name,values,current,hint)=>`<label><span class="sr-only">${e(hint)}</span><select data-desk="${name}">${options(values,current,hint)}</select></label>`;
 const line=(...values)=>values.filter(Boolean).map(e).join(' · ');
 const msg=text=>`<p class="dc-empty">${e(text)}</p>`;
@@ -155,7 +158,8 @@ function homeworkState(r,d){
 function homework(d,items,role,c){
   const rows=items.filter(x=>x.kind==='assignment').filter(x=>{
     const day=local(new Date(x.due_at),d.zone)[0];
-    return (!filter||filter===homeworkState(x,d))&&(!from||day>=from)&&(!until||day<=until);
+    const assigned=local(new Date(x.created_at),d.zone)[0];
+    return (!assignedFrom||assigned>=assignedFrom)&&(!assignedUntil||assigned<=assignedUntil)&&(!filter||filter===homeworkState(x,d))&&(!from||day>=from)&&(!until||day<=until);
   }).sort((a,b)=>a.due_at.localeCompare(b.due_at));
   const grouped=Map.groupBy(rows,r=>r.batch_id);
   const entries=[...grouped.values()].map(list=>`<h3 class="dc-subject tint-${idx(list[0].batch_id)}">${e(subject(list[0]))} <small>${e(list[0].batch)}</small></h3>`+list.map(r=>{
@@ -170,6 +174,7 @@ function homework(d,items,role,c){
       <div class="dc-actions">${itemActions(r,d,role)}</div></article>`;
   }).join('')).join('');
   return section('homework','Homework diary','attendance',`<div class="dc-tools dc-flex">${select('filter',['Pending','Draft','Overdue','Submitted','Submitted late','Evaluated','Excused','Returned for correction'],filter,'All statuses')}
+    <details><summary>Assigned dates</summary><div class="dc-actions"><label>From <input type="date" data-desk="assignedFrom" value="${assignedFrom}"></label><label>To <input type="date" data-desk="assignedUntil" value="${assignedUntil}"></label></div></details>
     <details><summary>Due dates</summary><div class="dc-actions"><label>From <input type="date" data-desk="from" value="${from}"></label><label>To <input type="date" data-desk="until" value="${until}"></label></div></details></div>
     ${entries||msg('No homework matches this selection.') }`,chip(rows.length));
 }
@@ -190,12 +195,13 @@ function exams(d,items,role){
   const list=items.filter(x=>x.kind==='exam').sort((x,y)=>(x.opens_at||'').localeCompare(y.opens_at||''));
   return section('exams','Upcoming examinations','school',list.map(r=>{
     const attempt=d.attempts.find(x=>x.item_id===r.id);
-    const status=attempt?.submitted_at?'Result available':r.opens_at>d.serverTime?'Scheduled':r.closes_at&&r.closes_at<=d.serverTime?'Closed':attempt?'In progress':'Open';
+    const status=attempt?.submitted_at?(attempt.score==null?'Awaiting assessment':'Result available'):r.opens_at>d.serverTime?'Scheduled':r.closes_at&&r.closes_at<=d.serverTime?'Closed':attempt?'In progress':'Open';
     return `<article class="dc-entry"><div class="dc-flex"><strong>${e(r.title)}</strong>${chip(status)}</div>
-    <small>${line(subject(r),r.chapter,r.topic,r.minutes+' min',r.max_marks+' marks','Online')}</small>
+    <small>${line(subject(r),r.chapter,r.topic,r.minutes+' min',r.max_marks+' marks',r.mode||'Online',r.category,r.difficulty,r.location)}</small>
+    ${r.report_at?'<p>Report by '+time(r.report_at,d.zone)+'</p>':''}${r.syllabus?'<p>Syllabus · '+e(r.syllabus)+'</p>':''}
     ${r.opens_at?`<p>${time(r.opens_at,d.zone)} – ${time(r.closes_at,d.zone)}</p>`:''}
     ${status==='Scheduled'?timer(Date.parse(r.opens_at)):''}<p>${e(r.body)}</p>
-    ${attempt?.submitted_at?chip(attempt.score+' / '+attempt.max_marks,'positive'):''}<div class="dc-actions">${itemActions(r,d,role)}</div></article>`;
+    ${attempt?.score!=null?chip(attempt.score+' / '+attempt.max_marks,'positive'):''}<div class="dc-actions">${itemActions(r,d,role)}</div></article>`;
   }).join('')||msg('No examinations published for your batches.'));
 }
 function scoreHistory(scores,zone){
@@ -228,7 +234,7 @@ function report(d,items,marks,c){
     const lesson=d.schedule.findLast(r=>r.batch_id===course.id&&r.coverage!=null);
     return `<div class="dc-flex"><span>${e(course.subject||course.name)}</span><strong>${lesson?lesson.coverage+'%':'Not reported'}</strong></div>`;
   }).join('');
-  return `<h2>Aptilore Insight</h2><p>${line(c.name,c.number,c.class_name,c.session)}</p>
+  return `<h2>Aptilore Insight</h2>${monthly(scores,d,rate(marks))}<p>${line(c.name,c.number,c.class_name,c.session)}</p>
     <p>Attendance · ${rate(marks)} &nbsp; Exams · ${overall(scores.filter(x=>x.kind==='exam'),'score')} &nbsp; Assignments · ${overall(scores.filter(x=>x.kind==='assignment'),'score')}</p>
     <small>Scores use total earned marks divided by total possible marks across graded activities in this selection.</small>${breakdown}${scoreHistory(scores,d.zone)}
     ${table(['Submitted','Subject','Activity','Score'],scores.map(r=>[time(r.when,d.zone),e(subject(r)),e(r.title),r.score+' / '+r.max_marks]),'No published scores yet.')}
@@ -249,9 +255,12 @@ function contents(state,d,c){
 
   const diary=(recordings=false)=>section('diary',recordings?'Recorded classes':'Recent class diary','report',rows.filter(x=>recordings?x.recording:x.conducted&&(x.notes||x.recording||x.next||x.coverage!=null)).reverse().map(x=>`<article class="dc-entry">
     <strong>${line(subject(x),x.chapter,x.topic||x.label)}</strong><small>${line(fmt(x.date),x.teacher,x.coverage!=null?x.coverage+'% covered':'')}</small>
-    <p class="learning-prose">${e(x.notes)}</p>${x.next?'<p>Next · '+e(x.next)+'</p>':''}<div class="dc-actions">${link(x.worksheet,'Worksheet') }${link(x.recording,'Watch recording')}</div></article>`).join('')||msg(recordings?'No recordings shared for these classes.':'Your teacher’s notes will appear after class.'));
+    <p class="learning-prose">${e(x.notes)}</p>${x.next?'<p>Next · '+e(x.next)+'</p>':''}<div class="dc-actions">${link(x.worksheet,'Worksheet') }${x.recording&&role==='student'?button((x.playback?.bookmark?'★ ':'')+(x.playback?.seconds?'Resume · '+x.playback.seconds+' s':'Watch recording'),'desk-play',{id:x.id}):link(x.recording,'Watch recording')}</div></article>`).join('')||msg(recordings?'No recordings shared for these classes.':'Your teacher’s notes will appear after class.'));
   const materials=()=>section('materials','Study materials','layers',items.filter(x=>x.kind==='material').map(item=>`<article class="dc-entry"><strong>${e(item.title)}</strong>${item.personal?.completed?chip('Completed','positive'):''}<small>${line(subject(item),item.teacher,item.chapter,item.topic)}</small>
     <div class="dc-actions">${itemActions(item,d,role)}${link(item.reference,'Reference')}</div></article>`).join('')||msg('No materials shared for these subjects.'));
+  if(page==='books')return libraryView(d,c,matches)+materials();
+  if(page==='discovery')return labView();
+  if(page==='practice')return practiceView(d,items,role);
   if(page==='live')return section('live','Online & hybrid classes','clock',active.filter(r=>r.mode&&r.mode!=='Offline'&&classTime(r,true)>now).map(r=>'<h3>'+fmt(r.date)+'</h3>'+classCard(r,d,now)).join('')||msg('No upcoming online classes.'));
   if(page==='recordings')return diary(true);
   if(page==='materials')return materials();
@@ -262,11 +271,8 @@ function contents(state,d,c){
   if(page==='insight')return section('insight','Academic report','report',button('Print / Save as PDF','desk-report',{symbol:'print'})+report(d,items,marks,c))+attendance(d,marks,rows)+section('history','Previous sessions','layers',
     table(['Session','Class','Batch','Until'],d.history.map(r=>[e(r.session),e(r.grade),e(r.batch),fmt(plus(r.ends_on,-1))]),'No prior enrolments.')+
     table(['Batch','Activity','Score','Feedback'],d.results.map(r=>[e(r.batch),e(r.title),r.score==null?'Awaiting review':r.score+' / '+r.max_marks,e(r.feedback)]),'No previous results.'));
-  if(page==='subjects')return section('subjects','Enrolled subjects','layers',c.courses.filter(x=>(!batch||x.id===batch)&&matches(x.subject,x.name,x.teacher)).map(x=>`<article class="dc-entry"><strong>${line(x.subject||'Subject pending',x.name)}</strong>
-    <small>${line(x.teacher,x.class_name,x.session)}</small>
-    ${x.syllabuses.map(g=>`<div class="dc-actions">${e(g.subject)}<a class="dc-link" href="/syllabus?batch=${encodeURIComponent(x.id)}&amp;board=${encodeURIComponent(g.board_id)}&amp;edition=${encodeURIComponent(g.publication_id)}#online-syllabus">Read syllabus</a><a class="dc-link" href="/syllabus-file/${encodeURIComponent(g.publication_id)}/pdf" download>PDF</a></div>`).join('')||msg('No published syllabus.')}
-    </article>`).join('')||msg('No matching subjects.'))+materials();
-  if(page==='scholar')return section('plan','Personal study targets','check',nav('passport','Manage goals')+
+  if(page==='subjects')return subjectsView(d,c,role,batch,matches);
+  if(page==='scholar')return studyTime(d)+section('plan','Personal study targets','check',nav('passport','Manage goals')+
     (d.personal?.goals.map(g=>`<p>${line(fmt(g.target_day),g.title,g.completed_on?'Completed':'Open')}</p>`).join('')||msg('Create your first goal in Learning Passport.'))+`<p>Study streak · ${d.personal?.streak??0} days</p>`)
     +`<div class="dc-columns">${calendar(state,d,c)}${homework(d,items,role,c)}</div>`+exams(d,items,role);
   const assignments=items.filter(r=>r.kind==='assignment'),pending=assignments.filter(r=>['Draft','Pending','Overdue','Returned for correction'].includes(homeworkState(r,d)));
@@ -292,9 +298,9 @@ export function view(state,d){
   const foundation=['III','IV','V','3','4','5'].includes(level);
   const explore=['VI','VII','VIII','6','7','8'].includes(level);
   const senior=['XI','XII','11','12'].includes(level);
-  const studyLink=foundation?nav('materials','Read and learn'):explore?'<a class="dc-link" href="/explore#experiment">Explore an experiment</a>':
+  const studyLink=foundation?nav('materials','Read and learn'):explore?'<a class="dc-link" href="#discovery">Explore an experiment</a>':
     senior?nav('recall','Review formulas and concepts'):nav('insight','Review your progress');
-  return `<div class="dc-wrap ${foundation?'dc-foundation':''}">
+  return `<div class="dc-wrap ${d.preferences?.large?'dc-large ':''}${foundation?'dc-foundation':''}">
     <div class="dc-title"><h1>${e(name)}</h1>
     ${d.children.length>1?`<label>Student <select data-change="child">${options(d.children,c.id)}</select></label>`:''}
     <div class="dc-date">${icon('calendar',17)} ${dt(d.day,{weekday:'short'})}, ${fmt(d.day)} · <time data-clock></time><small>${e(d.zone)}</small></div></div>
@@ -302,10 +308,10 @@ export function view(state,d){
       <div class="dc-name">${portrait(c)}<h2>${e(c.name)}</h2></div><p>${line(c.number,d.board,c.session)}</p>
       <div class="dc-actions">${button('Weekly routine','desk-jump',{id:'routine',symbol:'calendar'})}${button('Homework','desk-jump',{id:'homework',symbol:'attendance'})}${button('My subjects','desk-jump',{id:'subjects',symbol:'layers'})}</div>
       </div>${heroArt()}</section>`:' '}
-    <div class="dc-flex dc-tools">${select('batch',[...groups],batch,'All subjects')}
+    ${state.page==='discovery'?'':`<div class="dc-flex dc-tools">${select('batch',[...groups],batch,'All subjects')}
       <label class="dc-find">${icon('search',16)}<input type="search" data-desk="search" aria-label="Search academic records" placeholder="Subject, teacher, topic…" value="${e(search)}"></label>
-      <small data-sync role="status"></small></div>
-    ${room?`<details id="dc-subjects" class="dc-courses"><summary>Subjects &amp; teachers · ${c.courses.length}</summary>${c.courses.map(x=>`<p>${line(x.subject,x.name,x.teacher||'Teacher pending')}</p>`).join('')}${nav('subjects','Subjects & syllabuses')}</details>`:''}
+      <small data-sync role="status"></small></div>`}
+    ${room?`<details id="dc-subjects" class="dc-courses"><summary>Subjects &amp; teachers · ${c.courses.length}</summary>${c.courses.map(x=>`<p>${line(x.subject,x.name,x.teacher||'Teacher pending')} ${x.syllabuses.map(g=>button('Read '+g.subject+' syllabus','desk-syllabus',{id:g.publication_id})).join('')|| (x.programme?button('Read syllabus','desk-programme',{id:x.id}):'')}</p>`).join('')}${nav('subjects','Subjects & syllabuses')}</details>`:''}
     <div class="dc-content">${contents(state,d,c)}</div>
     ${room&&state.session.user.role==='student'?`<div class="dc-flex">${studyLink}${nav('scholar','Plan your study')}</div>`:''}</div>`;
 }
@@ -329,6 +335,19 @@ export function bind(ctx){
   const token=generation;
   listeners=new AbortController();
   setRail();
+  if(state.page==='subjects'&&root&&expandedSubject){
+    const subjectNode=document.getElementById(expandedSubject);
+    if(subjectNode){
+      subjectNode.open=true;
+      const chapter=Array.from(subjectNode.querySelectorAll('.jy-chapter')).find(x=>x.querySelector('summary span')?.firstChild.textContent===expandedChapter);
+      if(chapter)chapter.open=true;
+    }
+  }
+  if(state.page==='discovery'){
+    const box=root?.querySelector('#experiment');
+    if(box)import('./discovery.js').then(m=>{if(box.isConnected)m.bindExperiment(box);});
+    return;
+  }
   if(jump){
     const target=document.querySelector(jump);jump='';
     requestAnimationFrame(()=>{if(target){target.tabIndex=-1;target.focus();target.scrollIntoView();}});
@@ -372,7 +391,7 @@ export function bind(ctx){
       const different=JSON.stringify({...data,serverTime:null})!==JSON.stringify({...current,serverTime:null});
       if(different&&!root.querySelector('input:focus,select:focus')){
         const focusId=root.querySelector('summary:focus')?.parentElement.id;
-        const expanded=[...root.querySelectorAll('.dc-box')].map(n=>[n.id,n.open]);
+        const expanded=[...root.querySelectorAll('.dc-box,.jy-subject')].map(n=>[n.id,n.open]);
         state.data=data;
         const open=root.querySelector('#dc-subjects')?.open;
         root.outerHTML=view(state,data);
@@ -387,7 +406,7 @@ export function bind(ctx){
         return;
       }
       state.data=data;
-      if(!root.contains(document.activeElement)&&!root.querySelector('.dc-entry details[open]'))redraw();
+      if(!root.contains(document.activeElement)&&!root.querySelector('.dc-entry details[open],.jy-card details[open]'))redraw();
       update('Synced');
     }catch(error){
       if(token!==generation)return;
@@ -403,6 +422,18 @@ export function bind(ctx){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-last>30000)void syncData();},{signal});
   if(!root)return;
   update(navigator.onLine?'Synced':'Offline · last sync');
+  root.addEventListener('toggle',event=>{
+    const target=event.target;
+    if(target.matches('.jy-subject')){
+      if(target.open)expandedSubject=target.id;
+      else if(expandedSubject===target.id)expandedSubject=expandedChapter='';
+    }
+    if(target.matches('.jy-chapter')){
+      const name=target.querySelector('summary span')?.firstChild.textContent;
+      if(target.open){expandedSubject=target.closest('.jy-subject').id;expandedChapter=name;}
+      else if(expandedChapter===name)expandedChapter='';
+    }
+  },{capture:true,signal});
   root.oninput=event=>{
     if(event.target.dataset.desk==='search'){search=event.target.value;redraw();}
   };
@@ -418,6 +449,8 @@ export function bind(ctx){
     if(key==='filter')filter=value;
     if(key==='from')from=value;
     if(key==='until')until=value;
+    if(key==='assignedFrom')assignedFrom=value;
+    if(key==='assignedUntil')assignedUntil=value;
     redraw();
     root.querySelector('[data-desk="'+key+'"]')?.focus({preventScroll:true});
   };
@@ -439,6 +472,58 @@ function lessonDialog(row,{showDialog,api,notice}){
 export async function action(name,id,ctx){
   const {state,api,render,notice,showDialog,printDocument}=ctx,d=state.data;
   const c=d?.children?.find(x=>x.id===d.selectedId);
+  if(name==='desk-syllabus'||name==='desk-programme')return readGuide(ctx,id,name==='desk-programme');
+  if(name==='desk-search'){
+    const dataset=isDesk(state.page)?d:await api(path(state));
+    if(!dataset?.items)return notice('No active classroom linked.');
+    const child=dataset.children.find(x=>x.id===dataset.selectedId);
+    const entries=[
+      ...child.courses.map(x=>['subjects',x.subject||x.name,[x.name,x.teacher,x.session,...x.syllabuses.map(g=>g.subject)]]),
+      ...dataset.items.map(r=>[({exam:'exams',material:'materials',assignment:'homework'})[r.kind],r.title,[r.subject,r.batch,r.chapter,r.topic,r.teacher],r.body]),
+      ...dataset.schedule.map(r=>['routine',r.topic||r.label||r.batch,[r.date,r.starts,r.teacher,r.chapter,r.subject,r.batch],r.notes])
+    ];
+    showDialog('Search academic records','Find subjects, lessons, study materials, exams and homework.',
+      field('Search','findRecord',{type:'search',required:false})+'<div data-hits class="jy-card"></div>');
+    const control=document.querySelector('#modal [name=findRecord]'),out=document.querySelector('#modal [data-hits]');
+    control.oninput=()=>{
+      const term=control.value.trim().toLowerCase();
+      const hits=entries.filter(([,title,labels,body])=>[title,...labels,body].join(' ').toLowerCase().includes(term));
+      out.innerHTML=`<small>${hits.length} results · showing up to 40</small>`+hits.slice(0,40).map(([dest,title,labels],i)=>
+        `<a class="jy-row" data-hit="${i}" href="#${dest}"><div><strong>${e(title)}</strong><small>${line(...labels)}</small></div>${icon('right',16)}</a>`).join('');
+      out.querySelectorAll('a').forEach((el,i)=>el.onclick=ev=>{
+        ev.preventDefault();document.querySelector('#modal').close();
+        const [page,title,labels]=hits[i];batch=filter=from=until=assignedFrom=assignedUntil='';
+        search=page==='routine'?'':title;
+        if(page==='routine'){anchor=labels[0];mode='day';}
+        if(state.page===page)render();else location.hash=page;
+      });
+    };
+    control.oninput();control.focus();return;
+  }
+  if(name==='desk-studio'){
+    const {studios}=await import('./studios.js');
+    const model=studios.find(x=>x.id===id);
+    showDialog(model.name,model.title,field(model.label,'setting',{rows:model.options.map((x,i)=>[i,x]),value:model.initial})+'<div class="jy-plot" aria-live="polite"></div>');
+    const slider=document.querySelector('#modal [name=setting]');
+    slider.onchange=()=>{
+      const r=model.lesson(slider.selectedIndex);
+      document.querySelector('.jy-plot').innerHTML=`<svg viewBox="0 0 480 200" role="img" aria-label="${e(r.description)}">${r.drawing}</svg><strong>${e(r.result)}</strong><p>${e(r.description)}</p>`;
+    };
+    slider.onchange();return;
+  }
+  if(name==='desk-practice')return practice(ctx,id);
+  if(name==='desk-tutor-controls'){
+    const p=await api('/api/mentor-controls');
+    return showDialog('AI Guru controls',p.configured?'Local model configured.':'No model configured. These controls cannot activate a provider.',
+      field('Pause tutoring','paused',{type:'checkbox',value:p.paused})+field('Daily questions per student','daily',{value:p.daily,type:'number',min:1,max:5})+
+      '<p>Tutoring pauses during active tests. The institute limit also applies.</p>',{submit:async b=>{
+        await api('/api/mentor-controls','POST',{daily:b.daily,paused:!!b.paused});
+      }});
+  }
+  if(name==='desk-events')return eventAdmin(id,ctx);
+  if(name==='desk-preferences')return preferences(ctx);
+  if(['desk-target','desk-log','desk-timer'].includes(name))return studyDialog(name,d,ctx);
+  if(name==='desk-play')return playbackDialog(d.schedule.find(r=>r.id===id),ctx);
   if(name==='desk-promote'){
     const st=state.directory.students.find(r=>r.id===id),request=crypto.randomUUID();
     const eligible=state.directory.batches.filter(b=>b.active&&b.session_id&&b.class_id&&b.session_id!==st.session_id);
@@ -482,4 +567,76 @@ export async function action(name,id,ctx){
     anchor=name==='desk-prev'?plus(start,-1):plus(end,1);
   }
   await render();focusSection('routine');
+}
+
+function studyTime(d){
+  const p=d.plan;
+  if(!p)return '';
+  const due=d.items.filter(x=>x.kind==='assignment'&&['Pending','Overdue','Draft','Returned for correction'].includes(homeworkState(x,d))).sort((a,b)=>a.due_at.localeCompare(b.due_at));
+  const today=p.periods[0],left=Math.max(0,(today.minutes||0)-today.total);
+  const tasks=[...new Set(due.map(subject))];
+  const blocks=tasks.map((name,i)=>`<p>${e(name)} · ${due.filter(x=>subject(x)===name).length} pending${left?' · '+(Math.floor(left/tasks.length)+Number(i<left%tasks.length))+' min':''}</p>`).join('');
+  return section('time','Study time','clock',`<div class="dc-actions">${button('Log study','desk-log',{type:'primary'})}${button('Start timer','desk-timer')}${button('Set target','desk-target')}</div>
+    ${p.periods.map(r=>`<div class="dc-insight"><strong>${e(r.period)}</strong>${r.minutes?`<progress aria-label="${r.period} progress" value="${Math.min(r.total,r.minutes)}" max="${r.minutes}"></progress>`:'<span>Open target</span>'}<b>${r.total}${r.minutes?' / '+r.minutes:''} min</b></div>`).join('')}
+    <h3>Suggested plan</h3>${blocks||msg('No pending assignments. Use your study time for revision.')}
+    <p>${nav('recall',p.due+' cards due for review')}</p>${due.length?nav('homework','Next deadline · '+due[0].title):''}
+    <details><summary>Recent activity</summary>${table(['Date','Subject','Minutes','Notes'],p.logs.map(x=>[fmt(x.day),e(x.subject),x.minutes,e(x.notes)]))}</details>`);
+}
+function studyDialog(name,d,{api,showDialog}){
+  const target=name==='desk-target',timer=name==='desk-timer',id=crypto.randomUUID(),start=Date.now();
+  const form=target?field('Target period','period',{rows:['daily','weekly','monthly']}):
+    field('Subject','subject')+field('Study date','day',{type:'date',max:d.plan.day,value:d.plan.day})+field('Notes','notes',{required:false,type:'textarea',maxlength:2000});
+  showDialog(target?'Study target':timer?'Focus timer':'Log study','Private to your account.',form+
+    (timer?'<p data-study-timer>Study time · 0 s</p>':field('Minutes','minutes',{type:'number',min:1,max:target?44640:1440})),
+    {label:timer?'Stop and save':'Save',submit:async b=>{
+      if(timer)b.minutes=Math.floor((Date.now()-start)/60000);
+      if(timer&&b.minutes<1)throw Error('Study for at least one minute before saving.');
+      await api('/api/study-log','POST',{...b,id});
+    }});
+  if(timer){
+    const modal=document.querySelector('#modal'),clock=modal.querySelector('[data-study-timer]');
+    const interval=setInterval(()=>{clock.textContent='Study time · '+Math.floor((Date.now()-start)/1000)+' s';},1000);
+    modal.addEventListener('close',()=>clearInterval(interval),{once:true});
+  }
+}
+function playbackDialog(row,{showDialog,api}){
+  const direct=/\.(mp4|webm|ogv)(?:[?#]|$)/i.test(row.recording);
+  const start=row.playback?.seconds||0;
+  showDialog(row.topic||row.batch,'Saved positions are private to your account.',
+    (direct?`<video controls preload="metadata" playsinline aria-label="Class recording" src="${e(row.recording)}"></video>`:'')+
+    link(row.recording,'Open original recording')+field('Resume position in seconds','seconds',{type:'number',min:0,max:86400,value:start})+
+    field('Bookmark recording','bookmark',{type:'checkbox',value:row.playback?.bookmark}),{label:'Save position',submit:async b=>{
+      await api('/api/playback/'+row.id,'POST',{day:row.date,recording:row.recording,seconds:b.seconds,bookmark:!!b.bookmark});
+    }});
+  if(direct){
+    const form=document.querySelector('#modal form'),video=form.querySelector('video'),seconds=form.elements.seconds;
+    video.onloadedmetadata=()=>{if(start<video.duration)video.currentTime=start;};
+    video.ontimeupdate=()=>{if(document.activeElement!==seconds)seconds.value=Math.floor(video.currentTime);};
+    seconds.onchange=()=>{video.currentTime=Number(seconds.value);};
+    document.querySelector('#modal').addEventListener('close',()=>{video.pause();video.removeAttribute('src');video.load();},{once:true});
+  }
+}
+async function eventAdmin(id,{api,showDialog}){
+  const {events,history,sessions}=await api('/api/calendar-admin');
+  if(!id)return showDialog('Calendar history','Changes are recorded whenever an event or class is edited.',
+    table(['Day','Event','Status',''],events.map(x=>[fmt(x.day),line(x.kind,x.title),x.hidden?'Withdrawn':'Published',button('Edit','desk-events',{id:x.id})]))+
+    '<h3>Previous event details</h3>'+table(['Updated','Prior details'],history.map(x=>[e(dt(x.updated_at)),line(x.previous.day,x.previous.kind,x.previous.title)]))+
+    '<h3>Previous class timings</h3>'+table(['Updated','Prior class'],sessions.map(x=>[e(dt(x.updated_at)),line(x.previous.date,x.previous.starts,x.previous.ends,x.previous.label)])));
+  const x=events.find(r=>r.id===id);
+  showDialog('Edit calendar','Withdraw an event to remove it from family calendars while retaining its history.',
+    field('Title','title',{value:x.title})+field('Day','day',{type:'date',value:x.day})+field('Type','kind',{rows:['Event','Holiday'],value:x.kind})+
+    field('Withdraw from calendar','hidden',{type:'checkbox',value:x.hidden}),{submit:async b=>{
+      await api('/api/calendar-admin','POST',{...b,id,hidden:!!b.hidden,revision:x.revision});
+    }});
+}
+async function preferences({api,showDialog}){
+  const p=await api('/api/academic-settings');
+  const switches=[['materials','New materials'],['attendance','Attendance updates'],['fees','Outstanding fees'],['large','Larger classroom text']];
+  showDialog('Learning preferences','These settings apply to in-app notices and classroom pages on your account.',
+    field('Homework and exam reminder lead (hours)','hours',{type:'number',min:1,max:168,value:p.hours})+
+    field('Days of class reminders','days',{type:'number',min:0,max:7,value:p.days})+
+    switches.map(([name,label])=>field(label,name,{type:'checkbox',value:p[name]})).join(''),{submit:async b=>{
+      for(const [k] of switches)b[k]=!!b[k];
+      await api('/api/academic-settings','POST',b);
+    }});
 }

@@ -128,3 +128,113 @@
 @media print{.dc-trend svg{max-width:490px;color:#25324f}}
 .dc-due time{font-weight:650}
 [data-file-preview] img{display:block;height:auto;max-width:100%}
+
+/* Student journey */
+.jy-overview,.jy-columns,.jy-stats,.jy-quick{display:grid;gap:16px;min-width:0}
+.jy-overview{margin:18px 0 28px}
+.jy-stats,.jy-quick{grid-template-columns:repeat(4,minmax(0,1fr))}
+.jy-columns{grid-template-columns:repeat(2,minmax(0,1fr))}
+.jy-card,.jy-stats>a,.jy-insight{display:block;border:1px solid var(--line);border-radius:17px;background:var(--surface);color:var(--ink);min-width:0;overflow-wrap:anywhere;padding:22px;box-shadow:var(--shadow)}
+.jy-card h2,.jy-card summary,.jy-insight h3{margin:0;font-weight:650;font-size:1.11rem}
+.jy-card summary{cursor:pointer}
+.jy-overview a,.jy-subject a,.jy-card a{color:inherit;text-decoration:none}
+.jy-card small,.jy-stats span,.jy-insight span,.jy-card p{display:block;color:var(--muted);line-height:1.5;margin:4px 0;font-size:.94rem}
+.jy-stats strong,.jy-insight strong{display:block;font-size:1.75rem;font-weight:600;color:var(--tone,var(--ink))}
+.jy-stats svg,.jy-row>i,.jy-subject>summary>i{color:var(--tone,var(--accent))}
+.jy-blue,.jy-color-0{--tone:#305fe3}.jy-green,.jy-color-2{--tone:#078050}.jy-gold,.jy-color-4{--tone:#ad5602}.jy-violet,.jy-color-1{--tone:#8344c9}.jy-color-3{--tone:#00819b}
+[data-theme=dark] :is(.jy-blue,.jy-color-0){--tone:#96b7ff}
+[data-theme=dark] :is(.jy-green,.jy-color-2){--tone:#65eabc}
+[data-theme=dark] :is(.jy-gold,.jy-color-4){--tone:#ffdd95}
+[data-theme=dark] :is(.jy-violet,.jy-color-1){--tone:#c4a7ff}
+[data-theme=dark] .jy-color-3{--tone:#8bdef5}
+.jy-between,.jy-row,.jy-short a,.jy-chapter>summary,.jy-subject>summary,.jy-lesson>summary{display:flex;align-items:center;gap:12px;justify-content:space-between;min-width:0}
+.jy-between{flex-wrap:wrap}
+.jy-short a,.jy-between>a{font-size:.91rem;font-weight:600;color:var(--accent);gap:6px}
+.jy-row,.jy-chapter>summary,.jy-subject>summary,.jy-lesson>summary{padding:17px 0;list-style:none}
+.jy-row:last-child{padding-bottom:4px}
+.jy-row+.jy-row,.jy-chapter,.jy-lesson,.jy-subject+.jy-subject{border-top:1px solid var(--line)}
+.jy-row>div,.jy-lesson>summary>span,.jy-chapter>summary>span,.jy-subject>summary>div{flex:1;min-width:0}
+.jy-row>i,.jy-subject>summary>i,.jy-lesson>summary>i{display:grid;place-items:center;background:var(--surface-muted);border-radius:13px;width:48px;height:48px;flex:none}
+.jy-overview :is(a,button):hover,.jy-card summary:hover{color:var(--accent)}
+.jy-card progress{appearance:none;display:block;width:100%;margin:9px 0 4px;height:7px;border:none;border-radius:8px;overflow:hidden;background:var(--line);accent-color:var(--tone,var(--accent))}
+.jy-card progress::-webkit-progress-bar{background:var(--line)}
+.jy-card progress::-webkit-progress-value{border-radius:8px;background:var(--tone,var(--accent))}
+.jy-quick{margin-top:16px;gap:10px}
+.jy-quick>a,.jy-quick>.button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:0;border-radius:12px;background:var(--surface-muted);color:var(--ink);font-size:.91rem;font-weight:500;padding:16px 4px;white-space:normal;text-align:center}
+.jy-quick svg{color:var(--tone,var(--accent))}
+[data-theme=dark] .jy-quick svg,.jy-streak{color:var(--gold)}
+.jy-streak{display:flex;align-items:center;gap:7px;margin:8px 0 14px}
+.learner-layout main[data-section=portal] .page-heading{border:0;padding-bottom:0;margin-bottom:14px;min-height:0}
+.learner-layout main[data-section=portal] .page-heading h1{font-size:1.65rem}
+.learner-layout main[data-section=portal] .page-heading :is(p,img){display:none}
+.learner-layout main[data-section=portal] .student-welcome{padding:24px;min-height:0;margin-bottom:0}
+.learner-layout main[data-section=portal] .student-welcome h2{font:650 clamp(1.55rem,3vw,2.5rem)/1.2 "Segoe UI",sans-serif;letter-spacing:-.02em;margin:9px 0}
+.learner-layout main[data-section=portal] .student-welcome p{margin:0}
+.jy-subject[open]>summary>svg,.jy-lesson[open]>summary>svg{transform:rotate(90deg)}
+.jy-body{padding:0 0 14px 12px}
+.jy-body .dc-actions{margin:0 0 15px}
+.jy-chapter .jy-lesson>summary{font-size:1rem;font-weight:500}
+.jy-lesson>summary>i{height:25px;width:25px;border-radius:50%}
+.jy-lesson>summary>i.jy-done{background:#087c50;color:white}
+.jy-reader,.paper-figure{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.7}
+.jy-cover,#modal video{width:100%;max-height:420px;border-radius:16px;object-fit:contain;background:var(--surface-muted)}
+.jy-insight{margin:12px 0 18px;box-shadow:none}
+.jy-insight svg{width:100%;max-height:310px}
+.jy-insight text{fill:currentColor;font-size:12px}
+.jy-insight h3{margin-top:20px}
+.jy-insight span:first-child strong{color:#12a56f}
+.jy-lab{max-width:900px;margin:auto}
+.jy-lab canvas{display:block;width:100%;border-radius:14px;background:#14213b;margin:18px auto}
+.jy-lab label,.jy-lab .lab-notebook{display:grid;gap:10px;margin:14px 0}
+.jy-lab :is(input,select,textarea){min-width:0;width:100%}
+.jy-lab .lab-notebook button{background:var(--accent);color:var(--surface);border:0;padding:12px;border-radius:8px}
+.jy-lab .lab-notebook button:disabled{opacity:.5}
+.dc-wrap.dc-large :is(p,small,button,.dc-chip,.dc-link,summary){font-size:1.12rem}
+@media(max-width:1080px){.jy-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.jy-columns{grid-template-columns:1fr}}
+@media(max-width:640px){
+ .jy-card,.jy-stats>a,.jy-insight{padding:14px;border-radius:13px}
+ .jy-columns,.jy-overview,.jy-stats{gap:10px}
+ .jy-quick{gap:5px}.jy-quick>a,.jy-quick>.button{font-size:.78rem;padding:10px 2px}
+ .jy-row,.jy-subject>summary{gap:8px}.jy-row>i,.jy-subject>summary>i{width:35px;height:35px}
+ .jy-stats span,.jy-card small,.jy-insight span{font-size:.84rem}
+ .jy-stats strong,.jy-insight strong{font-size:1.38rem}
+ .jy-body{padding-left:0}
+ .jy-short a{font-size:.8rem}
+ .jy-row .button{min-width:0;padding:8px}
+ .learner-layout main[data-section=portal] .student-welcome{padding:17px}
+ .learner-layout main[data-section=portal] .page-heading{display:none}
+}
+
+.jy-card small{font-weight:400}
+.jy-short small{color:var(--muted);font-size:.79rem;order:1}
+.jy-short a:last-child{order:2}
+.jy-overview{margin-top:0}
+.jy-overview .jy-card{box-shadow:none}
+.learner-layout main[data-section=portal] .page-heading>div:first-child::after{content:none}
+.learner-layout main[data-section=portal] .page-heading>div:first-child{padding:0;min-height:0}
+.learner-layout main[data-section=portal] .student-welcome .hero-copy p{max-width:unset}
+.learner-layout main[data-section=portal] .student-welcome .button{margin-top:0}
+.jy-chapter progress{--tone:#10a552}
+[data-theme=dark] .jy-overview :is(.jy-short a,.jy-between>a),[data-theme=dark] .jy-card .dc-link{color:#afc7ff}
+@media(max-width:640px){.jy-short small{display:none}.jy-streak{font-size:.88rem;margin:6px 0 10px}.jy-overview .jy-row .button svg{display:none}
+ .learner-layout main[data-section=portal] .student-welcome h2{font-size:1.35rem}
+ .learner-layout main[data-section=portal] .student-welcome .hero-copy{max-width:78%}
+ .learner-layout main[data-section=portal] .student-welcome p{font-size:.84rem}
+ .learner-layout main[data-section=portal] .student-welcome .hero-art{width:43%}
+}
+
+.jy-search{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink);border:none;font:inherit;font-size:.92rem;background:transparent;padding:7px 0;order:1}
+.jy-plot svg{background:#15203b;color:white;width:100%;border-radius:12px;margin:15px 0;fill:#e8edff}
+.jy-plot svg path{stroke:#60dacf;stroke-width:2;fill:none}
+.jy-plot svg .plot-grid path{stroke:#40526a;stroke-width:1}
+.jy-plot svg .plot-node{fill:var(--gold)}
+.jy-plot svg line{stroke:#ccc}
+.jy-plot svg text{fill:white}
+@media(max-width:530px){.jy-short .jy-search{font-size:0;gap:0}.jy-short{gap:6px}.jy-short a{font-size:.77rem}.jy-short .jy-search svg{width:19px}}
+
+.jy-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;background:radial-gradient(ellipse at 82% 55%,#345196,#132349 55%,#0f1b35);color:white;padding:12px 4%;border-radius:15px;margin-bottom:16px}
+.jy-banner svg{color:#8ca8e2;width:38%;max-width:290px;flex:none}
+.jy-banner strong{font-size:clamp(1.2rem,2.5vw,1.7rem);font-weight:600}
+.jy-banner small{color:#ffdd9e}
+.jy-card .jy-banner{min-height:124px}
+.jy-card .jy-body .jy-lesson{border-color:var(--line)}

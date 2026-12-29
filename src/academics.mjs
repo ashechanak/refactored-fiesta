@@ -129,7 +129,7 @@ export function register(s,a,params){
   for(const row of s.all(`SELECT x.*,i.max_marks,i.title,i.batch_id FROM (
     SELECT tenant,item_id,student_id,'Assignment' AS kind,submitted_at,graded_at,marks,feedback FROM learning_submissions
     WHERE tenant=? AND (? IS NULL OR student_id=?)
-    UNION ALL SELECT tenant,item_id,student_id,'Exam',submitted_at,submitted_at,score,'' FROM exam_attempts
+    UNION ALL SELECT tenant,item_id,student_id,'Exam',submitted_at,submitted_at,score,'' FROM released_exams
     WHERE tenant=? AND submitted_at IS NOT NULL AND (? IS NULL OR student_id=?)
   ) x JOIN learning_items i ON (i.tenant,i.id)=(x.tenant,x.item_id)
   WHERE (? IS NULL OR i.batch_id=?) ORDER BY x.submitted_at`,t,student,student,t,student,student,batch,batch)){

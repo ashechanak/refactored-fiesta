@@ -5,6 +5,7 @@ export async function bindNotebook(box){
   const panel=document.createElement('section');
   panel.className='lab-card lab-notebook';
   panel.innerHTML='<h2>Predict → Try → Explain</h2><label>What do you predict?<textarea name="prediction" maxlength="1200"></textarea></label><button type="button" data-lock>Record prediction</button><label>Explain what you observed<textarea name="explanation" maxlength="2000" disabled></textarea></label><button type="button" data-save disabled>Save to Learning Passport</button> <a href="/portal#passport">Open Learning Passport</a><p role="status" aria-live="polite"></p>';
+  if(box.closest('main[data-section]'))panel.querySelector('a').href='#passport';
   box.append(panel);
   const pick=box.querySelector('#experiment-name'),params=box.querySelector('#parameters'),predict=panel.querySelector('[name=prediction]'),explain=panel.querySelector('[name=explanation]'),lock=panel.querySelector('[data-lock]'),save=panel.querySelector('[data-save]'),status=panel.querySelector('[role=status]');
   const values=()=>[...params.querySelectorAll('input')].map(el=>Number(el.value));

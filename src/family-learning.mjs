@@ -1,3 +1,4 @@
+import {audienceFilter} from './learning.mjs';
 import {models} from '../public/lab-models.js';
 import {addDays,check,str,today,whole} from './validation.mjs';
 import {institute,localDate} from './core.mjs';
@@ -79,7 +80,7 @@ export function familyDashboard(s,a,requested,now=new Date()) {
     WHERE e.tenant=? AND e.student_id=? AND e.starts_on<=? AND (e.ends_on IS NULL OR e.ends_on>?)
     AND b.active=1 AND (b.starts_on IS NULL OR b.starts_on<=?) AND (b.ends_on IS NULL OR b.ends_on>=?)`,...args,day,day,day,day).filter(()=>child.status==='active');
   const ids=JSON.stringify(batches.map(b=>b.id));
-  const items=s.all(`SELECT i.id,i.kind,i.title,i.body,i.due_at,b.name AS batch,i.max_marks,i.minutes,
+  const items=s.all(`SELECT i.id,i.batch_id,i.kind,i.title,i.body,i.due_at,b.name AS batch,i.max_marks,i.minutes,
     c.opens_at,c.closes_at,r.saved,r.last_seen,sub.submitted_at AS handed_in,ea.submitted_at AS finished,ea.expires_at
     FROM learning_items i JOIN batches b ON (b.tenant,b.id)=(i.tenant,i.batch_id)
     LEFT JOIN academic_challenges c ON (c.tenant,c.item_id)=(i.tenant,i.id)
@@ -87,7 +88,7 @@ export function familyDashboard(s,a,requested,now=new Date()) {
     LEFT JOIN learning_submissions sub ON (sub.tenant,sub.item_id,sub.student_id)=(i.tenant,i.id,?)
     LEFT JOIN exam_attempts ea ON (ea.tenant,ea.item_id,ea.student_id)=(i.tenant,i.id,?)
     WHERE i.tenant=? AND i.batch_id IN (SELECT value FROM json_each(?)) ORDER BY i.due_at,i.created_at DESC`,
-    child.id,child.id,child.id,a.tenant,ids);
+    child.id,child.id,child.id,a.tenant,ids).filter(audienceFilter(s,a,child.id));
   const excused=new Set(s.all(`SELECT h.item_id FROM homework_log h WHERE h.tenant=? AND h.student_id=? AND h.state='Excused'
     AND NOT EXISTS(SELECT 1 FROM homework_log n WHERE n.tenant=h.tenant AND n.item_id=h.item_id AND n.student_id=h.student_id AND n.seq>h.seq)`,...args).map(x=>x.item_id));
   const pending=items.filter(i=>i.kind==='assignment'&&!i.handed_in&&!excused.has(i.id)&&i.due_at>=now.toISOString());
@@ -119,7 +120,7 @@ export function familyDashboard(s,a,requested,now=new Date()) {
     JOIN batches b ON (b.tenant,b.id)=(c.tenant,c.batch_id) WHERE c.tenant=? AND c.date BETWEEN ? AND ? AND c.status='scheduled'
     AND c.batch_id IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM enrolments e WHERE e.tenant=c.tenant AND e.batch_id=c.batch_id AND e.student_id=? AND e.starts_on<=c.date AND (e.ends_on IS NULL OR e.ends_on>c.date))
     ORDER BY c.date DESC,c.starts DESC`,a.tenant,week.start,week.end,ids,child.id).map(r=>({...r,translations:JSON.parse(r.translations)}));
-  const results=s.all(`SELECT i.title,r.score,r.max_marks,r.submitted_at FROM exam_attempts r JOIN learning_items i
+  const results=s.all(`SELECT i.title,r.score,r.max_marks,r.submitted_at FROM released_exams r JOIN learning_items i
     ON (i.tenant,i.id)=(r.tenant,r.item_id) WHERE r.tenant=? AND r.student_id=? AND r.submitted_at IS NOT NULL
     ORDER BY r.submitted_at DESC`,...args);
   const coverage=s.all(`SELECT c.batch_id,json_extract(j.details,'$.coverage') AS value FROM lesson_journal j
@@ -132,7 +133,15 @@ export function familyDashboard(s,a,requested,now=new Date()) {
   const studyDays=new Set(goals.map(g=>g.completed_on).filter(Boolean));
   let cursor=studyDays.has(day)?day:addDays(day,-1),streak=0;
   while(studyDays.has(cursor)){streak++;cursor=addDays(cursor,-1);}
-  portal.insights={day,week,zone,results,batchesCovered,streak,batches,next:child.schedule.find(r=>r.status==='scheduled'&&(r.date>day||(r.date===day&&r.ends>time))),
+  const courseProgress={};
+  if(a.role==='student'){
+    const done=new Set(s.all('SELECT item_id FROM personal_learning WHERE tenant=? AND student_id=? AND completed=1',...args).map(x=>x.item_id));
+    for(const item of items.filter(x=>x.kind==='material')){
+      const p=courseProgress[item.batch_id]??={total:0,complete:0};
+      p.total++;if(done.has(item.id))p.complete++;
+    }
+  }
+  portal.insights={courseProgress,day,week,zone,results,batchesCovered,streak,batches,next:child.schedule.find(r=>r.status==='scheduled'&&(r.date>day||(r.date===day&&r.ends>time))),
     pending,overdue,exams,material,goal:goals.find(g=>!g.completed_on),feedback,timeline,questions,
     attendance:child.attendance.filter(m=>m.date>=week.start&&m.date<=day)};
   return portal;

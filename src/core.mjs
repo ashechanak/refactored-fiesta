@@ -403,6 +403,11 @@ export function listSchedule(store, actor, start, end) {
   actor.tenant, date(start), date(end), ...scope.args);
 }
 
+function rememberSchedule(store,actor,id){
+  const old=store.one('SELECT * FROM class_sessions WHERE tenant=? AND id=?',actor.tenant,id);
+  if(old)store.run(`INSERT INTO scheduled_changes SELECT ?,?,coalesce(max(revision),0)+1,?,?,? FROM scheduled_changes WHERE tenant=? AND session_id=?`,
+    actor.tenant,id,actor.id,JSON.stringify(old),new Date().toISOString(),actor.tenant,id);
+}
 export function saveSession(store, actor, input, id = undefined) {
   const t = actor.tenant;
   const day = date(input.date);
@@ -424,7 +429,7 @@ export function saveSession(store, actor, input, id = undefined) {
     const ids = [];
     for (let week = 0; week < repeats; week += 1) {
       const occurrence = addDays(day, 7 * week);
-      check(!store.one("SELECT 1 FROM calendar_events WHERE tenant=? AND day=? AND kind='Holiday'",t,occurrence),'There is an institute holiday on '+occurrence+'.',409);
+      check(!store.one("SELECT 1 FROM academic_events WHERE hidden=0 AND tenant=? AND day=? AND kind='Holiday'",t,occurrence),'There is an institute holiday on '+occurrence+'.',409);
       if(id)check(!store.one("SELECT 1 FROM lesson_journal WHERE tenant=? AND session_id=? AND batch_id<>?",t,id,batch.id),'Schedule a new class to avoid transferring private lesson information.',409);
       check(batch.active && (!batch.starts_on||occurrence >= batch.starts_on) && (!batch.ends_on||occurrence <= batch.ends_on), 'Every session must fall within the active batch dates.');
       const overlap = store.one(`SELECT s.starts,s.ends,b.name FROM class_sessions s JOIN batches b ON (b.tenant,b.id)=(s.tenant,s.batch_id)
@@ -437,6 +442,7 @@ export function saveSession(store, actor, input, id = undefined) {
       t, occurrence, id || '', ends, starts, batch.id, teacherId, room, batch.id);
       check(!overlap, overlap && `Scheduling conflict with ${overlap.name} on ${occurrence} (${overlap.starts}–${overlap.ends}).`, 409);
       const eventId = id || randomUUID();
+      if(id)rememberSchedule(store,actor,id);
       if (id) store.run(`UPDATE class_sessions SET batch_id=?,teacher_id=?,room_id=?,date=?,starts=?,ends=?,label=? WHERE tenant=? AND id=?`,
         batch.id, teacherId, room, occurrence, starts, ends, label, t, id);
       else store.run(`INSERT INTO class_sessions(tenant,id,batch_id,teacher_id,room_id,date,starts,ends,status,label)
@@ -452,6 +458,7 @@ export function cancelSession(store, actor, id) {
   return store.transaction(() => {
     check(!store.one('SELECT 1 FROM class_delivery WHERE tenant=? AND session_id=?',actor.tenant,id),'Preserve the recorded class.',409);
     check(!store.one('SELECT 1 FROM attendance WHERE tenant=? AND session_id=?', actor.tenant, id), 'Attendance exists for this session.', 409);
+    rememberSchedule(store,actor,id);
     const result = store.run("UPDATE class_sessions SET status='cancelled' WHERE tenant=? AND id=? AND status='scheduled'", actor.tenant, id);
     check(result.changes, 'Scheduled class not found.', 404);
     audit(store, actor, 'cancelled', 'class', id, 'Class cancelled');

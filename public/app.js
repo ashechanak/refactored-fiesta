@@ -221,7 +221,7 @@ async function render() {
     content = inDesk?desk.view(state,data):views[page](state, data, auxiliary, roster);
     if(page==='dashboard') content=registration.shortcuts(state)+content;
     if(page==='settings')content=registration.settingsPanel()+content;
-    if(page==='portal'&&state.session.user.role==='student')content=content.replace('</section>',()=>'</section>'+registration.personal(state));
+    if(page==='portal'&&state.session.user.role==='student')content=content.replace('<!--account-controls-->',()=>registration.personal(state));
   } catch (error) {
     if (sequence !== renderId) return;
     if (error.status === 401) {
